@@ -3,6 +3,7 @@
 
 /** A container that arranges its child controls horizontally and wraps them around at the borders. */
 declare class HFlowContainer extends FlowContainer {
+  private __is_HFlowContainer: true;
 }
 
 declare namespace HFlowContainer {

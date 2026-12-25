@@ -3,6 +3,7 @@
 
 /** Imports an MP3 audio file for playback. */
 declare class ResourceImporterMP3 extends ResourceImporter {
+  private __is_ResourceImporterMP3: true;
   /**
    * The number of beats within a single bar in the audio track. This is only relevant for music that wishes to make use of interactive music functionality, not sound effects.
    * A more convenient editor for {@link bar_beats} is provided in the **Advanced Import Settings** dialog, as it lets you preview your changes without having to reimport the audio.

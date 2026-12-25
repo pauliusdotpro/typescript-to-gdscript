@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** Abstract class for all Tweeners used by {@link Tween}. */
-declare class Tweener extends RefCounted {
+declare abstract class Tweener extends RefCounted {
+  private __is_Tweener: true;
 
   /**
    * Emitted when the {@link Tweener} has just finished its job or became invalid (e.g. due to a freed object).

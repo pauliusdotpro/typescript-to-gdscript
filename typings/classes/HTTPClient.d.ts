@@ -3,6 +3,7 @@
 
 /** Low-level hyper-text transfer protocol client. */
 declare class HTTPClient extends RefCounted {
+  private __is_HTTPClient: true;
   /** If `true`, execution will block until all data is read from the response. */
   blocking_mode_enabled: boolean;
   /** The connection to use for this client. */
@@ -24,7 +25,7 @@ declare class HTTPClient extends RefCounted {
    * Connects to a host. This needs to be done before any requests are sent.
    * If no `port` is specified (or `-1` is used), it is automatically set to 80 for HTTP and 443 for HTTPS. You can pass the optional `tls_options` parameter to customize the trusted certification authorities, or the common name verification when using HTTPS. See {@link TLSOptions.client} and {@link TLSOptions.client_unsafe}.
    */
-  connect_to_host(host: string | NodePath, port?: int, tls_options?: TLSOptions): Error;
+  connect_to_host(host: string | NodePath, port?: int, tls_options?: TLSOptions | null): Error;
   /**
    * Returns the response's body length.
    * **Note:** Some Web servers may not send a body length. In this case, the value returned will be `-1`. If using chunked transfer encoding, the body length will also be `-1`.

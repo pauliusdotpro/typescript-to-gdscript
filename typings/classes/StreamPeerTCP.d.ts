@@ -3,6 +3,7 @@
 
 /** A stream peer that handles TCP connections. */
 declare class StreamPeerTCP extends StreamPeerSocket {
+  private __is_StreamPeerTCP: true;
   /**
    * Opens the TCP socket, and binds it to the specified local address.
    * This method is generally not needed, and only used to force the subsequent call to {@link connect_to_host} to use the specified `host` and `port` as source address. This can be desired in some NAT punchthrough techniques, or when forcing the source network interface.

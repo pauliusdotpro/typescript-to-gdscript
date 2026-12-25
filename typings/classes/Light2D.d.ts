@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** Casts light in a 2D environment. */
-declare class Light2D extends Node2D {
+declare abstract class Light2D extends Node2D {
+  private __is_Light2D: true;
   /** The Light2D's blend mode. */
   blend_mode: Light2D.BlendMode;
   /** The Light2D's {@link Color}. */

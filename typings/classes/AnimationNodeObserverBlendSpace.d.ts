@@ -5,6 +5,7 @@
  * Observer for events from {@link AnimationNodeBlendSpace1D} and {@link AnimationNodeBlendSpace2D} instances.
  */
 declare class AnimationNodeObserverBlendSpace extends AnimationNodeObserver {
+  private __is_AnimationNodeObserverBlendSpace: true;
 
   /** Emitted when the closest point to the current blend position changes. */
   closest_point_changed: Signal<[string]>;

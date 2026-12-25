@@ -3,6 +3,7 @@
 
 /** A modification that rotates a {@link Bone2D} node to look at a target. */
 declare class SkeletonModification2DLookAt extends SkeletonModification2D {
+  private __is_SkeletonModification2DLookAt: true;
   /** The {@link Bone2D} node that the modification will operate on. */
   bone2d_node: NodePath;
   /** The index of the {@link Bone2D} node that the modification will operate on. */

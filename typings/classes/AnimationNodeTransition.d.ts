@@ -3,6 +3,7 @@
 
 /** A transition within an {@link AnimationTree} connecting two {@link AnimationNode}s. */
 declare class AnimationNodeTransition extends AnimationNodeSync {
+  private __is_AnimationNodeTransition: true;
   /**
    * If `true`, allows transition to the self state. When the reset option is enabled in input, the animation is restarted. If `false`, nothing happens on the transition to the self state.
    */

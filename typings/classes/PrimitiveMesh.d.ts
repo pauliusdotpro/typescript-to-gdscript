@@ -3,6 +3,7 @@
 
 /** Base class for all primitive meshes. Handles applying a {@link Material} to a primitive mesh. */
 declare class PrimitiveMesh extends Mesh {
+  private __is_PrimitiveMesh: true;
   /**
    * If set, generates UV2 UV coordinates applying a padding using the {@link uv2_padding} setting. UV2 is needed for lightmapping.
    */

@@ -81,14 +81,11 @@ export class Player extends BaseCharacter {
     let child0: Sprite2D = this.get_child(0);
     let child1: CollisionShape2D = this.get_child(1);
     let child2: ProgressBar = this.get_child(2);
-    // Unknown index falls back to Node
-    let childUnknown: Node = this.get_child(99);
+    // Any other index may have no child
+    let childUnknown: Node | null = this.get_child(99);
 
     // File-scope enum: typed via the file-scope binding. The
-    // `this.X` instance access works only when the ts-plugin is
-    // loaded (it injects the per-file augmentation). Without the
-    // plugin, the bare TEST_ENUM is in scope here as a regular TS
-    // file-scope enum.
+    // bare TEST_ENUM is in scope here as a regular TS file-scope enum.
     const thisEnum: number = TEST_ENUM.TEST;
     let enumTyped: TEST_ENUM = TEST_ENUM.TEST;
     let enumParam = (e: TEST_ENUM) => e;

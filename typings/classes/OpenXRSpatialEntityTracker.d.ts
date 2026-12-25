@@ -3,6 +3,7 @@
 
 /** Base class for Positional trackers managed by OpenXR's spatial entity extensions. */
 declare class OpenXRSpatialEntityTracker extends XRPositionalTracker {
+  private __is_OpenXRSpatialEntityTracker: true;
   /** The spatial entity associated with this tracker. */
   entity: RID;
   /** The spatial tracking state for this tracker. */

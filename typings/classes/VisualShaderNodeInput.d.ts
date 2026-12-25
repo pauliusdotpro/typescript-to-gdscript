@@ -3,6 +3,7 @@
 
 /** Represents the input shader parameter within the visual shader graph. */
 declare class VisualShaderNodeInput extends VisualShaderNode {
+  private __is_VisualShaderNodeInput: true;
   /**
    * One of the several input constants in lower-case style like: "vertex" (`VERTEX`) or "point_size" (`POINT_SIZE`).
    */

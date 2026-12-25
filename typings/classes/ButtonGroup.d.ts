@@ -3,6 +3,7 @@
 
 /** A group of buttons that doesn't allow more than one button to be pressed at a time. */
 declare class ButtonGroup extends Resource {
+  private __is_ButtonGroup: true;
   /** If `true`, it is possible to unpress all buttons in this {@link ButtonGroup}. */
   allow_unpress: boolean;
   resource_local_to_scene: boolean;

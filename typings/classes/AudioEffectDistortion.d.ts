@@ -6,6 +6,7 @@
  * Remaps audio samples using a nonlinear function to achieve a distorted sound.
  */
 declare class AudioEffectDistortion extends AudioEffect {
+  private __is_AudioEffectDistortion: true;
   /**
    * Distortion intensity. Controls how much of the input audio is affected by the distortion curve by moving from a linear function to a nonlinear one. Value can range from 0 to 1.
    */

@@ -5,6 +5,7 @@
  * A set of {@link AnimationRootNode}s placed on a virtual axis, crossfading between the two adjacent ones. Used by {@link AnimationTree}.
  */
 declare class AnimationNodeBlendSpace1D extends AnimationRootNode {
+  private __is_AnimationNodeBlendSpace1D: true;
   /** Controls the interpolation between animations. */
   blend_mode: AnimationNodeBlendSpace1D.BlendMode;
   /**
@@ -70,7 +71,7 @@ declare class AnimationNodeBlendSpace1D extends AnimationRootNode {
    */
   set_blend_point_name(point: int, name: string): void;
   /** Changes the {@link AnimationNode} referenced by the point at index `point`. */
-  set_blend_point_node(point: int, node: AnimationRootNode): void;
+  set_blend_point_node(point: int, node: AnimationRootNode | null): void;
   /** Updates the position of the point at index `point` on the blend axis. */
   set_blend_point_position(point: int, pos: float): void;
 

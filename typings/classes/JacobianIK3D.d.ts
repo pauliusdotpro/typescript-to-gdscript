@@ -3,6 +3,7 @@
 
 /** Jacobian transpose based inverse kinematics solver. */
 declare class JacobianIK3D extends IterateIK3D {
+  private __is_JacobianIK3D: true;
 }
 
 declare namespace JacobianIK3D {

@@ -3,6 +3,7 @@
 
 /** A visual shader node that modifies the texture UV using polar coordinates. */
 declare class VisualShaderNodeUVPolarCoord extends VisualShaderNode {
+  private __is_VisualShaderNodeUVPolarCoord: true;
 }
 
 declare namespace VisualShaderNodeUVPolarCoord {

@@ -3,6 +3,7 @@
 
 /** A {@link Vector2} constant to be used within the visual shader graph. */
 declare class VisualShaderNodeVec2Constant extends VisualShaderNodeConstant {
+  private __is_VisualShaderNodeVec2Constant: true;
   /** A {@link Vector2} constant which represents the state of this node. */
   constant: Vector2;
   set_constant(value: Vector2 | Vector2i): void;

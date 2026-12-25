@@ -3,6 +3,7 @@
 
 /** Plays an animation once in an {@link AnimationNodeBlendTree}. */
 declare class AnimationNodeOneShot extends AnimationNodeSync {
+  private __is_AnimationNodeOneShot: true;
   /** If `true`, the sub-animation will abort if resumed with a reset after a prior interruption. */
   abort_on_reset: boolean;
   /**

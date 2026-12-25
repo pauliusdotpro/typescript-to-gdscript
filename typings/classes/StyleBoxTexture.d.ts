@@ -3,6 +3,7 @@
 
 /** A texture-based nine-patch {@link StyleBox}. */
 declare class StyleBoxTexture extends StyleBox {
+  private __is_StyleBoxTexture: true;
   /** Controls how the stylebox's texture will be stretched or tiled horizontally. */
   axis_stretch_horizontal: StyleBoxTexture.AxisStretchMode;
   /** Controls how the stylebox's texture will be stretched or tiled vertically. */

@@ -3,6 +3,7 @@
 
 /** Represents a glTF accessor. */
 declare class GLTFAccessor extends Resource {
+  private __is_GLTFAccessor: true;
   /** The glTF accessor type, as an enum. */
   accessor_type: GLTFAccessor.GLTFAccessorType;
   /**
@@ -18,9 +19,11 @@ declare class GLTFAccessor extends Resource {
   /** The number of elements referenced by this accessor. */
   count: int;
   /** Maximum value of each component in this accessor. */
-  max: PackedFloat64Array;
+  get max(): PackedFloat64Array;
+  set max(value: PackedFloat64Array | Array<float>);
   /** Minimum value of each component in this accessor. */
-  min: PackedFloat64Array;
+  get min(): PackedFloat64Array;
+  set min(value: PackedFloat64Array | Array<float>);
   /** Specifies whether integer data values are normalized before usage. */
   normalized: boolean;
   /** Number of deviating accessor values stored in the sparse array. */

@@ -3,6 +3,7 @@
 
 /** Plugin for adding custom property editors on the inspector. */
 declare class EditorInspectorPlugin extends RefCounted {
+  private __is_EditorInspectorPlugin: true;
   /** Returns `true` if this object can be handled by this plugin. */
   _can_handle(object: GodotObject): boolean;
   /** Called to allow adding controls at the beginning of the property list for `object`. */

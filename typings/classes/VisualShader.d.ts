@@ -3,6 +3,7 @@
 
 /** A custom shader program with a visual editor. */
 declare class VisualShader extends Shader {
+  private __is_VisualShader: true;
   /** Deprecated. */
   graph_offset: Vector2;
   set_graph_offset(value: Vector2 | Vector2i): void;

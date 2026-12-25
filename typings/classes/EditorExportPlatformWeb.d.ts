@@ -3,6 +3,7 @@
 
 /** Exporter for the Web. */
 declare class EditorExportPlatformWeb extends EditorExportPlatform {
+  private __is_EditorExportPlatformWeb: true;
   /**
    * File path to the custom export template used for debug builds. If left empty, the default template is used.
    */

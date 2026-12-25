@@ -3,6 +3,7 @@
 
 /** This viewport is used for rendering our foveated inset. */
 declare class OpenXRFoveatedInsetViewport extends SubViewport {
+  private __is_OpenXRFoveatedInsetViewport: true;
   process_priority: int;
   render_target_update_mode: SubViewport.UpdateMode;
 

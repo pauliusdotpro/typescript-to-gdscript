@@ -5,7 +5,7 @@
  * - collectExtendsTypeFixes: copies parent method param types to overrides
  */
 
-import ts from 'typescript';
+import * as ts from '../../../typescript/index.ts';
 import type { SourceFix } from '../ts-helpers.ts';
 import { findNodeAt } from './explicit-convert.ts';
 import { findEnclosingClass } from './ready-field-types.ts';
@@ -49,10 +49,11 @@ export function findParentMethodSignature(
   for (const baseType of baseTypes) {
     const symbol = baseType.getProperty(methodName);
     if (!symbol) continue;
-    const decl = symbol.valueDeclaration ?? symbol.getDeclarations()?.[0];
+    const decl =
+      ts.getValueDeclaration(symbol) ?? ts.getDeclarations(symbol)[0];
     if (!decl) continue;
     const methodType = checker.getTypeOfSymbolAtLocation(symbol, decl);
-    const signatures = methodType.getCallSignatures();
+    const signatures = ts.getCallSignatures(methodType);
     if (signatures.length > 0) return signatures[0];
   }
   return undefined;
@@ -70,8 +71,7 @@ function mentionsTypeParameter(
     const symbol = checker.getSymbolAtLocation(typeNode);
     return !!symbol && (symbol.flags & ts.SymbolFlags.TypeParameter) !== 0;
   }
-  return !!ts.forEachChild(
-    typeNode,
+  return !!typeNode.forEachChild(
     (child) => mentionsTypeParameter(child, checker) || undefined,
   );
 }
@@ -86,29 +86,28 @@ export function collectExtendsTypeFixes(
   filePaths: Set<string>,
 ): Map<string, SourceFix[]> {
   const fixesByFile = new Map<string, SourceFix[]>();
-  const checker = program.getTypeChecker();
+  const checker = ts.getTypeChecker(program);
 
-  for (const sourceFile of program.getSourceFiles()) {
+  for (const sourceFile of ts.getCodeFiles(program)) {
     const fileName = sourceFile.fileName;
     if (!filePaths.has(fileName)) continue;
 
-    const diagnostics = program.getSemanticDiagnostics(sourceFile);
+    const diagnostics = program.getSemanticDiagnostics(sourceFile.fileName);
 
     // Cache parent signatures per (class,method) to avoid repeated lookups
     const sigCache = new Map<string, ts.Signature | undefined>();
 
     for (const diag of diagnostics) {
       if (diag.code !== TS_IMPLICIT_ANY_PARAM_CODE) continue;
-      if (diag.start === undefined || diag.length === undefined) continue;
 
-      const node = findNodeAt(sourceFile, diag.start, diag.length);
+      const node = findNodeAt(sourceFile, diag.pos, diag.end - diag.pos);
       if (!node) continue;
 
       // Walk up to the Parameter
       let paramDecl: ts.ParameterDeclaration | undefined;
       let current: ts.Node | undefined = node;
       while (current) {
-        if (ts.isParameter(current)) {
+        if (ts.isParameterDeclaration(current)) {
           paramDecl = current;
           break;
         }
@@ -132,13 +131,14 @@ export function collectExtendsTypeFixes(
 
       // Find matching parameter by index (name-based matching is unreliable
       // because overrides often rename parameters).
-      const paramIndex = method.parameters.indexOf(paramDecl);
+      const paramIndex = ts.indexInList(method.parameters, paramDecl);
       const parentParams = parentSig.getParameters();
       const parentParam = parentParams[paramIndex];
       if (!parentParam) continue;
 
-      const parentParamDecl = parentParam.valueDeclaration;
-      if (!parentParamDecl || !ts.isParameter(parentParamDecl)) continue;
+      const parentParamDecl = ts.getValueDeclaration(parentParam);
+      if (!parentParamDecl || !ts.isParameterDeclaration(parentParamDecl))
+        continue;
 
       // Prefer the SYNTACTIC type text from the parent's .d.ts declaration so
       // that type aliases like `float`/`int` are preserved (the checker would
@@ -203,11 +203,11 @@ export function collectUnsafeAnyFieldFixes(
 ): Map<string, SourceFix[]> {
   const fixesByFile = new Map<string, SourceFix[]>();
 
-  for (const sourceFile of program.getSourceFiles()) {
+  for (const sourceFile of ts.getCodeFiles(program)) {
     const fileName = sourceFile.fileName;
     if (!filePaths.has(fileName)) continue;
 
-    const diagnostics = program.getSemanticDiagnostics(sourceFile);
+    const diagnostics = program.getSemanticDiagnostics(sourceFile.fileName);
     const fixedPositions = new Set<number>();
     const fixes: SourceFix[] = [];
 
@@ -223,9 +223,8 @@ export function collectUnsafeAnyFieldFixes(
       // TS7034: Variable 'X' implicitly has type 'any[]' in some locations.
       if (diag.code !== 7006 && diag.code !== 7008 && diag.code !== 7034)
         continue;
-      if (diag.start === undefined || diag.length === undefined) continue;
 
-      const node = findNodeAt(sourceFile, diag.start, diag.length);
+      const node = findNodeAt(sourceFile, diag.pos, diag.end - diag.pos);
       if (!node) continue;
 
       // Walk up to PropertyDeclaration, ParameterDeclaration, or VariableDeclaration
@@ -238,7 +237,7 @@ export function collectUnsafeAnyFieldFixes(
           propDecl = current;
           break;
         }
-        if (ts.isParameter(current)) {
+        if (ts.isParameterDeclaration(current)) {
           paramDecl = current;
           break;
         }
@@ -253,10 +252,8 @@ export function collectUnsafeAnyFieldFixes(
         if (propDecl.type) continue; // already typed
         // Insert after `!`/`?` if present, otherwise after the name. Add
         // `!` ourselves if neither is present so TS2564 doesn't fire later.
-        if (propDecl.exclamationToken) {
-          pushFix(propDecl.exclamationToken.getEnd(), ': any');
-        } else if (propDecl.questionToken) {
-          pushFix(propDecl.questionToken.getEnd(), ': any');
+        if (propDecl.postfixToken) {
+          pushFix(propDecl.postfixToken.getEnd(), ': any');
         } else {
           pushFix(propDecl.name.getEnd(), '!: any');
         }
@@ -308,19 +305,11 @@ export const TS_POSSIBLY_NULL_CODES = new Set([2531, 18047, 18048, 18046]);
  * Looks for "Type 'null' is not assignable to type" in the message chain.
  */
 export function isNullAssignmentError(
-  messageText: string | ts.DiagnosticMessageChain,
+  diagnostic: Pick<ts.Diagnostic, 'text' | 'messageChain'>,
 ): boolean {
-  if (typeof messageText === 'string') {
-    return /type 'null' is not assignable to type/i.test(messageText);
-  }
-  if (/type 'null' is not assignable to type/i.test(messageText.messageText))
-    return true;
-  if (messageText.next) {
-    for (const sub of messageText.next) {
-      if (isNullAssignmentError(sub)) return true;
-    }
-  }
-  return false;
+  return ts
+    .diagnosticMessages(diagnostic)
+    .some((text) => /type 'null' is not assignable to type/i.test(text));
 }
 
 /**
@@ -335,11 +324,11 @@ export function collectUnsafeNonNullFixes(
 ): Map<string, SourceFix[]> {
   const fixesByFile = new Map<string, SourceFix[]>();
 
-  for (const sourceFile of program.getSourceFiles()) {
+  for (const sourceFile of ts.getCodeFiles(program)) {
     const fileName = sourceFile.fileName;
     if (!filePaths.has(fileName)) continue;
 
-    const diagnostics = program.getSemanticDiagnostics(sourceFile);
+    const diagnostics = program.getSemanticDiagnostics(sourceFile.fileName);
     const fixedPositions = new Set<number>();
     const fixes: SourceFix[] = [];
     const sourceText = sourceFile.getFullText();
@@ -352,11 +341,9 @@ export function collectUnsafeNonNullFixes(
     };
 
     for (const diag of diagnostics) {
-      if (diag.start === undefined || diag.length === undefined) continue;
-
       // Direct "possibly null" errors -- insert `!` right after the expression
       if (TS_POSSIBLY_NULL_CODES.has(diag.code)) {
-        pushNonNull(diag.start + diag.length);
+        pushNonNull(diag.end);
         continue;
       }
 
@@ -365,9 +352,9 @@ export function collectUnsafeNonNullFixes(
       // where the root cause is null -- insert `!` after the expression
       if (
         (diag.code === 2322 || diag.code === 2345) &&
-        isNullAssignmentError(diag.messageText)
+        isNullAssignmentError(diag)
       ) {
-        let node = findNodeAt(sourceFile, diag.start, diag.length);
+        let node = findNodeAt(sourceFile, diag.pos, diag.end - diag.pos);
         if (!node) continue;
 
         // Redirect from LHS/keyword to the actual value expression

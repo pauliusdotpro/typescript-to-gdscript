@@ -5,6 +5,7 @@
  * A modifier to transfer parent skeleton poses (or global poses) to child skeletons in model space with different rests.
  */
 declare class RetargetModifier3D extends SkeletonModifier3D {
+  private __is_RetargetModifier3D: true;
   /**
    * If `true`, copies {@link Skeleton3D.get_bone_skin_scale} of the source skeleton's bones to the child skeletons' mapped bones.
    * If `false`, the skin scale of the child skeletons' mapped bones are reset to `Vector3(1, 1, 1)` once and will not be overwritten after that.

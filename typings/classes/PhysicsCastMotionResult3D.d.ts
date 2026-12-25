@@ -3,6 +3,7 @@
 
 /** Stores the result of a shape motion cast query. */
 declare class PhysicsCastMotionResult3D extends RefCounted {
+  private __is_PhysicsCastMotionResult3D: true;
   /** The maximum fraction of the motion that can be made without a collision. */
   readonly safe_fraction: float;
   /** The minimum fraction of the distance that must be moved for a collision. */

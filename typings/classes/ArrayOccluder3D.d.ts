@@ -3,16 +3,19 @@
 
 /** 3D polygon shape for use with occlusion culling in {@link OccluderInstance3D}. */
 declare class ArrayOccluder3D extends Occluder3D {
+  private __is_ArrayOccluder3D: true;
   /**
    * The occluder's index position. Indices determine which points from the {@link vertices} array should be drawn, and in which order.
    * **Note:** The occluder is always updated after setting this value. If creating occluders procedurally, consider using {@link set_arrays} instead to avoid updating the occluder twice when it's created.
    */
-  indices: PackedInt32Array;
+  get indices(): PackedInt32Array;
+  set indices(value: PackedInt32Array | Array<int>);
   /**
    * The occluder's vertex positions in local 3D coordinates.
    * **Note:** The occluder is always updated after setting this value. If creating occluders procedurally, consider using {@link set_arrays} instead to avoid updating the occluder twice when it's created.
    */
-  vertices: PackedVector3Array;
+  get vertices(): PackedVector3Array;
+  set vertices(value: PackedVector3Array | Array<Vector3>);
   set_indices(value: PackedInt32Array | Array<unknown>): void;
   set_vertices(value: PackedVector3Array | Array<unknown>): void;
 

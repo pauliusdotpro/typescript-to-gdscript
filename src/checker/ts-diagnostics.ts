@@ -1,6 +1,8 @@
-import ts from 'typescript';
+import * as ts from '../typescript/index.ts';
 import { normalize, resolve } from 'path';
 import type { TransformDiagnostic } from '../converter/common/index.ts';
+import { pathKey } from '../utils/path-key.ts';
+import { isObjectMemberNoise } from './object-member-noise.ts';
 
 /**
  * TS diagnostic codes that cannot correspond to a real mistake in this
@@ -30,16 +32,9 @@ import type { TransformDiagnostic } from '../converter/common/index.ts';
 export const NOISE_CODES = new Set([2434, 2435, 2449, 2377, 17009]);
 
 export function flattenDiagnosticMessage(
-  msg: string | ts.DiagnosticMessageChain,
+  diagnostic: Pick<ts.Diagnostic, 'text' | 'messageChain'>,
 ): string {
-  if (typeof msg === 'string') return msg;
-  const parts = [msg.messageText];
-  if (msg.next) {
-    for (const chain of msg.next) {
-      parts.push(flattenDiagnosticMessage(chain));
-    }
-  }
-  return parts.join(' ');
+  return ts.diagnosticMessages(diagnostic).join(' ');
 }
 
 function tsSeverity(
@@ -55,9 +50,14 @@ function tsSeverity(
   }
 }
 
+/** Whether an error of TypeScript means nothing in this dialect. */
+function isNoise(program: ts.Program, d: ts.Diagnostic): boolean {
+  return NOISE_CODES.has(d.code) || isObjectMemberNoise(program, d);
+}
+
 /**
  * Collect TypeScript semantic + syntactic diagnostics from `program`,
- * limited to source files under `tsDir`. Filters out:
+ * limited to source files under `tsDir`, or to one of them. Filters out:
  * - `.d.ts` declaration files
  * - files outside `tsDir`
  * - noise codes 2434, 2435, 2449 (namespace+class merge pattern)
@@ -65,40 +65,64 @@ function tsSeverity(
 export function collectTsDiagnostics(
   program: ts.Program,
   tsDir: string,
+  only?: string,
 ): TransformDiagnostic[] {
-  const normalizedTsDir = normalize(resolve(tsDir));
   const result: TransformDiagnostic[] = [];
-
-  for (const sf of program.getSourceFiles()) {
-    const filePath = normalize(resolve(sf.fileName));
-    if (filePath.endsWith('.d.ts')) continue;
-    if (!filePath.startsWith(normalizedTsDir)) continue;
-
-    const diags: readonly ts.Diagnostic[] = [
-      ...program.getSyntacticDiagnostics(sf),
-      ...program.getSemanticDiagnostics(sf),
-    ];
-
-    for (const d of diags) {
-      if (NOISE_CODES.has(d.code)) continue;
-
-      let line = 0;
-      let column = 0;
-      if (d.file && d.start !== undefined) {
-        const lc = d.file.getLineAndCharacterOfPosition(d.start);
-        line = lc.line + 1;
-        column = lc.character + 1;
-      }
-
+  for (const [file, diagnostics] of diagnosticsByFile(program, tsDir, only)) {
+    for (const d of diagnostics) {
+      if (isNoise(program, d)) continue;
       result.push({
-        message: `TS${d.code}: ${flattenDiagnosticMessage(d.messageText)}`,
+        message: `TS${d.code}: ${flattenDiagnosticMessage(d)}`,
         severity: tsSeverity(d.category),
-        file: filePath,
-        line,
-        column,
+        file: normalize(resolve(file)),
+        line: (d.startPosition?.line ?? -1) + 1,
+        column: (d.startPosition?.character ?? -1) + 1,
       });
     }
   }
-
   return result;
+}
+
+/** Where an error is that `collectTsDiagnostics` leaves out, counted from 0. */
+export interface TsNoise {
+  code: number;
+  line: number;
+  character: number;
+}
+
+/** What `collectTsDiagnostics` leaves out of `file`, for an editor to hide. */
+export function collectTsNoise(
+  program: ts.Program,
+  tsDir: string,
+  file: string,
+): TsNoise[] {
+  return [...diagnosticsByFile(program, tsDir, file).values()]
+    .flat()
+    .filter((d) => d.startPosition && isNoise(program, d))
+    .map(({ code, startPosition }) => ({ code, ...startPosition! }));
+}
+
+function diagnosticsByFile(
+  program: ts.Program,
+  tsDir: string,
+  only?: string,
+): Map<string, ts.Diagnostic[]> {
+  const normalizedTsDir = normalize(resolve(tsDir));
+  const files = program.getSourceFileNames().filter((name) => {
+    const path = normalize(resolve(name));
+    return (
+      !path.endsWith('.d.ts') &&
+      path.startsWith(normalizedTsDir) &&
+      (only === undefined || pathKey(name) === pathKey(only))
+    );
+  });
+  const byFile = new Map<string, ts.Diagnostic[]>(files.map((f) => [f, []]));
+  if (files.length === 0) return byFile;
+  for (const d of [
+    ...program.getSyntacticDiagnostics(files),
+    ...program.getSemanticDiagnostics(files),
+  ]) {
+    if (d.fileName) byFile.get(d.fileName)?.push(d);
+  }
+  return byFile;
 }

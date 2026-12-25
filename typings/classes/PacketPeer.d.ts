@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** Abstraction and base class for packet-based protocols. */
-declare class PacketPeer extends RefCounted {
+declare abstract class PacketPeer extends RefCounted {
+  private __is_PacketPeer: true;
   /**
    * Maximum buffer size allowed when encoding {@link Variant}s. Raise this value to support heavier memory allocations.
    * The {@link put_var} method allocates memory on the stack, and the buffer used will grow automatically to the closest power of two to match the size of the {@link Variant}. If the {@link Variant} is bigger than {@link encode_buffer_max_size}, the method will error out with {@link ERR_OUT_OF_MEMORY}.

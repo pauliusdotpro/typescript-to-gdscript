@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** A wrapper class for an ENetPeer (http://enet.bespin.org/group__peer.html). */
-declare class ENetPacketPeer extends PacketPeer {
+declare abstract class ENetPacketPeer extends PacketPeer {
+  private __is_ENetPacketPeer: true;
   /** Returns the number of channels allocated for communication with peer. */
   get_channels(): int;
   /**

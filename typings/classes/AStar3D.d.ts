@@ -5,6 +5,7 @@
  * An implementation of A* for finding the shortest path between two vertices on a connected graph in 3D space.
  */
 declare class AStar3D extends RefCounted {
+  private __is_AStar3D: true;
   /** If `true` enables the filtering of neighbors via {@link _filter_neighbor}. */
   neighbor_filter_enabled: boolean;
   set_neighbor_filter_enabled(value: boolean): void;

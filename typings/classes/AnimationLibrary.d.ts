@@ -3,6 +3,7 @@
 
 /** Container for {@link Animation} resources. */
 declare class AnimationLibrary extends Resource {
+  private __is_AnimationLibrary: true;
   /** Adds the `animation` to the library, accessible by the key `name`. */
   add_animation(name: string, animation: Animation): Error;
   /**

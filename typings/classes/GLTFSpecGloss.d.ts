@@ -3,6 +3,7 @@
 
 /** Archived glTF extension for specular/glossy materials. */
 declare class GLTFSpecGloss extends Resource {
+  private __is_GLTFSpecGloss: true;
   /** The reflected diffuse factor of the material. */
   diffuse_factor: Color;
   /** The diffuse texture. */

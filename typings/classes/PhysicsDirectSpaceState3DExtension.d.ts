@@ -5,6 +5,7 @@
  * Provides virtual methods that can be overridden to create custom {@link PhysicsDirectSpaceState3D} implementations.
  */
 declare class PhysicsDirectSpaceState3DExtension extends PhysicsDirectSpaceState3D {
+  private __is_PhysicsDirectSpaceState3DExtension: true;
   _cast_motion(shape_rid: RID, transform: Transform3D | Projection, motion: Vector3 | Vector3i, margin: float, collision_mask: int, collide_with_bodies: boolean, collide_with_areas: boolean, r_closest_safe: float, r_closest_unsafe: float, r_info: unknown): boolean;
   _collide_shape(shape_rid: RID, transform: Transform3D | Projection, motion: Vector3 | Vector3i, margin: float, collision_mask: int, collide_with_bodies: boolean, collide_with_areas: boolean, r_results: void, max_results: int, r_result_count: int): boolean;
   _get_closest_point_to_object_volume(object: RID, point: Vector3 | Vector3i): Vector3;

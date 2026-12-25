@@ -3,6 +3,7 @@
 
 /** Provides parameters for {@link PhysicsDirectSpaceState2D.intersect_point}. */
 declare class PhysicsPointQueryParameters2D extends RefCounted {
+  private __is_PhysicsPointQueryParameters2D: true;
   /**
    * If different from `0`, restricts the query to a specific canvas layer specified by its instance ID. See {@link Object.get_instance_id}.
    * If `0`, restricts the query to the Viewport's default canvas layer.

@@ -3,6 +3,7 @@
 
 /** Configuration header for QR code markers. */
 declare class OpenXRSpatialCapabilityConfigurationMicroQrCode extends OpenXRSpatialCapabilityConfigurationBaseHeader {
+  private __is_OpenXRSpatialCapabilityConfigurationMicroQrCode: true;
   /**
    * Returns the components enabled by this configuration.
    * **Note:** Only valid after this configuration was used to create a spatial context.

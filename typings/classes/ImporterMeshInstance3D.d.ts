@@ -2,6 +2,7 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 declare class ImporterMeshInstance3D extends Node3D {
+  private __is_ImporterMeshInstance3D: true;
   cast_shadow: GeometryInstance3D.ShadowCastingSetting;
   layer_mask: int;
   mesh: ImporterMesh | null;

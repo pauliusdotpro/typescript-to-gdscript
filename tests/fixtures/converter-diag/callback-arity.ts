@@ -134,7 +134,7 @@ export class CallbackArity extends Node {
     this.one.connect(((a: int, tag: string) => print(a, tag)).bind('x'));
     this.on_none.bind(1); //! 0 1
     // @ts-expect-error more than it takes
-    this.on_one.bind(1, 2); //! 1 2
+    this.on_one.bind(1, 2);
     this.on_one_rest.bind(1, 2, 3);
     this.on_optional.bind(1, 'x');
     this.on_optional.bind(1);

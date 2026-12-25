@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** Abstract render data object, holds scene data related to rendering a single frame of a viewport. */
-declare class RenderSceneData extends GodotObject {
+declare abstract class RenderSceneData extends GodotObject {
+  private __is_RenderSceneData: true;
   /**
    * Returns the camera projection used to render this frame.
    * **Note:** If more than one view is rendered, this will return a combined projection.

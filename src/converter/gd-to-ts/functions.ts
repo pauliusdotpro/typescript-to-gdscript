@@ -1,14 +1,18 @@
 import { SyntaxType, type SyntaxNode } from '../../parser/gdscript/types.ts';
 import type { GdToTsContext } from './context.ts';
 import {
-  gdTypeToTs,
   containsAwait,
   extractGdTypeName,
-  qualifyClassType,
-  escapeSelfClassType,
   isStaticFunction,
+  staticExprType,
 } from './type-inference.ts';
-import { getAnnotations } from './members.ts';
+import { isDeclaredClass, isDeclaredEnum, tsTypeOf } from './type-names.ts';
+import {
+  emitAnnotationAsDecorator,
+  emitDeclaredType,
+  getAnnotations,
+} from './members.ts';
+import { takeCommentLines } from './comments.ts';
 import { emitBody, emitStatementExpression } from './statements.ts';
 import { emitExpr } from './expressions.ts';
 import { isReferenceType } from '../common/index.ts';
@@ -39,15 +43,13 @@ export function widenInType(
 ): string | null {
   if (!tsType) return tsType;
   if (typeTextIncludesNull(tsType)) return tsType;
-  const firstSeg = rawType.split('.')[0] ?? rawType;
-  // Skip enum references (numeric in TS).
-  if (ctx.classEnumNames.has(firstSeg)) return tsType;
-  if (ctx.registry.isGlobalEnum(firstSeg)) return tsType;
+  // Skip enum references (numeric in TS); an engine class's comes as `int`.
+  if (isDeclaredEnum(rawType, ctx) || tsType === 'int') return tsType;
   // Dotted references: inner-class access (`Config.Inner`) when the first
-  // segment is a user class, vs Godot class enum (`Node.ProcessMode`)
+  // segment is an inner class, vs Godot class enum (`Node.ProcessMode`)
   // otherwise. Widen inner-class references; skip Godot class enums.
   if (rawType.includes('.')) {
-    return ctx.classTypeNames.has(firstSeg) ? `${tsType} | null` : tsType;
+    return isDeclaredClass(rawType, ctx) ? `${tsType} | null` : tsType;
   }
   if (!isReferenceType(rawType, ctx.registry)) return tsType;
   return `${tsType} | null`;
@@ -68,9 +70,13 @@ export function emitFunction(
   const returnTypeNode = node.childForFieldName('return_type');
   const bodyNode = node.childForFieldName('body');
 
-  // Check for @abstract annotation as child (inner class context)
+  // Annotations on the function's own line are its children.
   const annotations = getAnnotations(node);
   const childAbstract = annotations.some((ann) => ann.text === '@abstract');
+  const decorators = annotations
+    .filter((ann) => ann.text !== '@abstract')
+    .map((ann) => `  ${emitAnnotationAsDecorator(ann, ctx)}\n`)
+    .join('');
 
   // Create local scope for this function
   const savedLocals = ctx.localVars;
@@ -102,10 +108,10 @@ export function emitFunction(
     ctx.localVars = savedLocals;
     ctx.localVarTypes = savedLocalTypes;
     ctx.currentMethodName = savedMethodName;
-    return `  abstract ${name}(${params})${returnType};`;
+    return `${decorators}  abstract ${name}(${params})${returnType};`;
   }
 
-  const body = bodyNode ? emitBody(bodyNode, ctx, 2) : '';
+  const body = emitFunctionBody(node, bodyNode, ctx);
   ctx.localVars = savedLocals;
   ctx.localVarTypes = savedLocalTypes;
   ctx.currentMethodName = savedMethodName;
@@ -117,10 +123,24 @@ export function emitFunction(
   // prefixing), so this keyword must be present for those calls to resolve.
   const staticPrefix = isStaticFunction(node) ? 'static ' : '';
 
-  if (body) {
-    return `  ${staticPrefix}${asyncPrefix}${name}(${params})${returnType} {\n${body}\n  }`;
-  }
-  return `  ${staticPrefix}${asyncPrefix}${name}(${params})${returnType} {\n  }`;
+  const signature = `${decorators}  ${staticPrefix}${asyncPrefix}${name}(${params})${returnType}`;
+  return body ? `${signature} {\n${body}\n  }` : `${signature} {\n  }`;
+}
+
+/** A function's body; a comment behind its `:` becomes the first line. */
+function emitFunctionBody(
+  node: SyntaxNode,
+  bodyNode: SyntaxNode | null,
+  ctx: GdToTsContext,
+): string {
+  if (!bodyNode) return '';
+  const header = takeCommentLines(
+    node.startIndex,
+    bodyNode.startIndex,
+    ctx,
+    '    ',
+  );
+  return [...header, emitBody(bodyNode, ctx, 2)].filter(Boolean).join('\n');
 }
 
 export function emitConstructor(node: SyntaxNode, ctx: GdToTsContext): string {
@@ -135,14 +155,16 @@ export function emitConstructor(node: SyntaxNode, ctx: GdToTsContext): string {
   collectParamNames(paramsNode, ctx);
 
   const params = paramsNode ? emitParams(paramsNode, ctx) : '';
-  const body = bodyNode ? emitBody(bodyNode, ctx, 2) : '';
+  const body = emitFunctionBody(node, bodyNode, ctx);
   ctx.localVars = savedLocals;
   ctx.localVarTypes = savedLocalTypes;
 
-  if (body) {
-    return `  constructor(${params}) {\n${body}\n  }`;
-  }
-  return `  constructor(${params}) {\n  }`;
+  // TypeScript has no decorators on a constructor.
+  const annotations = getAnnotations(node)
+    .map((ann) => `  // @gd.eval: ${ann.text}\n`)
+    .join('');
+  const signature = `${annotations}  constructor(${params})`;
+  return body ? `${signature} {\n${body}\n  }` : `${signature} {\n  }`;
 }
 
 export function collectParamNames(
@@ -153,6 +175,7 @@ export function collectParamNames(
   for (const child of paramsNode.namedChildren) {
     if (child.type === SyntaxType.Identifier) {
       ctx.localVars.add(child.text);
+      ctx.localVarTypes.delete(child.text);
     } else if (
       child.type === SyntaxType.TypedParameter ||
       child.type === SyntaxType.DefaultParameter ||
@@ -163,11 +186,14 @@ export function collectParamNames(
       )?.text;
       if (name) {
         ctx.localVars.add(name);
+        ctx.localVarTypes.delete(name);
         // Track param type for operator overload inference
         const typeNode = child.childForFieldName('type');
         if (typeNode) {
           const typeName = extractGdTypeName(typeNode);
-          if (typeName) ctx.localVarTypes.set(name, typeName);
+          const value = child.childForFieldName('value');
+          const known = typeName ?? (value && staticExprType(value, ctx));
+          if (known) ctx.localVarTypes.set(name, known);
         }
       }
     } else if (child.type === SyntaxType.VariadicParameter) {
@@ -219,12 +245,7 @@ export function emitParams(paramsNode: SyntaxNode, ctx: GdToTsContext): string {
         const sigParam = handlerInfo.params[paramIndex]!;
         const tsType = widenInType(
           sigParam.gdType,
-          gdTypeToTs(
-            sigParam.gdType,
-            ctx.registry,
-            ctx.userClasses,
-            ctx.unsafeUseAny,
-          ),
+          tsTypeOf(sigParam.gdType, ctx),
           ctx,
         );
         params.push(tsType ? `${pname}: ${tsType}` : pname);
@@ -239,18 +260,7 @@ export function emitParams(paramsNode: SyntaxNode, ctx: GdToTsContext): string {
       );
       const typeNode = declaredTypeNode(child);
       const rawType = typeNode ? typeSourceText(typeNode) : '';
-      const baseType = escapeSelfClassType(
-        qualifyClassType(rawType, ctx.classTypeNames, ctx.className) ??
-          (typeNode
-            ? gdTypeToTs(
-                rawType,
-                ctx.registry,
-                ctx.userClasses,
-                ctx.unsafeUseAny,
-              )
-            : null),
-        ctx,
-      );
+      const baseType = typeNode ? tsTypeOf(rawType, ctx) : null;
       const tsType = widenInType(rawType, baseType, ctx);
       params.push(tsType ? `${name}: ${tsType}` : name);
       paramIndex++;
@@ -278,18 +288,7 @@ export function emitParams(paramsNode: SyntaxNode, ctx: GdToTsContext): string {
       const typeNode = declaredTypeNode(child);
       const value = child.childForFieldName('value');
       const rawType = typeNode ? typeSourceText(typeNode) : '';
-      const baseType = escapeSelfClassType(
-        qualifyClassType(rawType, ctx.classTypeNames, ctx.className) ??
-          (typeNode
-            ? gdTypeToTs(
-                rawType,
-                ctx.registry,
-                ctx.userClasses,
-                ctx.unsafeUseAny,
-              )
-            : null),
-        ctx,
-      );
+      const baseType = typeNode ? tsTypeOf(rawType, ctx) : null;
       const valueText = value?.text?.trim() ?? '';
       // `param: Type = null` → `param: Type | null = null` (all types get
       // widened — see existing tests). For non-null defaults, widen only
@@ -300,7 +299,7 @@ export function emitParams(paramsNode: SyntaxNode, ctx: GdToTsContext): string {
       } else {
         const tsType = widenInType(rawType, baseType, ctx);
         const valueStr = value ? emitExpr(value, ctx) : '';
-        const typeStr = tsType ? `: ${tsType}` : '';
+        const typeStr = tsType ? `: ${tsType}` : emitDeclaredType(child, ctx);
         params.push(`${name}${typeStr} = ${valueStr}`);
       }
       paramIndex++;
@@ -320,12 +319,7 @@ export function emitParams(paramsNode: SyntaxNode, ctx: GdToTsContext): string {
         );
         const typeNode = inner.childForFieldName('type');
         const rawType = typeNode ? typeSourceText(typeNode) : '';
-        const tsType = gdTypeToTs(
-          rawType,
-          ctx.registry,
-          ctx.userClasses,
-          ctx.unsafeUseAny,
-        );
+        const tsType = rawType ? tsTypeOf(rawType, ctx) : null;
         // GDScript varargs always collect into an Array. The mapped TS type
         // for `Array` is already `Array<unknown>`, so use it directly.
         // For any other type, it's already an array-like form.
@@ -343,32 +337,13 @@ export function emitParams(paramsNode: SyntaxNode, ctx: GdToTsContext): string {
  * When `isAsync` is true the resolved type is wrapped in `Promise<…>` so the
  * emitted signature is valid TS for an `async` method/lambda (TS rejects a
  * bare non-Promise return type on an async function).
- *
- * Returns an empty string when no usable type was resolved — TS will then
- * infer (e.g. `Promise<void>` for an async function with no annotation).
  */
 export function emitReturnType(
   typeNode: SyntaxNode,
   ctx: GdToTsContext,
   isAsync = false,
 ): string {
-  let tsType: string | null;
-  if (typeNode.type === SyntaxType.Type) {
-    const inner = typeSourceText(firstSyntaxChild(typeNode) ?? typeNode);
-    tsType = escapeSelfClassType(
-      qualifyClassType(inner, ctx.classTypeNames, ctx.className) ??
-        gdTypeToTs(inner, ctx.registry, ctx.userClasses, ctx.unsafeUseAny),
-      ctx,
-    );
-  } else {
-    const raw = typeSourceText(typeNode);
-    tsType = escapeSelfClassType(
-      qualifyClassType(raw, ctx.classTypeNames, ctx.className) ??
-        gdTypeToTs(raw, ctx.registry, ctx.userClasses, ctx.unsafeUseAny),
-      ctx,
-    );
-  }
-  if (!tsType) return '';
+  const tsType = tsTypeOf(extractGdTypeName(typeNode) ?? '', ctx);
   return isAsync ? `: Promise<${tsType}>` : `: ${tsType}`;
 }
 

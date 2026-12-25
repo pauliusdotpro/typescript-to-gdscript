@@ -3,6 +3,7 @@
 
 /** A visual shader node representing distance fade effect. */
 declare class VisualShaderNodeDistanceFade extends VisualShaderNode {
+  private __is_VisualShaderNodeDistanceFade: true;
 }
 
 declare namespace VisualShaderNodeDistanceFade {

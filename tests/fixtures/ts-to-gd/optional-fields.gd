@@ -37,7 +37,7 @@ var node
 @export
 var exported_nullable: Variant
 
-func place(at: Node2D = null, speed = 5):
+func place(at: Node2D = null, speed = 5.0):
 	pass
 
 # An argument may not be `undefined`: `gd.orNull` tells TypeScript it is
@@ -59,4 +59,4 @@ func later():
 # `await` takes the call chain after it in GDScript.
 func chain():
 	var at = (await self.later()).position
-	print((await self.later()) is Node2D)
+	print(await self.later() is Node2D)

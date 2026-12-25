@@ -3,6 +3,7 @@
 
 /** Base class for all windows, dialogs, and popups. */
 declare class Window extends Viewport {
+  private __is_Window: true;
   /** The human-readable node description that is reported to assistive apps. */
   accessibility_description: string;
   /** The human-readable node name that is reported to assistive apps. */
@@ -111,7 +112,8 @@ declare class Window extends Viewport {
    * **Note:** On Windows, the portion of a window that lies outside the region is not drawn, while on Linux (X11) and macOS it is.
    * **Note:** This property is implemented on Linux (X11/Wayland), macOS, and Windows.
    */
-  mouse_passthrough_polygon: PackedVector2Array;
+  get mouse_passthrough_polygon(): PackedVector2Array;
+  set mouse_passthrough_polygon(value: PackedVector2Array | Array<Vector2>);
   /**
    * If set, defines the window's custom decoration area which will receive mouse input, even if normal input to the window is blocked (such as when it has an exclusive child opened). See also {@link nonclient_window_input}.
    */

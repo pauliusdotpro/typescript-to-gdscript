@@ -3,6 +3,7 @@
 
 /** A scalar float parameter to be used within the visual shader graph. */
 declare class VisualShaderNodeFloatParameter extends VisualShaderNodeParameter {
+  private __is_VisualShaderNodeFloatParameter: true;
   /** A default value to be assigned within the shader. */
   default_value: float;
   /** Enables usage of the {@link default_value}. */

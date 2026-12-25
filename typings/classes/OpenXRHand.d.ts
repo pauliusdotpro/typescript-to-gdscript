@@ -3,6 +3,7 @@
 
 /** Node supporting hand and finger tracking in OpenXR. */
 declare class OpenXRHand extends Node3D {
+  private __is_OpenXRHand: true;
   /** Specify the type of updates to perform on the bone. */
   bone_update: OpenXRHand.BoneUpdate;
   /** Specifies whether this node tracks the left or right hand of the player. */

@@ -3,6 +3,7 @@
 
 /** A visual shader node for remap function. */
 declare class VisualShaderNodeRemap extends VisualShaderNode {
+  private __is_VisualShaderNodeRemap: true;
   op_type: VisualShaderNodeRemap.OpType;
   set_op_type(value: VisualShaderNodeRemap.OpType): void;
   get_op_type(): VisualShaderNodeRemap.OpType;

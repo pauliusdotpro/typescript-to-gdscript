@@ -3,6 +3,7 @@
 
 /** A visual shader node representing proximity fade effect. */
 declare class VisualShaderNodeProximityFade extends VisualShaderNode {
+  private __is_VisualShaderNodeProximityFade: true;
 }
 
 declare namespace VisualShaderNodeProximityFade {

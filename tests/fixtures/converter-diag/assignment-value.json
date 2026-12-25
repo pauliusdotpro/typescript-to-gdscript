@@ -1,0 +1,8 @@
+[
+  { "message": "An assignment used as a value has no GDScript equivalent", "severity": "error", "line": 5, "column": 9 },
+  { "message": "An assignment used as a value has no GDScript equivalent", "severity": "error", "line": 6, "column": 10 },
+  { "message": "An assignment used as a value has no GDScript equivalent", "severity": "error", "line": 7, "column": 20 },
+  { "message": "An assignment used as a value has no GDScript equivalent", "severity": "error", "line": 8, "column": 19 },
+  { "message": "An assignment used as a value has no GDScript equivalent", "severity": "error", "line": 9, "column": 18 },
+  { "message": "Nullish coalescing assignment (`??=`) is not supported in GDScript", "severity": "error", "line": 10, "column": 5 }
+]

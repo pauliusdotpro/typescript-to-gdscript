@@ -5,6 +5,7 @@
  * Decomposes a {@link Vector2}, {@link Vector3} or 4D vector (represented as a {@link Quaternion}) into scalars within the visual shader graph.
  */
 declare class VisualShaderNodeVectorDecompose extends VisualShaderNodeVectorBase {
+  private __is_VisualShaderNodeVectorDecompose: true;
 }
 
 declare namespace VisualShaderNodeVectorDecompose {

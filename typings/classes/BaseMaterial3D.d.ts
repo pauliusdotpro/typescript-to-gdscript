@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** Abstract base class for defining the 3D rendering properties of meshes. */
-declare class BaseMaterial3D extends Material {
+declare abstract class BaseMaterial3D extends Material {
+  private __is_BaseMaterial3D: true;
   /**
    * The material's base color.
    * **Note:** If {@link detail_enabled} is `true` and a {@link detail_albedo} texture is specified, {@link albedo_color} will *not* modulate the detail texture. This can be used to color partial areas of a material by not specifying an albedo texture and using a transparent {@link detail_albedo} texture instead.
@@ -658,7 +659,7 @@ declare class BaseMaterial3D extends Material {
    */
   set_flag(flag: BaseMaterial3D.Flags, enable: boolean): void;
   /** Sets the texture for the slot specified by `param`. */
-  set_texture(param: BaseMaterial3D.TextureParam, texture: Texture2D): void;
+  set_texture(param: BaseMaterial3D.TextureParam, texture: Texture2D | null): void;
 
   // enum TextureParam
   /** Texture specifying per-pixel color. */

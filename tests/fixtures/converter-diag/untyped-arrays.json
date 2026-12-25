@@ -1,0 +1,12 @@
+[
+  {"message": "Godot refuses an array created without this element type at runtime", "severity": "type-error", "line": 28},
+  {"message": "Godot refuses an array created without this element type at runtime", "severity": "type-error", "line": 33},
+  {"message": "Godot refuses an array created without this element type at runtime", "severity": "type-error", "line": 34},
+  {"message": "Godot refuses an array created without this element type at runtime", "severity": "type-error", "line": 35},
+  {"message": "Godot refuses an array created without this element type at runtime", "severity": "type-error", "line": 36},
+  {"message": "Godot refuses an array created without this element type at runtime", "severity": "type-error", "line": 37},
+  {"message": "Godot refuses an array created without this element type at runtime", "severity": "type-error", "line": 38},
+  {"message": "Godot refuses an array created without this element type at runtime", "severity": "type-error", "line": 39},
+  {"message": "Godot refuses an array created without this element type at runtime", "severity": "type-error", "line": 41},
+  {"message": "Godot refuses an array created without this element type at runtime", "severity": "type-error", "line": 43}
+]

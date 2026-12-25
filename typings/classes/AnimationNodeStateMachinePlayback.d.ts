@@ -3,6 +3,7 @@
 
 /** Provides playback control for an {@link AnimationNodeStateMachine}. */
 declare class AnimationNodeStateMachinePlayback extends Resource {
+  private __is_AnimationNodeStateMachinePlayback: true;
   resource_local_to_scene: boolean;
 
   /**

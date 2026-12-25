@@ -3,6 +3,7 @@
 
 /** A 3D particle emitter. */
 declare class GPUParticles3D extends GeometryInstance3D {
+  private __is_GPUParticles3D: true;
   /**
    * The number of particles to emit in one emission cycle. The effective emission rate is `(amount * amount_ratio) / lifetime` particles per second. Higher values will increase GPU requirements, even if not all particles are visible at a given time or if {@link amount_ratio} is decreased.
    * **Note:** Changing this value will cause the particle system to restart. To avoid this, change {@link amount_ratio} instead.
@@ -207,7 +208,7 @@ declare class GPUParticles3D extends GeometryInstance3D {
    */
   restart(keep_seed?: boolean): void;
   /** Sets the {@link Mesh} that is drawn at index `pass`. */
-  set_draw_pass_mesh(pass: int, mesh: Mesh): void;
+  set_draw_pass_mesh(pass: int, mesh: Mesh | null): void;
 
   /**
    * Emitted when all active particles have finished processing. To immediately restart the emission cycle, call {@link restart}.

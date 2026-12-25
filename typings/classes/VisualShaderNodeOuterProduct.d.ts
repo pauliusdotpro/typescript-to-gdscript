@@ -3,6 +3,7 @@
 
 /** Calculates an outer product of two vectors within the visual shader graph. */
 declare class VisualShaderNodeOuterProduct extends VisualShaderNode {
+  private __is_VisualShaderNodeOuterProduct: true;
 }
 
 declare namespace VisualShaderNodeOuterProduct {

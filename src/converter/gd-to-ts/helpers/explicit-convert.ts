@@ -3,7 +3,7 @@
  * Collects variant-type assignment errors and produces gd.as(value, Target) fixes.
  */
 
-import ts from 'typescript';
+import * as ts from '../../../typescript/index.ts';
 import type { GodotClassRegistry } from '../../../typings/godot-registry.ts';
 import type { SourceFix } from '../ts-helpers.ts';
 
@@ -31,12 +31,9 @@ export const TS_ASSIGNMENT_ERROR_CODES = new Set([
  *   "Type '[]' is missing the following properties from type 'PackedVector2Array': ..."
  *   "Property 'x' is missing in type '[]' but required in type 'PackedVector2Array'."
  */
-export function extractAssignmentTypes(
-  messageText: string | ts.DiagnosticMessageChain,
-): { source: string; target: string } | null {
-  const text =
-    typeof messageText === 'string' ? messageText : messageText.messageText;
-
+export function extractAssignmentTypes({
+  text,
+}: Pick<ts.Diagnostic, 'text'>): { source: string; target: string } | null {
   const notAssignable = text.match(
     /type '([^']+)' is not assignable to (?:parameter of )?type '([^']+)'/,
   );
@@ -79,7 +76,7 @@ export function extractAssignmentTypes(
  *   "Color[]"          -> "Array"
  */
 export function simplifyTypeName(type: string): string {
-  let t = type
+  const t = type
     .replace(/\s*\|\s*null$/, '')
     .replace(/\s*\|\s*undefined$/, '')
     .replace(/^readonly\s+/, '')
@@ -107,7 +104,8 @@ export function simplifyTypeName(type: string): string {
  * value already.
  */
 export function assignedValueNode(node: ts.Node): ts.Node {
-  if (ts.isParameter(node) && node.initializer) return node.initializer;
+  if (ts.isParameterDeclaration(node) && node.initializer)
+    return node.initializer;
   const parent = node.parent;
   if (
     ts.isIdentifier(node) &&
@@ -162,11 +160,11 @@ export function collectExplicitConvertFixes(
 ): Map<string, SourceFix[]> {
   const fixesByFile = new Map<string, SourceFix[]>();
 
-  for (const sourceFile of program.getSourceFiles()) {
+  for (const sourceFile of ts.getCodeFiles(program)) {
     const fileName = sourceFile.fileName;
     if (!filePaths.has(fileName)) continue;
 
-    const diagnostics = program.getSemanticDiagnostics(sourceFile);
+    const diagnostics = program.getSemanticDiagnostics(sourceFile.fileName);
 
     const fixedRanges: Array<{ start: number; end: number }> = [];
     function overlapsExisting(start: number, end: number): boolean {
@@ -180,9 +178,8 @@ export function collectExplicitConvertFixes(
 
     for (const diag of diagnostics) {
       if (!TS_ASSIGNMENT_ERROR_CODES.has(diag.code)) continue;
-      if (diag.start === undefined || diag.length === undefined) continue;
 
-      const types = extractAssignmentTypes(diag.messageText);
+      const types = extractAssignmentTypes(diag);
       if (!types) continue;
 
       const source = simplifyTypeName(types.source);
@@ -200,7 +197,7 @@ export function collectExplicitConvertFixes(
       const gdTarget = TS_TO_GD_TYPE_NAMES.get(target) ?? target;
       if (!registry.canVariantConvert(gdSource, gdTarget)) continue;
 
-      const found = findNodeAt(sourceFile, diag.start, diag.length);
+      const found = findNodeAt(sourceFile, diag.pos, diag.end - diag.pos);
       if (!found) continue;
       const node = assignedValueNode(found);
 

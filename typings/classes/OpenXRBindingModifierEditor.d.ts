@@ -3,6 +3,7 @@
 
 /** Binding modifier editor. */
 declare class OpenXRBindingModifierEditor extends PanelContainer {
+  private __is_OpenXRBindingModifierEditor: true;
   /** Returns the {@link OpenXRBindingModifier} currently being edited. */
   get_binding_modifier(): OpenXRBindingModifier | null;
   /** Setup this editor for the provided `action_map` and `binding_modifier`. */

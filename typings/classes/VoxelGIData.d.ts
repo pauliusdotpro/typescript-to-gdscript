@@ -3,6 +3,7 @@
 
 /** Contains baked voxel global illumination data for use in a {@link VoxelGI} node. */
 declare class VoxelGIData extends Resource {
+  private __is_VoxelGIData: true;
   /**
    * The normal bias to use for indirect lighting and reflections. Higher values reduce self-reflections visible in non-rough materials, at the cost of more visible light leaking and flatter-looking indirect lighting. To prioritize hiding self-reflections over lighting quality, set {@link bias} to `0.0` and {@link normal_bias} to a value between `1.0` and `2.0`.
    */

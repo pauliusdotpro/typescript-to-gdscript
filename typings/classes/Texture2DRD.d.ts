@@ -3,6 +3,7 @@
 
 /** Texture for 2D that is bound to a texture created on the {@link RenderingDevice}. */
 declare class Texture2DRD extends Texture2D {
+  private __is_Texture2DRD: true;
   resource_local_to_scene: boolean;
   /** The RID of the texture object created on the {@link RenderingDevice}. */
   texture_rd_rid: RID;

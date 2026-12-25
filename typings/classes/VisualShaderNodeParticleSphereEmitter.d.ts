@@ -3,6 +3,7 @@
 
 /** A visual shader node that makes particles emitted in a sphere shape. */
 declare class VisualShaderNodeParticleSphereEmitter extends VisualShaderNodeParticleEmitter {
+  private __is_VisualShaderNodeParticleSphereEmitter: true;
 }
 
 declare namespace VisualShaderNodeParticleSphereEmitter {

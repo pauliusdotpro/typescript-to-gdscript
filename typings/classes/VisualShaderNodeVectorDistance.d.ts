@@ -3,6 +3,7 @@
 
 /** Returns the distance between two points. To be used within the visual shader graph. */
 declare class VisualShaderNodeVectorDistance extends VisualShaderNodeVectorBase {
+  private __is_VisualShaderNodeVectorDistance: true;
 }
 
 declare namespace VisualShaderNodeVectorDistance {

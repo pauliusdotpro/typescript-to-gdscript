@@ -3,6 +3,7 @@
 
 /** Playback class used for {@link AudioStreamOggVorbis}. */
 declare class AudioStreamPlaybackOggVorbis extends AudioStreamPlaybackResampled {
+  private __is_AudioStreamPlaybackOggVorbis: true;
 }
 
 declare namespace AudioStreamPlaybackOggVorbis {

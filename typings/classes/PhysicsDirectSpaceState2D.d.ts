@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** Provides direct access to a physics space in the {@link PhysicsServer2D}. */
-declare class PhysicsDirectSpaceState2D extends GodotObject {
+declare abstract class PhysicsDirectSpaceState2D extends GodotObject {
+  private __is_PhysicsDirectSpaceState2D: true;
   /**
    * Checks how far a {@link Shape2D} can move without colliding. All the parameters for the query, including the shape and the motion, are supplied through a {@link PhysicsShapeQueryParameters2D} object.
    * Returns an array with the safe and unsafe proportions (between 0 and 1) of the motion. The safe proportion is the maximum fraction of the motion that can be made without a collision. The unsafe proportion is the minimum fraction of the distance that must be moved for a collision. If no collision is detected a result of `[1.0, 1.0]` will be returned.

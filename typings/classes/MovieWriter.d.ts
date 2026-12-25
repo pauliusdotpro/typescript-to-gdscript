@@ -3,6 +3,7 @@
 
 /** Abstract class for non-real-time video recording encoders. */
 declare class MovieWriter extends GodotObject {
+  private __is_MovieWriter: true;
   /**
    * Called when the audio sample rate used for recording the audio is requested by the engine. The value returned must be specified in Hz. Defaults to 48000 Hz if {@link _get_audio_mix_rate} is not overridden.
    */

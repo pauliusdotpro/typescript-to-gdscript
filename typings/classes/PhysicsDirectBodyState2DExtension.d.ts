@@ -5,6 +5,7 @@
  * Provides virtual methods that can be overridden to create custom {@link PhysicsDirectBodyState2D} implementations.
  */
 declare class PhysicsDirectBodyState2DExtension extends PhysicsDirectBodyState2D {
+  private __is_PhysicsDirectBodyState2DExtension: true;
   /** Overridable version of {@link PhysicsDirectBodyState2D.add_constant_central_force}. */
   _add_constant_central_force(force: Vector2 | Vector2i): void;
   /** Overridable version of {@link PhysicsDirectBodyState2D.add_constant_force}. */
@@ -78,7 +79,7 @@ declare class PhysicsDirectBodyState2DExtension extends PhysicsDirectBodyState2D
    */
   _get_linear_velocity(): Vector2;
   /** Overridable version of {@link PhysicsDirectBodyState2D.get_space_state}. */
-  _get_space_state(): PhysicsDirectSpaceState2D | null;
+  _get_space_state(): PhysicsDirectSpaceState2D;
   /**
    * Implement to override the behavior of {@link PhysicsDirectBodyState2D.step} and its respective getter.
    */

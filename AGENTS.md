@@ -90,13 +90,16 @@ Use [PROJECT.md](./PROJECT.md) to locate the relevant subsystem and entry points
 
 ## Quick Reference
 
-- **Package manager**: yarn (v1)
-- **Node**: 22+ (required — older versions can't `require()` ESM plugins)
+- **Toolchain**: Bun 1.5 (packages, type check, lint, format, tests). Its options are in `bunfig.toml`
+- **Node**: users run the package under Node 22.12+, and the VS Code extension runs `tstogd lsp` with VS Code's own Node, so `src/` must not use `Bun.*` or `bun:*`. Tests that start the CLI need Node 24
+- **TypeScript**: 7.1, a regular dependency. Import it only through `src/typescript/`; see PROJECT.md → TypeScript 7
 - **Godot**: required on `PATH` (or set `godotPath` / `GODOT_PATH`) to run the test suite. Tests that use the Godot CLI integration are **not** skipped when Godot is missing — they fail loudly.
-- **Build and test**: `yarn build`, then `yarn test:run`. The full suite needs the dependencies installed in both the root and `site/`.
-- **Windows PowerShell**: if `yarn` resolves to a blocked `.ps1` shim, use `yarn.cmd`. If the Corepack shim needs a download and dependencies are already installed, run the same scripts with `npm.cmd run build` and `npm.cmd run test:run`.
-- **Regenerate Godot typings**: `yarn generate:godot-typings`
+- **Build and test**: `bun run build`, then `bun run test`. The full suite needs the dependencies installed in both the root and `site/`.
+- **Check, lint, format**: `bun run check`, `bun run lint`, `bun run fmt`. Lint warnings fail, too
+- **Test the package**: `node scripts/smoke-package.mjs` installs the packed `dist/` in an empty project and runs it on that Node version. Run it after changing a dependency
+- **Regenerate Godot typings**: `bun run generate:godot-typings`
 - **CLI entry**: `src/cli/index.ts` (binary `tstogd`)
+- **Language server**: `src/lsp/` (`tstogd lsp`); its VS Code extension is a package of its own in `editors/vscode/`
 - **Main converters**: `src/converter/ts-to-gd/`, `src/converter/gd-to-ts/`
 - **Typings generation**: `src/typings/scenes.ts` (scene/script typings), `src/typings/godot-docs.ts` (Godot class typings from XML)
 

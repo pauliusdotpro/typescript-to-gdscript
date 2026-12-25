@@ -3,6 +3,7 @@
 
 /** A 3D node that has its position automatically updated by the {@link XRServer}. */
 declare class XRNode3D extends Node3D {
+  private __is_XRNode3D: true;
   physics_interpolation_mode: Node.PhysicsInterpolationMode;
   /**
    * The name of the pose we're bound to. Which poses a tracker supports is not known during design time.

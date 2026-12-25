@@ -77,6 +77,8 @@ func _ready():
 
 The helpers are typed from Godot's own operator list, so the result has the right type (`Vector2` times `float` is a `Vector2`), and a pair Godot can't combine is an error in your editor. They work for every type with operators: `gd.ops.mul(this.transform, point)` transforms a point, and `gd.ops.add(a, b)` joins two arrays.
 
+An integer vector times an `int` stays an integer vector, and becomes a `Vector2` with a `float`. TypeScript sees both as `number`, so give the result a type when you multiply by a variable: `const size: Vector2i = gd.ops.mul(cell, count)`.
+
 `gd.ops.rem` is the `%` for vectors, such as `gd.ops.rem(Vector2i(7, 9), 4)`. For plain numbers, write `%` as usual.
 
 ## Comparing values
@@ -107,7 +109,7 @@ extends Node
 func _ready():
 	var coins: int = 7
 	var per_player = coins / 2
-	var exact = coins / 2.0
+	var exact: float = coins / 2.0
 	var also_exact = float(coins) / 2
 ```
 
@@ -137,7 +139,7 @@ extends CharacterBody2D
 var health: float = 100.0
 
 func _physics_process(delta: float):
-	var speed = Input.get_axis("ui_left", "ui_right") * 300.0
+	var speed: float = Input.get_axis("ui_left", "ui_right") * 300.0
 	self.velocity.x = move_toward(self.velocity.x, speed, 1200.0 * delta)
 	self.health = clampf(self.health + 5.0 * delta, 0.0, 100.0)
 	self.move_and_slide()

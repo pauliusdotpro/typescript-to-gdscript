@@ -25,7 +25,7 @@
  * pair has to stay symmetric, which a one-sided fix here could break.
  */
 
-import ts from 'typescript';
+import * as ts from '../../../typescript/index.ts';
 import type { SourceFix } from '../ts-helpers.ts';
 import { typeTextForSource } from './type-text.ts';
 
@@ -53,22 +53,22 @@ function isCandidate(node: ts.Node): node is FunctionWithBody {
 function ownReturns(body: ts.Block): ts.ReturnStatement[] {
   const found: ts.ReturnStatement[] = [];
   const visit = (node: ts.Node): void => {
-    if (ts.isFunctionLike(node) || ts.isClassLike(node)) return;
+    if (ts.isFunctionLike(node) || ts.isClassLikeDeclaration(node)) return;
     if (ts.isReturnStatement(node)) found.push(node);
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   };
-  ts.forEachChild(body, visit);
+  body.forEachChild(visit);
   return found;
 }
 
 function isAsync(fn: FunctionWithBody): boolean {
-  return !!ts
-    .getModifiers(fn)
+  return !!fn
+    .getModifiers()
     ?.some((m) => m.kind === ts.SyntaxKind.AsyncKeyword);
 }
 
 function unionParts(type: ts.Type): readonly ts.Type[] {
-  return type.isUnion() ? type.types : [type];
+  return type.isUnionType() ? type.getTypes() : [type];
 }
 
 function includesUndefined(type: ts.Type): boolean {
@@ -140,7 +140,7 @@ export function collectImplicitNullReturnFixes(
   program: ts.Program,
   filePaths: Set<string>,
 ): Map<string, SourceFix[]> {
-  const checker = program.getTypeChecker();
+  const checker = ts.getTypeChecker(program);
   const result = new Map<string, SourceFix[]>();
 
   for (const fileName of filePaths) {
@@ -156,7 +156,7 @@ export function collectImplicitNullReturnFixes(
           fixes.push({ start: at, end: at, replacement: `: ${annotation}` });
         }
       }
-      ts.forEachChild(node, visit);
+      node.forEachChild(visit);
     };
     visit(sf);
 

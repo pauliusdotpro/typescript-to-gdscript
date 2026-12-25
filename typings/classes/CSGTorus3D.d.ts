@@ -3,6 +3,7 @@
 
 /** A CSG Torus shape. */
 declare class CSGTorus3D extends CSGPrimitive3D {
+  private __is_CSGTorus3D: true;
   /** The inner radius of the torus. */
   inner_radius: float;
   /** The material used to render the torus. */

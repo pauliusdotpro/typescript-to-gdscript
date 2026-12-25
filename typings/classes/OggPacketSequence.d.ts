@@ -3,8 +3,10 @@
 
 /** A sequence of Ogg packets. */
 declare class OggPacketSequence extends Resource {
+  private __is_OggPacketSequence: true;
   /** Contains the granule positions for each page in this packet sequence. */
-  granule_positions: PackedInt64Array;
+  get granule_positions(): PackedInt64Array;
+  set granule_positions(value: PackedInt64Array | Array<int>);
   /** Contains the raw packets that make up this OggPacketSequence. */
   packet_data: Array<Array<unknown>>;
   /**

@@ -3,6 +3,7 @@
 
 /** Wrapper base class for OpenXR Spatial Capability Configuration headers. */
 declare class OpenXRSpatialCapabilityConfigurationBaseHeader extends RefCounted {
+  private __is_OpenXRSpatialCapabilityConfigurationBaseHeader: true;
   /**
    * Return a pointer (encoded as an `int64_t`) to a struct holding the spatial capability configuration data. The memory for this struct should remain accessible as long as this object remains instantiated.
    */

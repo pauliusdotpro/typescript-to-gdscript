@@ -4,7 +4,8 @@
 /**
  * Base class for texture types which contain the data of multiple {@link ImageTexture}s. Each image is of the same size and format.
  */
-declare class ImageTextureLayered extends TextureLayered {
+declare abstract class ImageTextureLayered extends TextureLayered {
+  private __is_ImageTextureLayered: true;
   /**
    * Creates an {@link ImageTextureLayered} from an array of {@link Image}s. See {@link Image.create} for the expected data format. The first image decides the width, height, image format and mipmapping setting. The other images *must* have the same width, height, image format and mipmapping setting.
    * Each {@link Image} represents one `layer`.

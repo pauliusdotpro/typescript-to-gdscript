@@ -5,12 +5,10 @@
 
 import { SyntaxType, type SyntaxNode } from '../../parser/gdscript/types.ts';
 import type { GdToTsContext } from './context.ts';
-import {
-  escapeSelfClassType,
-  extractGdTypeName,
-  gdTypeToTs,
-} from './type-inference.ts';
+import { extractGdTypeName, staticExprType } from './type-inference.ts';
+import { tsTypeOf } from './type-names.ts';
 import { emitExpr } from './expressions.ts';
+import { INFERRED_TYPE_MARKER } from './members.ts';
 import { emitBody } from './statements.ts';
 import { emitReturnType, widenInType } from './functions.ts';
 
@@ -144,13 +142,13 @@ export function emitSetgetVariable(
   //  3. Fall back to `unknown` (default) or `any` (with `--unsafe-use-any`)
   const fallback = ctx.unsafeUseAny ? 'any' : 'unknown';
   let tsType: string;
-  if (typeNode) {
-    const typeText = extractGdTypeName(typeNode) ?? 'Variant';
-    tsType =
-      escapeSelfClassType(
-        gdTypeToTs(typeText, ctx.registry, ctx.userClasses, ctx.unsafeUseAny),
-        ctx,
-      ) ?? (ctx.unsafeUseAny ? 'any' : 'unknown');
+  // `var a := 1:` has a fixed type as well, the value's.
+  const declaredType =
+    typeNode &&
+    (extractGdTypeName(typeNode) ??
+      (valueNode && staticExprType(valueNode, ctx)));
+  if (declaredType) {
+    tsType = tsTypeOf(declaredType, ctx);
   } else if (getNode?.type === SyntaxType.Getter) {
     tsType = getterFunctionType(setgetNode, getNode.text, ctx) ?? fallback;
   } else if (valueNode && returnsItself(getNode, name)) {
@@ -269,7 +267,6 @@ function emitGdGetsetCall(
 ): string {
   const indent = '  ';
   const iProp = '    ';
-  const iBody = '      ';
   const lines: string[] = [];
   const entries: string[] = [];
 
@@ -320,10 +317,15 @@ function emitGdGetsetCall(
   // so the explicit `<T>` generic is not emitted.
   // An untyped one gets its type argument too: inferred from `value`, it
   // would reject a getter that returns something else.
-  const typeArgument =
-    tsType === 'unknown' || tsType === 'any' ? `<${tsType}>` : '';
+  const isUntyped = tsType === 'unknown' || tsType === 'any';
+  // `typeAnnotation` is the marker of a `:=` whose type is still to be found.
+  const marker =
+    typeAnnotation === INFERRED_TYPE_MARKER && isUntyped
+      ? INFERRED_TYPE_MARKER
+      : '';
+  const typeArgument = isUntyped ? `<${marker}${tsType}>` : '';
   lines.push(
-    `${decorators}${indent}${staticPrefix}${name}: ${tsType} = gd.getset${typeArgument}({`,
+    `${decorators}${indent}${staticPrefix}${name}: ${marker}${tsType} = gd.getset${typeArgument}({`,
   );
   lines.push(...entries);
   lines.push(`${indent}});`);

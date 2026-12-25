@@ -3,6 +3,7 @@
 
 /** Acceleration structure instance (used by {@link RenderingDevice}). */
 declare class RDAccelerationStructureInstance extends RefCounted {
+  private __is_RDAccelerationStructureInstance: true;
   /**
    * The BLAS referenced by this instance. If `null`, the instance is treated as a placeholder but still contributes to `gl_InstanceIndex` in GLSL.
    */

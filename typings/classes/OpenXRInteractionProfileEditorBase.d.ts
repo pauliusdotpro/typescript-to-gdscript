@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** Base class for editing interaction profiles. */
-declare class OpenXRInteractionProfileEditorBase extends HBoxContainer {
+declare abstract class OpenXRInteractionProfileEditorBase extends HBoxContainer {
+  private __is_OpenXRInteractionProfileEditorBase: true;
   /** Setup this editor for the provided `action_map` and `interaction_profile`. */
   setup(action_map: OpenXRActionMap, interaction_profile: OpenXRInteractionProfile): void;
 }

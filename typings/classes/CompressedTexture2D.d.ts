@@ -3,6 +3,7 @@
 
 /** Texture with 2 dimensions, optionally compressed. */
 declare class CompressedTexture2D extends Texture2D {
+  private __is_CompressedTexture2D: true;
   /** The {@link CompressedTexture2D}'s file path to a `.ctex` file. */
   load_path: string;
   resource_local_to_scene: boolean;

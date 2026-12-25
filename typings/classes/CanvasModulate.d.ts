@@ -3,6 +3,7 @@
 
 /** A node that applies a color tint to a canvas. */
 declare class CanvasModulate extends Node2D {
+  private __is_CanvasModulate: true;
   /** The tint color to apply. */
   color: Color;
   set_color(value: Color): void;

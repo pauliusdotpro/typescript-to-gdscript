@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** Manages toast notifications within the editor. */
-declare class EditorToaster extends HBoxContainer {
+declare abstract class EditorToaster extends HBoxContainer {
+  private __is_EditorToaster: true;
   /** Pushes a toast notification to the editor for display. */
   push_toast(message: string | NodePath, severity?: EditorToaster.Severity, tooltip?: string | NodePath): void;
 

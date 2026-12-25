@@ -3,6 +3,7 @@
 
 /** Editor-only singleton that returns paths to various OS-specific data folders and files. */
 declare class EditorPaths extends GodotObject {
+  private __is_EditorPaths: true;
   /**
    * Returns the absolute path to the user's cache folder. This folder should be used for temporary data that can be removed safely whenever the editor is closed (such as generated resource thumbnails).
    * **Default paths per platform:**

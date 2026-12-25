@@ -3,6 +3,7 @@
 
 /** A scalar floating-point function to be used within the visual shader graph. */
 declare class VisualShaderNodeFloatFunc extends VisualShaderNode {
+  private __is_VisualShaderNodeFloatFunc: true;
   /** A function to be applied to the scalar. */
   function: VisualShaderNodeFloatFunc.Function;
   set_function(value: VisualShaderNodeFloatFunc.Function): void;

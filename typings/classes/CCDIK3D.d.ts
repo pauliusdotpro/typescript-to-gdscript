@@ -3,6 +3,7 @@
 
 /** Rotation based cyclic coordinate descent inverse kinematics solver. */
 declare class CCDIK3D extends IterateIK3D {
+  private __is_CCDIK3D: true;
 }
 
 declare namespace CCDIK3D {

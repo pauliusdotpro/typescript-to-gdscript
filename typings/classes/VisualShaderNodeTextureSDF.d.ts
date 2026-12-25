@@ -3,6 +3,7 @@
 
 /** Performs an SDF (signed-distance field) texture lookup within the visual shader graph. */
 declare class VisualShaderNodeTextureSDF extends VisualShaderNode {
+  private __is_VisualShaderNodeTextureSDF: true;
 }
 
 declare namespace VisualShaderNodeTextureSDF {

@@ -3,6 +3,7 @@
 
 /** Runs a {@link Tween} nested within another {@link Tween}. */
 declare class SubtweenTweener extends Tweener {
+  private __is_SubtweenTweener: true;
   /**
    * Sets the time in seconds after which the {@link SubtweenTweener} will start running the subtween. By default there's no delay.
    */

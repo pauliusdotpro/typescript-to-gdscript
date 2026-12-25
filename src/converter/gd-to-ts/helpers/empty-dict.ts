@@ -11,7 +11,7 @@
  * the key and value types from where it goes.
  */
 
-import ts from 'typescript';
+import * as ts from '../../../typescript/index.ts';
 import type { SourceFix } from '../ts-helpers.ts';
 import {
   TS_ASSIGNMENT_ERROR_CODES,
@@ -33,10 +33,10 @@ function expectsKeyMethodsDictionary(
 ): boolean {
   const type = checker.getContextualType(node);
   if (!type) return false;
-  const parts = type.isUnion() ? type.types : [type];
+  const parts = type.isUnionType() ? type.getTypes() : [type];
   return parts.some(
     (part) =>
-      (part.aliasSymbol ?? part.getSymbol())?.getName() ===
+      (part.getAliasSymbol() ?? part.getSymbol())?.name ===
       'DictionaryKeyMethods',
   );
 }
@@ -47,17 +47,16 @@ export function collectEmptyDictFixes(
   filePaths: Set<string>,
 ): Map<string, SourceFix[]> {
   const fixesByFile = new Map<string, SourceFix[]>();
-  const checker = program.getTypeChecker();
+  const checker = ts.getTypeChecker(program);
 
-  for (const sourceFile of program.getSourceFiles()) {
+  for (const sourceFile of ts.getCodeFiles(program)) {
     if (!filePaths.has(sourceFile.fileName)) continue;
     const fixes: SourceFix[] = [];
 
-    for (const diag of program.getSemanticDiagnostics(sourceFile)) {
+    for (const diag of program.getSemanticDiagnostics(sourceFile.fileName)) {
       if (!TS_ASSIGNMENT_ERROR_CODES.has(diag.code)) continue;
-      if (diag.start === undefined || diag.length === undefined) continue;
 
-      const found = findNodeAt(sourceFile, diag.start, diag.length);
+      const found = findNodeAt(sourceFile, diag.pos, diag.end - diag.pos);
       if (!found) continue;
       const node = assignedValueNode(found);
       if (!ts.isObjectLiteralExpression(node) || node.properties.length > 0) {

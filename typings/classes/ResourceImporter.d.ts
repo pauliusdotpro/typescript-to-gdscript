@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** Base class for resource importers. */
-declare class ResourceImporter extends RefCounted {
+declare abstract class ResourceImporter extends RefCounted {
+  private __is_ResourceImporter: true;
   /**
    * Called when the engine compilation profile editor wants to check what build options an imported resource needs. For example, {@link ResourceImporterDynamicFont} has a property called {@link ResourceImporterDynamicFont.multichannel_signed_distance_field}, that depends on the engine to be build with the "msdfgen" module. If that resource happened to be a custom one, it would be handled like this:
    */

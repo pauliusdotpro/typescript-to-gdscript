@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** A class stored as a resource. */
-declare class Script extends Resource {
+declare abstract class Script extends Resource {
+  private __is_Script: true;
   /**
    * The script source code or an empty string if source code is not available. When set, does not reload the class implementation automatically.
    */

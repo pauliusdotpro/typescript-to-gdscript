@@ -3,6 +3,7 @@
 
 /** A unit quaternion used for representing 3D rotations. */
 declare interface Quaternion {
+  readonly [__value_type]: 'Quaternion';
   /**
    * W component of the quaternion. This is the "real" part.
    * **Note:** Quaternion components should usually not be manipulated directly.
@@ -96,6 +97,8 @@ declare interface Quaternion {
    * It can perform smoother interpolation than {@link spherical_cubic_interpolate} by the time values.
    */
   spherical_cubic_interpolate_in_time(b: Quaternion | Basis, pre_a: Quaternion | Basis, post_b: Quaternion | Basis, weight: float, b_t: float, pre_a_t: float, post_b_t: float): Quaternion;
+
+  [index: number]: float;
 
   // Operator overloads
   [__ops_ne]: { right: Quaternion; ret: boolean };

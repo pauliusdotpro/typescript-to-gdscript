@@ -3,6 +3,7 @@
 
 /** A {@link Cubemap} parameter node to be used within the visual shader graph. */
 declare class VisualShaderNodeCubemapParameter extends VisualShaderNodeTextureParameter {
+  private __is_VisualShaderNodeCubemapParameter: true;
 }
 
 declare namespace VisualShaderNodeCubemapParameter {

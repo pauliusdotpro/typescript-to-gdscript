@@ -8,9 +8,10 @@
  * writes.
  */
 
-import { existsSync, readdirSync, readFileSync, rmSync, rmdirSync } from 'fs';
+import { existsSync, readdirSync, rmSync, rmdirSync } from 'fs';
 import { dirname, join } from 'path';
 import { pathKey, isInside } from '../utils/path-key.ts';
+import { readTextFile } from '../utils/text-file.ts';
 
 /**
  * First line of every declaration the addon pipeline writes. The
@@ -68,7 +69,7 @@ export function addonProgramRoots(
 function isGeneratedFile(file: string): boolean {
   let firstLine: string;
   try {
-    firstLine = readFileSync(file, 'utf-8').split('\n', 1)[0].replace(/^\uFEFF/, '');
+    firstLine = readTextFile(file).split('\n', 1)[0];
   } catch {
     return false;
   }

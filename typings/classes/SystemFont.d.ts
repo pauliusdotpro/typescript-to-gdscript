@@ -5,6 +5,7 @@
  * A font loaded from a system font. Falls back to a default theme font if not implemented on the host OS.
  */
 declare class SystemFont extends Font {
+  private __is_SystemFont: true;
   /** If set to `true`, system fonts can be automatically used as fallbacks. */
   allow_system_fallback: boolean;
   /** Font anti-aliasing mode. */
@@ -16,7 +17,8 @@ declare class SystemFont extends Font {
   /** If set to `true`, italic or oblique font is preferred. */
   font_italic: boolean;
   /** Array of font family names to search, first matching font found is used. */
-  font_names: PackedStringArray;
+  get font_names(): PackedStringArray;
+  set font_names(value: PackedStringArray | Array<string>);
   /**
    * Preferred font stretch amount, compared to a normal width. A percentage value between `50%` and `200%`.
    */

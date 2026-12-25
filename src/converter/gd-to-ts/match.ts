@@ -7,6 +7,9 @@
 import { SyntaxType, type SyntaxNode } from '../../parser/gdscript/types.ts';
 import type { GdToTsContext } from './context.ts';
 import { emitExpr } from './expressions.ts';
+import { emitCommentLine, takeCommentLines } from './comments.ts';
+import { emitQuotedString } from './literals.ts';
+import { reportUnconvertible } from './report.ts';
 import { emitBody } from './statements.ts';
 import { firstSyntaxChild, syntaxChildren } from './syntax-children.ts';
 
@@ -96,12 +99,12 @@ function emitSimpleMatchAsSwitch(
     // never ran, and rewriting the order would hide what the source
     // actually said. Putting `default` last is the TS→GD direction's
     // job, and `visitSwitchStatement` does it there.
-    const sections = bodyNode.namedChildren.filter(
-      (s) => s.type === SyntaxType.PatternSection,
-    );
-
-    for (const section of sections) {
-      const body = section.childForFieldName('body');
+    for (const section of bodyNode.namedChildren) {
+      if (section.type !== SyntaxType.PatternSection) {
+        // A comment or annotation between two branches leads the next one.
+        result += emitBetweenSections(section, ctx, iCase);
+        continue;
+      }
       const patterns = syntaxChildren(section).filter(
         (c) => c.type !== SyntaxType.Body && c.type !== SyntaxType.PatternGuard,
       );
@@ -121,7 +124,7 @@ function emitSimpleMatchAsSwitch(
       // move the comment and give the branch a body it never had — so
       // a branch whose body emits no statement gets an empty block to
       // stand on.
-      const bodyStr = body ? emitBody(body, ctx, depth + 2) : '';
+      const bodyStr = emitSectionBody(section, ctx, depth + 2);
       if (hasTsStatement(bodyStr)) {
         result += `${bodyStr}\n`;
       } else {
@@ -133,6 +136,38 @@ function emitSimpleMatchAsSwitch(
 
   result += `${indent}}`;
   return result;
+}
+
+function emitBetweenSections(
+  node: SyntaxNode,
+  ctx: GdToTsContext,
+  indent: string,
+): string {
+  if (node.type === SyntaxType.Comment) {
+    return ctx.comments.isPending(node)
+      ? `${indent}${emitCommentLine(node, ctx)}\n`
+      : '';
+  }
+  // `@warning_ignore` on a branch.
+  return `${indent}// @gd.eval: ${node.text}\n`;
+}
+
+/** A branch's body; a comment behind its `:` becomes the first line. */
+function emitSectionBody(
+  section: SyntaxNode,
+  ctx: GdToTsContext,
+  depth: number,
+): string {
+  const body = section.childForFieldName('body');
+  if (!body) return '';
+  const indent = '  '.repeat(depth);
+  const lines = takeCommentLines(
+    section.startIndex,
+    body.startIndex,
+    ctx,
+    indent,
+  );
+  return [...lines, emitBody(body, ctx, depth)].filter(Boolean).join('\n');
 }
 
 export function emitMatchStatement(
@@ -157,9 +192,11 @@ export function emitMatchStatement(
 
   if (bodyNode) {
     for (const section of bodyNode.namedChildren) {
-      if (section.type !== SyntaxType.PatternSection) continue;
+      if (section.type !== SyntaxType.PatternSection) {
+        result += emitBetweenSections(section, ctx, i1);
+        continue;
+      }
 
-      const body = section.childForFieldName('body');
       // Patterns are all named children except body and pattern_guard
       const patterns = syntaxChildren(section).filter(
         (c) => c.type !== SyntaxType.Body && c.type !== SyntaxType.PatternGuard,
@@ -183,7 +220,7 @@ export function emitMatchStatement(
       for (const b of bindings) ctx.localVars.add(b);
 
       // Emit do: () => {} body (arrow function preserves outer `this`)
-      const bodyStr = body ? emitBody(body, ctx, depth + 3) : '';
+      const bodyStr = emitSectionBody(section, ctx, depth + 3);
       const doBlock = `do: () => {\n${bodyStr}\n${i2}}`;
 
       if (isMultiPattern) {
@@ -283,17 +320,19 @@ function emitMatchPattern(node: SyntaxNode, ctx: GdToTsContext): string {
         // Key: strip quotes for object key
         let key: string;
         if (left && left.type === SyntaxType.String) {
-          key = left.text.slice(1, -1); // remove quotes
+          key = patternKey(left.text);
         } else {
-          key = left ? emitExpr(left, ctx) : '';
+          if (left) reportPatternKey(left, ctx);
+          key = left ? `[${emitExpr(left, ctx)}]` : '';
         }
         // Value: may be a pattern_binding or regular value
         const valStr = value ? emitMatchPattern(value, ctx) : 'undefined';
         entries.push(`${key}: ${valStr}`);
       } else if (child.type === SyntaxType.String) {
         // Bare string in dict like {"name", "age"} → name: undefined
-        const key = child.text.slice(1, -1);
-        entries.push(`${key}: undefined`);
+        entries.push(`${patternKey(child.text)}: undefined`);
+      } else if (!child.isExtra) {
+        reportPatternKey(child, ctx);
       }
     }
     const inner = entries.join(', ');
@@ -305,4 +344,20 @@ function emitMatchPattern(node: SyntaxNode, ctx: GdToTsContext): string {
 
   // Everything else: use regular expression emitter
   return emitExpr(node, ctx);
+}
+
+/** A string key of a dictionary pattern, without quotes where it is a name. */
+function patternKey(text: string): string {
+  const quoted = emitQuotedString(text, '"');
+  const name = quoted.slice(1, -1);
+  return /^[A-Za-z_]\w*$/.test(name) ? name : quoted;
+}
+
+/** `gd.match` compares dictionary patterns by their string keys only. */
+function reportPatternKey(key: SyntaxNode, ctx: GdToTsContext): void {
+  reportUnconvertible(
+    key,
+    ctx,
+    `the key \`${key.text}\` of a dictionary pattern (only string keys can be matched)`,
+  );
 }

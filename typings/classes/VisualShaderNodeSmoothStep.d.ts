@@ -3,6 +3,7 @@
 
 /** Calculates a SmoothStep function within the visual shader graph. */
 declare class VisualShaderNodeSmoothStep extends VisualShaderNode {
+  private __is_VisualShaderNodeSmoothStep: true;
   /** A type of operands and returned value. */
   op_type: VisualShaderNodeSmoothStep.OpType;
   set_op_type(value: VisualShaderNodeSmoothStep.OpType): void;

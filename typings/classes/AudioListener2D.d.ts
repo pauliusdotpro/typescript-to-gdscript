@@ -3,6 +3,7 @@
 
 /** Overrides the location sounds are heard from. */
 declare class AudioListener2D extends Node2D {
+  private __is_AudioListener2D: true;
   /** Disables the {@link AudioListener2D}. If it's not set as current, this method will have no effect. */
   clear_current(): void;
   /** Returns `true` if this {@link AudioListener2D} is currently active. */

@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** Abstract base class for 2D shapes used for physics collision. */
-declare class Shape2D extends Resource {
+declare abstract class Shape2D extends Resource {
+  private __is_Shape2D: true;
   /**
    * The shape's custom solver bias. Defines how much bodies react to enforce contact separation when this shape is involved.
    * When set to `0`, the default value from {@link ProjectSettings.physics/2d/solver/default_contact_bias} is used.

@@ -3,6 +3,7 @@
 
 /** A GDScript syntax highlighter that can be used with {@link TextEdit} and {@link CodeEdit} nodes. */
 declare class GDScriptSyntaxHighlighter extends EditorSyntaxHighlighter {
+  private __is_GDScriptSyntaxHighlighter: true;
 }
 
 declare namespace GDScriptSyntaxHighlighter {

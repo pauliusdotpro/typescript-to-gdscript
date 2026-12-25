@@ -1,6 +1,8 @@
 import type { Command } from 'commander';
 import { resolve } from 'path';
-import { resolveGodotPath } from '../config/index.ts';
+import { resolveConfig, resolveGodotPath } from '../config/index.ts';
+import { gdToTsPath, tsToGdPath } from '../config/gd-paths.ts';
+import { ProjectCache } from '../cache/index.ts';
 import { validateGdFiles } from '../godot-validate/index.ts';
 
 export function registerValidateGdCommand(program: Command): void {
@@ -23,11 +25,17 @@ export function registerValidateGdCommand(program: Command): void {
       const godotPath = resolveGodotPath({ godotPath: opts.godotPath });
       const projectRoot = resolve(opts.projectRoot);
 
+      const cfg = resolveConfig();
+      const cache = new ProjectCache(cfg.cacheDir);
+
       const gdFiles = files.map((f) => {
-        const resolved = resolve(f);
-        return resolved.endsWith('.ts')
-          ? resolved.replace(/\.ts$/, '.gd')
-          : resolved;
+        const file = resolve(f);
+        const path = file.endsWith('.ts') ? tsToGdPath(file, cfg) : file;
+        const tsFilePath = file.endsWith('.ts') ? file : gdToTsPath(file, cfg);
+        // A map of other output would point at the wrong lines.
+        return tsFilePath && cache.matchesGdOutput(tsFilePath, path)
+          ? { path, tsFilePath, sourceMapJson: cache.getSourceMap(tsFilePath) }
+          : path;
       });
 
       const result = await validateGdFiles({

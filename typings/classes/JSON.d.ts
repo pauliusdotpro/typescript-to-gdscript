@@ -3,6 +3,7 @@
 
 /** Helper class for creating and parsing JSON data. */
 declare class JSON extends Resource {
+  private __is_JSON: true;
   /** Contains the parsed JSON data in {@link Variant} form. */
   data: unknown;
   set_data(value: unknown): void;

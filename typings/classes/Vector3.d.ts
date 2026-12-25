@@ -3,6 +3,7 @@
 
 /** A 3D vector using floating-point coordinates. */
 declare interface Vector3 {
+  readonly [__value_type]: 'Vector3';
   /** The vector's X component. Also accessible by using the index position `[0]`. */
   x: float;
   /** The vector's Y component. Also accessible by using the index position `[1]`. */
@@ -199,6 +200,8 @@ declare interface Vector3 {
    * Returns a new vector with each component snapped to the nearest multiple of `step`. This can also be used to round the components to an arbitrary number of decimals.
    */
   snappedf(step: float): Vector3;
+
+  [index: number]: float;
 
   // Operator overloads
   [__ops_ne]: { right: Vector3; ret: boolean };

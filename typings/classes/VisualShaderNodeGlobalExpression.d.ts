@@ -3,6 +3,7 @@
 
 /** A custom global visual shader graph expression written in Godot Shading Language. */
 declare class VisualShaderNodeGlobalExpression extends VisualShaderNodeExpression {
+  private __is_VisualShaderNodeGlobalExpression: true;
 }
 
 declare namespace VisualShaderNodeGlobalExpression {

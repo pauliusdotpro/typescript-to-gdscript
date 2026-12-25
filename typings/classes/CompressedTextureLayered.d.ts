@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** Base class for texture arrays that can optionally be compressed. */
-declare class CompressedTextureLayered extends TextureLayered {
+declare abstract class CompressedTextureLayered extends TextureLayered {
+  private __is_CompressedTextureLayered: true;
   /** The path the texture should be loaded from. */
   load_path: string;
   get_load_path(): string;

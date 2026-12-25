@@ -5,6 +5,7 @@
  * Resource for environment nodes (like {@link WorldEnvironment}) that define multiple rendering options.
  */
 declare class Environment extends Resource {
+  private __is_Environment: true;
   /**
    * Applies a simple brightness adjustment to the rendered image after tonemaping. To adjust scene brightness use {@link tonemap_exposure} instead, which is applied before tonemapping and thus less prone to issues with bright colors. Effective only if {@link adjustment_enabled} is `true`.
    */

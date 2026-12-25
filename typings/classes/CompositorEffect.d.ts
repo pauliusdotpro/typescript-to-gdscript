@@ -3,6 +3,7 @@
 
 /** This resource allows for creating a custom rendering effect. */
 declare class CompositorEffect extends Resource {
+  private __is_CompositorEffect: true;
   /**
    * If `true` and MSAA is enabled, this will trigger a color buffer resolve before the effect is run.
    * **Note:** In {@link _render_callback}, to access the resolved buffer use:

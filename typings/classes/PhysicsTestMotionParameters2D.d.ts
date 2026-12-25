@@ -3,6 +3,7 @@
 
 /** Provides parameters for {@link PhysicsServer2D.body_test_motion}. */
 declare class PhysicsTestMotionParameters2D extends RefCounted {
+  private __is_PhysicsTestMotionParameters2D: true;
   /**
    * If set to `true`, shapes of type {@link PhysicsServer2D.SHAPE_SEPARATION_RAY} are used to detect collisions and can stop the motion. Can be useful when snapping to the ground.
    * If set to `false`, shapes of type {@link PhysicsServer2D.SHAPE_SEPARATION_RAY} are only used for separation when overlapping with other bodies. That's the main use for separation ray shapes.

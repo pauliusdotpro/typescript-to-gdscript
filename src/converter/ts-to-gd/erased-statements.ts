@@ -1,4 +1,4 @@
-import ts from 'typescript';
+import * as ts from '../../typescript/index.ts';
 import { hasDeclareModifier } from '../common/gd-names.ts';
 import type { TransformerDelegate } from './transformer-types.ts';
 
@@ -34,7 +34,7 @@ export function reportCodeWithoutScriptClass(
       stmt,
       'error',
       'This file has no `export class`, so it has no GDScript script and this statement would be dropped. ' +
-        'Add the script class (`export class Name extends Node`), or keep only types and `declare` here.',
+        'Add the script class (`export class Name extends Node`), export functions and constants to make the file a module, or keep only types and `declare` here.',
     );
   }
 }

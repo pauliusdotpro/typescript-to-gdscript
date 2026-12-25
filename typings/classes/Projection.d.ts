@@ -3,6 +3,7 @@
 
 /** A 4×4 matrix for 3D projective transformations. */
 declare interface Projection {
+  readonly [__value_type]: 'Projection';
   /** The projection matrix's W vector (column 3). Equivalent to array index `3`. */
   w: Vector4;
   /** The projection matrix's X vector (column 0). Equivalent to array index `0`. */
@@ -59,6 +60,8 @@ declare interface Projection {
    * **Note:** The original {@link Projection} must be a perspective projection.
    */
   perspective_znear_adjusted(new_znear: float): Projection;
+
+  [index: number]: Vector4;
 
   // Operator overloads
   [__ops_ne]: { right: Projection; ret: boolean };

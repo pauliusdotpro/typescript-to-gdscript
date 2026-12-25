@@ -3,6 +3,7 @@
 
 /** A control that provides a horizontal bar with tabs. */
 declare class TabBar extends Control {
+  private __is_TabBar: true;
   /**
    * If `true`, tabs overflowing this node's width will be hidden, displaying two navigation buttons instead. Otherwise, this node's minimum size is updated so that all tabs are visible.
    */
@@ -44,22 +45,22 @@ declare class TabBar extends Control {
    * If `true`, the tab at `index` is disabled.
    * **Note:** `index` is a value in the `0 .. tab_count - 1` range.
    */
-  'tab_{index}/disabled': boolean;
+  [key: `tab_${number}/disabled`]: boolean;
   /**
    * If `true`, the tab at `index` is hidden.
    * **Note:** `index` is a value in the `0 .. tab_count - 1` range.
    */
-  'tab_{index}/icon': Texture2D | null;
+  [key: `tab_${number}/icon`]: Texture2D | null;
   /**
    * The title text of the tab at `index`.
    * **Note:** `index` is a value in the `0 .. tab_count - 1` range.
    */
-  'tab_{index}/title': string;
+  [key: `tab_${number}/title`]: string;
   /**
    * The tooltip text of the tab at `index`.
    * **Note:** `index` is a value in the `0 .. tab_count - 1` range.
    */
-  'tab_{index}/tooltip': string;
+  [key: `tab_${number}/tooltip`]: string;
   /**
    * {@link TabBar}s with the same rearrange group ID will allow dragging the tabs between them. Enable drag with {@link drag_to_rearrange_enabled}.
    * Setting this to `-1` will disable rearranging between {@link TabBar}s.
@@ -97,7 +98,7 @@ declare class TabBar extends Control {
   get_tabs_rearrange_group(): int;
 
   /** Adds a new tab. */
-  add_tab(title?: string | NodePath, icon?: Texture2D): void;
+  add_tab(title?: string | NodePath, icon?: Texture2D | null): void;
   /** Clears all tabs. */
   clear_tabs(): void;
   /** Moves the scroll view to make the tab visible. */
@@ -155,13 +156,13 @@ declare class TabBar extends Control {
   /**
    * Sets an `icon` for the button of the tab at index `tab_idx` (located to the right, before the close button), making it visible and clickable (See {@link tab_button_pressed}). Giving it a `null` value will hide the button.
    */
-  set_tab_button_icon(tab_idx: int, icon: Texture2D): void;
+  set_tab_button_icon(tab_idx: int, icon: Texture2D | null): void;
   /** If `disabled` is `true`, disables the tab at index `tab_idx`, making it non-interactable. */
   set_tab_disabled(tab_idx: int, disabled: boolean): void;
   /** If `hidden` is `true`, hides the tab at index `tab_idx`, making it disappear from the tab area. */
   set_tab_hidden(tab_idx: int, hidden: boolean): void;
   /** Sets an `icon` for the tab at index `tab_idx`. */
-  set_tab_icon(tab_idx: int, icon: Texture2D): void;
+  set_tab_icon(tab_idx: int, icon: Texture2D | null): void;
   /**
    * Sets the maximum allowed width of the icon for the tab at index `tab_idx`. This limit is applied on top of the default size of the icon and on top of . The height is adjusted according to the icon's ratio.
    */

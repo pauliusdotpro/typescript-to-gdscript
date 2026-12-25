@@ -3,8 +3,11 @@
 
 /** Base class for {@link AnimationTree} nodes. Not related to scene nodes. */
 declare class AnimationNode extends Resource {
+  private __is_AnimationNode: true;
   /** If `true`, filtering is enabled. */
   filter_enabled: boolean;
+  /** An internal property, not documented by Godot. */
+  filters: Array<unknown>;
   set_filter_enabled(value: boolean): void;
   is_filter_enabled(): boolean;
 

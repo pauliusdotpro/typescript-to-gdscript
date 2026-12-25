@@ -3,6 +3,7 @@
 
 /** A boolean constant to be used within the visual shader graph. */
 declare class VisualShaderNodeBooleanConstant extends VisualShaderNodeConstant {
+  private __is_VisualShaderNodeBooleanConstant: true;
   /** A boolean constant which represents a state of this node. */
   constant: boolean;
   set_constant(value: boolean): void;

@@ -179,11 +179,64 @@ declare var Promise: PromiseConstructor;
 
 /**
  * Arguments `bind` takes without knowing which parameters they land in: the
- * function's optional parameters or its open rest decide that at the call.
- * A function with neither has none, its typed overloads say it all.
+ * open rest of the function decides that at the call. A function without one
+ * has none, its typed overloads say it all.
  */
 type _GDLooseBind<A extends any[]> =
-  A extends Required<A> ? _GDOpenRest<A> : { [K in keyof A]?: any };
+  A extends Required<A>
+    ? _GDOpenRest<A>
+    : _GDIsOpen<A> extends true
+      ? { [K in keyof A]?: any }
+      : [];
+
+/**
+ * Arguments bound to a function with optional parameters. How many the caller
+ * passes decides where they land, so each may go to any of its parameters.
+ */
+type _GDOptionalBind<A extends any[]> =
+  A extends Required<A>
+    ? []
+    : _GDIsOpen<A> extends true
+      ? []
+      : { [K in keyof A]?: Required<A>[number] };
+
+/** True for a list of any length: `[x: int, ...rest: int[]]`. */
+type _GDIsOpen<A extends any[]> = A extends { readonly length: infer L }
+  ? number extends L
+    ? true
+    : false
+  : true;
+
+/**
+ * What is left of `A` with `B` bound: a parameter less for each, and the ones
+ * that had to be passed are fewer. `[x, y?]` gives `[x?]`, since the bound
+ * value is `x` for a caller that passes nothing.
+ */
+type _GDAfterBind<A extends any[], B extends any[]> = B extends [
+  any,
+  ...infer More,
+]
+  ? _GDAfterBind<
+      [
+        ..._GDInit<_GDRequiredHead<A>>,
+        ...Partial<
+          _GDSkip<_GDInit<Required<A>>, _GDInit<_GDRequiredHead<A>>>
+        >,
+      ],
+      More
+    >
+  : A;
+
+type _GDInit<T extends any[]> = T extends [...infer Init, any] ? Init : [];
+type _GDSkip<T extends any[], Skipped extends any[]> = Skipped extends [
+  any,
+  ...infer S,
+]
+  ? T extends [any, ...infer Rest]
+    ? _GDSkip<Rest, S>
+    : []
+  : T;
+
 type _GDOpenRest<A extends any[]> = A extends []
   ? []
   : A extends [any, ...infer R]
@@ -244,26 +297,53 @@ interface ClassMethodDecoratorContext {
   readonly private: boolean;
 }
 
-interface ClassGetterDecoratorContext {
+interface ClassGetterDecoratorContext<This = unknown, Value = unknown> {
   readonly kind: 'getter';
   readonly name: string | symbol;
   readonly static: boolean;
   readonly private: boolean;
+  /** As for a field, see `ClassFieldDecoratorContext`. */
+  [__decorated](owner: This, value: Value): void;
 }
 
-interface ClassSetterDecoratorContext {
+interface ClassSetterDecoratorContext<This = unknown, Value = unknown> {
   readonly kind: 'setter';
   readonly name: string | symbol;
   readonly static: boolean;
   readonly private: boolean;
+  /** As for a field, see `ClassFieldDecoratorContext`. */
+  [__decorated](owner: This, value: Value): void;
 }
 
-interface ClassFieldDecoratorContext {
+interface ClassFieldDecoratorContext<This = unknown, Value = unknown> {
   readonly kind: 'field';
   readonly name: string | symbol;
   readonly static: boolean;
   readonly private: boolean;
+  /**
+   * The class and the type of the field, for annotations that only take some
+   * (`@export_range` on a string). As parameters of a method, TypeScript
+   * accepts them when either side fits the other: an `unknown` field, or a
+   * nullable one, goes with any annotation.
+   */
+  [__decorated](owner: This, value: Value): void;
 }
+declare const __decorated: unique symbol;
+
+/** The context of an annotation for fields (or an accessor pair) of these types. */
+type _GDFieldContext<Value> =
+  | ClassFieldDecoratorContext<any, Value | null | undefined>
+  | ClassGetterDecoratorContext<any, Value | null | undefined>
+  | ClassSetterDecoratorContext<any, Value | null | undefined>;
+type _GDNumberField =
+  | number
+  | Array<number>
+  | PackedByteArray
+  | PackedInt32Array
+  | PackedInt64Array
+  | PackedFloat32Array
+  | PackedFloat64Array;
+type _GDStringField = string | Array<string> | PackedStringArray;
 
 interface ClassAccessorDecoratorContext {
   readonly kind: 'accessor';
@@ -271,6 +351,16 @@ interface ClassAccessorDecoratorContext {
   readonly static: boolean;
   readonly private: boolean;
 }
+
+/** What the annotation `@rpc` takes. */
+type _GDRpcArgument =
+  | 'any_peer'
+  | 'authority'
+  | 'call_remote'
+  | 'call_local'
+  | 'unreliable'
+  | 'unreliable_ordered'
+  | 'reliable';
 
 // ─── Tree Helpers ───
 
@@ -335,13 +425,50 @@ type _GDInstanceUnique<Base, Outer> =
 /** Extract the base tree from an extended scene tree, or `never` if not extended. */
 type _GDTreeGetExtends<T> = T extends {[__node_extends]: infer E extends object} ? E : never;
 
+/** The tree of every scene by path, filled in by the scene typings generator. */
+interface GodotSceneTrees {}
+
+/** The tree of an instanced scene. A scene the typings don't know (outside
+ *  `scenesDir`, excluded, missing) must not take the paths around it along. */
+type _GDSceneTree<P extends string> = P extends keyof GodotSceneTrees
+  ? GodotSceneTrees[P]
+  : {[__node_type]: Node};
+
 /** Get merged children: own + base tree (if extended). */
 type _GDTreeGetAllChildren<T> =
   _GDTreeGetExtends<T> extends never
     ? _GDTreeGetChildren<T>
     : [..._GDTreeGetChildren<_GDTreeGetExtends<T>>, ..._GDTreeGetChildren<T>];
 
+/**
+ * What the type of a node promises about the nodes below it. A node fits the type
+ * of another one that promises no more: an instance its scene, an inherited scene
+ * its base. One level at a time, so that TypeScript compares each pair of nodes
+ * once; a flat list of all paths took it several times as long.
+ */
+type _GDTreePromise<Tree> = Tree extends any // distributive over union trees
+  ? IsAny<Tree> extends true
+    ? unknown
+    : {
+        // "UI/Label" is there through "UI", unless "UI" belongs to the base scene
+        readonly [K in keyof Tree & string as K extends `${infer Start}/${string}`
+          ? Start extends keyof Tree ? never : K
+          : K]: _GDTreeNode<Tree[K]>;
+      }
+      & (_GDTreeGetUnique<Tree> extends never
+          ? unknown
+          : { readonly [K in keyof _GDTreeGetUnique<Tree>]: _GDTreeNode<_GDTreeGetUnique<Tree>[K]> })
+      & (_GDTreeGetExtends<Tree> extends never
+          ? unknown
+          : _GDTreePromise<_GDTreeGetExtends<Tree>>)
+  : never;
+
 type _GDTreeHandlers<Tree> = {
+  /**
+   * Never set. TypeScript compares two trees by it first and is done; without it
+   * 7.1 goes through every path below for a second, and takes any tree for any other.
+   */
+  readonly [__node_tree]?: _GDTreePromise<Tree>;
   /** Get a child node by path. Known paths (from scene tree) return exact types with autocomplete. */
   get_node<P extends string & _GDGetTreePaths<Tree>>(
     path: P,
@@ -380,8 +507,8 @@ type _GDTreeHandlers<Tree> = {
     idx: Idx,
     include_internal?: boolean,
   ): _GDGetChild<Tree, Idx>;
-  /** Get a child node by index. Unknown indices return Node. */
-  get_child(idx: int, include_internal?: boolean): Node;
+  /** Get a child node by index. Any other index may have no child. */
+  get_child(idx: int, include_internal?: boolean): Node | null;
 }
 
 type _GDTreeNode<Tree> = _GDTreeHandlers<Tree> & _GDTreeGetType<Tree>
@@ -427,36 +554,39 @@ type _GDGetTreePaths<Tree, Prefix extends string = ``> = Tree extends any // dis
             : never)
   : never;
 
-type _GDGetNullByPath<
+/** `true` when nothing may be at `Path`, else `never`. It isn't `null` right away,
+ *  since each `null` here fits the `null` of another tree: then TypeScript 7.1 goes
+ *  through all the paths to compare two trees, and gives up (TS2589). */
+type _GDIsNullByPath<
   Tree,
   Path extends string,
   HasNull extends boolean = false,
 > =
   Tree extends any // distributive over union trees
     ? IsAny<Tree> extends true
-      ? null
+      ? true
       : Path extends keyof Tree
-        ? HasNull extends true ? null : never
+        ? HasNull extends true ? true : never
         : Path extends `${infer Start extends keyof Tree & string}/${infer Rest}`
           ? _GDTreeGetRoot<Tree[Start]> extends string
-            ? _GDGetNullByPath<
+            ? _GDIsNullByPath<
                 Tree[Start],
                 Rest,
                 Tree[Start] extends null ? true : HasNull
               >
-            : null // path segment not traversable in this tree
+            : true // path segment not traversable in this tree
           // Check unique nodes (%Name and %Name/rest)
           : _GDTreeGetUnique<Tree> extends never
             ? _GDTreeGetExtends<Tree> extends never
-              ? null
-              : _GDGetNullByPath<_GDTreeGetExtends<Tree>, Path, HasNull>
+              ? true
+              : _GDIsNullByPath<_GDTreeGetExtends<Tree>, Path, HasNull>
             : Path extends keyof _GDTreeGetUnique<Tree>
-              ? HasNull extends true ? null : never
+              ? HasNull extends true ? true : never
               : Path extends `${infer UName extends keyof _GDTreeGetUnique<Tree> & string}/${infer URest}`
-                ? _GDGetNullByPath<_GDTreeGetUnique<Tree>[UName], URest, HasNull>
+                ? _GDIsNullByPath<_GDTreeGetUnique<Tree>[UName], URest, HasNull>
                 : _GDTreeGetExtends<Tree> extends never
-                  ? null
-                  : _GDGetNullByPath<_GDTreeGetExtends<Tree>, Path, HasNull>
+                  ? true
+                  : _GDIsNullByPath<_GDTreeGetExtends<Tree>, Path, HasNull>
     : never;
 
 type _GDGetTreeByPath<
@@ -494,7 +624,7 @@ type _GDGetNodeByPath<Tree, Path extends string> =
   | (_GDGetTreeByPath<Tree, Path> extends never
       ? Node | null
       : _GDTreeNode<_GDGetTreeByPath<Tree, Path>>)
-  | _GDGetNullByPath<Tree, Path>;
+  | ([_GDIsNullByPath<Tree, Path>] extends [never] ? never : null);
 
 /** Walk up the __node_parent chain, and from a scene root on through the scenes
  *  that instance it (__node_instancers), to find the root scene tree. */
@@ -539,15 +669,15 @@ type _GDChildIndices<Tree> =
     : never;
 
 /** Resolve get_child return type by numeric index into [__children] tuple.
- *  Known indices → _GDTreeNode of child subtree, unknown → Node.
+ *  Known indices → _GDTreeNode of child subtree, unknown → Node | null.
  *  Uses _GDTreeGetAllChildren to include base tree children for extended scenes. */
 type _GDGetChild<Tree, Idx extends number> =
   Tree extends any // distributive over union trees
     ? _GDTreeGetAllChildren<Tree> extends never
-      ? Node
+      ? Node | null
       : `${Idx}` extends keyof _GDTreeGetAllChildren<Tree>
         ? _GDTreeNode<_GDTreeGetAllChildren<Tree>[Idx]>
-        : Node
+        : Node | null
     : never;
 
 /** Resolve get_parent return type: the parent the current scene proves, or

@@ -3,11 +3,13 @@
 
 /** A WebSocket connection. */
 declare class WebSocketPeer extends PacketPeer {
+  private __is_WebSocketPeer: true;
   /**
    * The extra HTTP headers to be sent during the WebSocket handshake.
    * **Note:** Not supported in Web exports due to browser restrictions.
    */
-  handshake_headers: PackedStringArray;
+  get handshake_headers(): PackedStringArray;
+  set handshake_headers(value: PackedStringArray | Array<string>);
   /**
    * The interval (in seconds) at which the peer will automatically send WebSocket "ping" control frames. When set to `0`, no "ping" control frames will be sent.
    * **Note:** Has no effect in Web exports due to browser restrictions.
@@ -24,7 +26,8 @@ declare class WebSocketPeer extends PacketPeer {
    */
   outbound_buffer_size: int;
   /** The WebSocket sub-protocols allowed during the WebSocket handshake. */
-  supported_protocols: PackedStringArray;
+  get supported_protocols(): PackedStringArray;
+  set supported_protocols(value: PackedStringArray | Array<string>);
   set_handshake_headers(value: PackedStringArray | Array<unknown>): void;
   get_handshake_headers(): PackedStringArray;
   set_heartbeat_interval(value: float): void;
@@ -56,7 +59,7 @@ declare class WebSocketPeer extends PacketPeer {
    * **Note:** This method is non-blocking, and will return {@link OK} before the connection is established as long as the provided parameters are valid and the peer is not in an invalid state (e.g. already connected). Regularly call {@link poll} (e.g. during {@link Node} process) and check the result of {@link get_ready_state} to know whether the connection succeeds or fails.
    * **Note:** To avoid mixed content warnings or errors in Web, you may have to use a `url` that starts with `wss://` (secure) instead of `ws://`. When doing so, make sure to use the fully qualified domain name that matches the one defined in the server's TLS certificate. Do not connect directly via the IP address for `wss://` connections, as it won't match with the TLS certificate.
    */
-  connect_to_url(url: string | NodePath, tls_client_options?: TLSOptions): Error;
+  connect_to_url(url: string | NodePath, tls_client_options?: TLSOptions | null): Error;
   /**
    * Returns the received WebSocket close frame status code, or `-1` when the connection was not cleanly closed. Only call this method when {@link get_ready_state} returns {@link STATE_CLOSED}.
    */

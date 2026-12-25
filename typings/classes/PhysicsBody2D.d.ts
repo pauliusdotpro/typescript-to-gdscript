@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** Abstract base class for 2D game objects affected by physics. */
-declare class PhysicsBody2D extends CollisionObject2D {
+declare abstract class PhysicsBody2D extends CollisionObject2D {
+  private __is_PhysicsBody2D: true;
   input_pickable: boolean;
 
   /** Adds a body to the list of bodies that this body can't collide with. */
@@ -30,7 +31,7 @@ declare class PhysicsBody2D extends CollisionObject2D {
    * `safe_margin` is the extra margin used for collision recovery (see {@link CharacterBody2D.safe_margin} for more details).
    * If `recovery_as_collision` is `true`, any depenetration from the recovery phase is also reported as a collision; this is useful for checking whether the body would *touch* any other bodies.
    */
-  test_move(from_: Transform2D, motion: Vector2 | Vector2i, collision?: KinematicCollision2D, safe_margin?: float, recovery_as_collision?: boolean): boolean;
+  test_move(from_: Transform2D, motion: Vector2 | Vector2i, collision?: KinematicCollision2D | null, safe_margin?: float, recovery_as_collision?: boolean): boolean;
 }
 
 declare namespace PhysicsBody2D {

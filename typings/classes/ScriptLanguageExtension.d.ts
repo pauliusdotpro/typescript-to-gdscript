@@ -2,6 +2,7 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 declare class ScriptLanguageExtension extends ScriptLanguage {
+  private __is_ScriptLanguageExtension: true;
   _add_global_constant(name: string, value: unknown): void;
   _add_named_global_constant(name: string, value: unknown): void;
   _auto_indent_code(code: string | NodePath, from_line: int, to_line: int): string;

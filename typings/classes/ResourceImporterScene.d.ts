@@ -3,6 +3,7 @@
 
 /** Imports a glTF, FBX, COLLADA, or Blender 3D scene. */
 declare class ResourceImporterScene extends ResourceImporter {
+  private __is_ResourceImporterScene: true;
   /**
    * Contains properties for the scene's subresources. This is an internal option which is not visible in the Import dock.
    */

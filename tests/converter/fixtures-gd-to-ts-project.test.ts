@@ -26,7 +26,7 @@
  * a minimal `.tscn` next to them, which the pipeline turns into scene
  * typings exactly as it would in a project.
  */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { execFile } from 'child_process';
 import {
   copyFileSync,
@@ -44,7 +44,6 @@ import { resolveGodotPath } from '../../src/config/index.js';
 
 const REPO = resolve(__dirname, '../..');
 const FIXTURES_DIR = join(REPO, 'tests', 'fixtures', 'gd-to-ts');
-const TSX = join(REPO, 'node_modules', '.bin', 'tsx');
 const CLI = join(REPO, 'src', 'cli', 'index.ts');
 
 /**
@@ -112,9 +111,9 @@ function expectExactly(
 function runCli(args: string[]): Promise<{ code: number; output: string }> {
   return new Promise((res) => {
     execFile(
-      TSX,
+      'node',
       [CLI, ...args],
-      { cwd: REPO, timeout: 150_000, shell: process.platform === 'win32' },
+      { cwd: REPO, timeout: 150_000 },
       (err, stdout, stderr) =>
         res({
           code: err ? ((err as { code?: number }).code ?? 1) : 0,

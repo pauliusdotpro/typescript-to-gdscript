@@ -1,9 +1,9 @@
 /**
  * Throwaway Godot projects for the addon typings tests. Not a test file
- * itself (no `.test.ts` suffix), so vitest never collects it.
+ * itself (no `.test.ts` suffix), so `bun test` never collects it.
  */
 
-import { afterEach } from 'vitest';
+import { afterEach } from 'bun:test';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readdirSync } from 'fs';
 import { tmpdir } from 'os';
 import { join, resolve, relative } from 'path';

@@ -1,0 +1,17 @@
+[
+  {
+    "message": "This goes into a `Dictionary[String, int]`",
+    "severity": "type-error",
+    "line": 18
+  },
+  {
+    "message": "This goes into a `Dictionary[String, int]`",
+    "severity": "type-error",
+    "line": 19
+  },
+  {
+    "message": "This goes into a `Dictionary[String, int]`",
+    "severity": "type-error",
+    "line": 22
+  }
+]

@@ -1,0 +1,6 @@
+[
+  { "message": "`||` used as a non-boolean value", "severity": "type-error", "line": 4, "column": 12 },
+  { "message": "`&&` used as a non-boolean value", "severity": "type-error", "line": 8, "column": 16 },
+  { "message": "`||` used as a non-boolean value", "severity": "type-error", "line": 9, "column": 11 },
+  { "message": "`||` used as a non-boolean value", "severity": "type-error", "line": 10, "column": 18 }
+]

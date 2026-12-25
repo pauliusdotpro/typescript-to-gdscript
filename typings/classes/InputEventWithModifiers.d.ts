@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** Abstract base class for input events affected by modifier keys like `Shift` and `Alt`. */
-declare class InputEventWithModifiers extends InputEventFromWindow {
+declare abstract class InputEventWithModifiers extends InputEventFromWindow {
+  private __is_InputEventWithModifiers: true;
   /** State of the `Alt` modifier. */
   alt_pressed: boolean;
   /**

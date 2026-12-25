@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** Base class for an XR interface implementation. */
-declare class XRInterface extends RefCounted {
+declare abstract class XRInterface extends RefCounted {
+  private __is_XRInterface: true;
   /** On an AR interface, `true` if anchor detection is enabled. */
   ar_is_anchor_detection_enabled: boolean;
   /**

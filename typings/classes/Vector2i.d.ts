@@ -3,6 +3,7 @@
 
 /** A 2D vector using integer coordinates. */
 declare interface Vector2i {
+  readonly [__value_type]: 'Vector2i';
   /** The vector's X component. Also accessible by using the index position `[0]`. */
   x: int;
   /** The vector's Y component. Also accessible by using the index position `[1]`. */
@@ -71,13 +72,15 @@ declare interface Vector2i {
   /** Returns a new vector with each component snapped to the closest multiple of `step`. */
   snappedi(step: int): Vector2i;
 
+  [index: number]: int;
+
   // Operator overloads
   [__ops_ne]: { right: Vector2i; ret: boolean };
   [__ops_rem]: { right: Vector2i; ret: Vector2i } | { right: int; ret: Vector2i };
-  [__ops_mul]: { right: Vector2i; ret: Vector2i } | { right: float; ret: Vector2 } | { right: int; ret: Vector2i };
+  [__ops_mul]: { right: Vector2i; ret: Vector2i } | { right: float; ret: Vector2; num: 'float' } | { right: int; ret: Vector2i; num: 'int' };
   [__ops_add]: { right: Vector2i; ret: Vector2i };
   [__ops_sub]: { right: Vector2i; ret: Vector2i };
-  [__ops_div]: { right: Vector2i; ret: Vector2i } | { right: float; ret: Vector2 } | { right: int; ret: Vector2i };
+  [__ops_div]: { right: Vector2i; ret: Vector2i } | { right: float; ret: Vector2; num: 'float' } | { right: int; ret: Vector2i; num: 'int' };
   [__ops_lt]: { right: Vector2i; ret: boolean };
   [__ops_lte]: { right: Vector2i; ret: boolean };
   [__ops_eq]: { right: Vector2i; ret: boolean };

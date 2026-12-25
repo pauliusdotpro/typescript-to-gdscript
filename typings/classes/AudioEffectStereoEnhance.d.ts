@@ -6,6 +6,7 @@
  * Controls gain of the side channels, and widens the stereo image.
  */
 declare class AudioEffectStereoEnhance extends AudioEffect {
+  private __is_AudioEffectStereoEnhance: true;
   /**
    * Gain of the side channels, if they exist. A value of 0 will downmix stereo to mono. Value can range from 0 to 4.
    */

@@ -1,7 +1,7 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'bun:test';
 import { convertGdToTs } from '../../src/converter/gd-to-ts/index.js';
 import { convertTsToGd } from '../../src/converter/ts-to-gd/index.js';
-import ts from 'typescript';
+import * as ts from '../../src/typescript/index.ts';
 import { GodotClassRegistry } from '../../src/typings/godot-registry.js';
 import {
   readFileSync,
@@ -108,7 +108,7 @@ describe('GD to TS: Fixture-based tests', () => {
                 `  ${j + contextStart === i ? '>' : ' '} ${j + contextStart + 1}| ${l}`,
             )
             .join('\n');
-          expect.fail(
+          throw new Error(
             `Line ${i + 1} mismatch in ${fixtureName}:\n` +
               `  Expected: ${JSON.stringify(expected)}\n` +
               `  Actual:   ${JSON.stringify(actual)}\n\n` +
@@ -119,6 +119,24 @@ describe('GD to TS: Fixture-based tests', () => {
       }
 
       expect(actualLines.length).toBe(expectedLines.length);
+    });
+  }
+});
+
+describe('GD to TS: line endings', () => {
+  // Git checks text files out with CRLF on Windows.
+  for (const fixtureName of fixtureFiles) {
+    it(`gives the same TypeScript for CRLF: ${fixtureName}`, () => {
+      const filePath = join(FIXTURES_DIR, `${fixtureName}.gd`);
+      const lf = readFileSync(filePath, 'utf-8').replace(/\r\n/g, '\n');
+      const convert = (source: string) =>
+        convertGdToTs({
+          source,
+          filePath,
+          registry,
+          projectSources: [{ source, filePath }],
+        }).code;
+      expect(convert(lf.replace(/\n/g, '\r\n'))).toBe(convert(lf));
     });
   }
 });
@@ -260,7 +278,6 @@ describe('GD to TS: Operator fix helper', () => {
         files: [filePath],
         rootDir: tmpDir,
         tsConfigPath: join(tmpDir, 'tsconfig.json'),
-        helpers: { explicitConvert: false, readyFieldTypes: false },
       });
 
       expect(result.fixedFiles.length).toBe(1);
@@ -329,7 +346,6 @@ describe('GD to TS: Explicit convert helper', () => {
         rootDir: tmpDir,
         tsConfigPath: join(tmpDir, 'tsconfig.json'),
         registry: resolveRegistry(),
-        helpers: { operatorFix: false, readyFieldTypes: false },
       });
 
       expect(result.fixedFiles.length).toBe(1);
@@ -389,11 +405,6 @@ describe('GD to TS: Extends type helper', () => {
         files: [filePath],
         rootDir: tmpDir,
         tsConfigPath: join(tmpDir, 'tsconfig.json'),
-        helpers: {
-          operatorFix: false,
-          explicitConvert: false,
-          readyFieldTypes: false,
-        },
       });
 
       expect(result.fixedFiles.length).toBe(1);
@@ -588,10 +599,9 @@ describe('GD → TS → GD round trip: `match`', () => {
           '\t\t\t@warning_ignore("unused_variable")',
           '\t\t\tpass',
           '\t\t4:',
-          '\t\t\t"""',
-          '\t\t\ta note',
-          '\t\t\tover two lines',
-          '\t\t\t"""',
+          '\t\t\t# a note',
+          '\t\t\t# over two lines',
+          '\t\t\tpass',
           '\t\t5:',
           '\t\t\tprint("five")',
         ].join('\n'),
@@ -706,10 +716,10 @@ describe('GD to TS: emitted TypeScript parses', () => {
           failures.push(`${basename(file)}: not in program`);
           continue;
         }
-        for (const d of program.getSyntacticDiagnostics(sf)) {
-          const { line } = sf.getLineAndCharacterOfPosition(d.start ?? 0);
+        for (const d of program.getSyntacticDiagnostics(sf.fileName)) {
+          const { line } = sf.getLineAndCharacterOfPosition(d.pos);
           failures.push(
-            `${basename(file)}:${line + 1} ${ts.flattenDiagnosticMessageText(d.messageText, ' ')}`,
+            `${basename(file)}:${line + 1} ${ts.flattenDiagnosticMessage(d, ' ')}`,
           );
         }
       }
@@ -770,7 +780,7 @@ describe('GD to TS: globals TypeScript cannot spell', () => {
     expect(result.code).not.toContain('gd.typeof');
   });
 
-  it('lets a class member of the same name shadow the global', () => {
+  it('calls the global although a class member has its name, as Godot does', () => {
     const result = convert(
       [
         'extends Node',
@@ -783,8 +793,8 @@ describe('GD to TS: globals TypeScript cannot spell', () => {
         '',
       ].join('\n'),
     );
-    expect(result.code).toContain('this.typeof(v)');
-    expect(result.code).not.toContain('gd.typeof');
+    // Verified: `func typeof(v): return 1` and a bare `typeof(1)` prints 2.
+    expect(result.code).toContain('return gd.typeof(v);');
   });
 
   it('reports the global used as a value instead of emitting a broken name', () => {

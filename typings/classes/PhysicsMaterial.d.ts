@@ -3,6 +3,7 @@
 
 /** Holds physics-related properties of a surface, namely its roughness and bounciness. */
 declare class PhysicsMaterial extends Resource {
+  private __is_PhysicsMaterial: true;
   /** If `true`, subtracts the bounciness from the colliding object's bounciness instead of adding it. */
   absorbent: boolean;
   /**

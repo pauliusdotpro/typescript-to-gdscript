@@ -3,6 +3,7 @@
 
 /** A self-contained collection of {@link Translation} resources. */
 declare class TranslationDomain extends RefCounted {
+  private __is_TranslationDomain: true;
   /**
    * If `true`, translation is enabled. Otherwise, {@link translate} and {@link translate_plural} will return the input message unchanged regardless of the current locale.
    */

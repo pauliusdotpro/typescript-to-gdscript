@@ -3,6 +3,7 @@
 
 /** A tracked body in XR. */
 declare class XRBodyTracker extends XRPositionalTracker {
+  private __is_XRBodyTracker: true;
   /** The type of body tracking data captured. */
   body_flags: int;
   /** If `true`, the body tracking data is valid. */

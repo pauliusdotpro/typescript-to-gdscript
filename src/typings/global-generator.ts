@@ -1,5 +1,6 @@
 import type { GodotClassXml, GodotEnumInfo } from './godot-registry.ts';
-import { godotTypeToTs, INTERFACE_CLASSES, sanitizeClassName, type TypeContext } from './type-mapping.ts';
+import type { GodotMethodXml, GodotOperatorXml } from './xml-parser.ts';
+import { godotTypeToTs, isNullableGodotType, type TypeContext } from './type-mapping.ts';
 import {
   emitJsDoc,
   sanitizeParamName,
@@ -12,6 +13,14 @@ import { gdOperatorSymbol } from '../converter/common/gd-ops.ts';
 export { SKIP_CLASSES } from './type-mapping.ts';
 
 // ─── Global scope generators ─────────────────────────────────────
+
+/** An object a global function returns may be missing (`instance_from_id`). */
+function globalReturnType(method: GodotMethodXml, ctx: TypeContext): string {
+  return (
+    godotTypeToTs(method.returnType, ctx, method.returnEnum) +
+    (isNullableGodotType(method.returnType, ctx) ? ' | null' : '')
+  );
+}
 
 /**
  * Emits one `const enum` block (without a leading `declare`) at the given
@@ -58,7 +67,7 @@ export function generateGlobalScopeDeclaration(cls: GodotClassXml, ctx: TypeCont
     if (method.isVararg) {
       params.push('...args: any[]');
     }
-    const returnType = godotTypeToTs(method.returnType, ctx, method.returnEnum);
+    const returnType = globalReturnType(method, ctx);
     lines.push(
       `declare function ${sanitizeFunctionName(method.name)}(${params.join(', ')}): ${returnType};`,
     );
@@ -152,7 +161,7 @@ export function generateGDScriptDeclaration(cls: GodotClassXml, ctx: TypeContext
       if (method.isVararg) {
         params.push('...args: any[]');
       }
-      const returnType = godotTypeToTs(method.returnType, ctx, method.returnEnum);
+      const returnType = globalReturnType(method, ctx);
       lines.push(
         `declare function ${sanitizeFunctionName(method.name)}(${params.join(', ')}): ${returnType};`,
       );
@@ -168,11 +177,12 @@ export function generateGDScriptDeclaration(cls: GodotClassXml, ctx: TypeContext
       // Strip @ prefix and rename 'export' → 'exports' to avoid TS keyword conflict
       let tsName = ann.name;
       if (tsName === 'export') tsName = 'exports';
+      const context = ctx.annotationContexts.get(ann.name) ?? 'any';
 
       if (ann.parameters.length === 0 && !ann.isVararg) {
         // No-param decorator: bare decorator function
         lines.push(
-          `declare function ${tsName}(target: any, context: any): void;`,
+          `declare function ${tsName}(target: any, context: ${context}): void;`,
         );
       } else {
         // Parameterized decorator: factory function returning decorator
@@ -187,7 +197,7 @@ export function generateGDScriptDeclaration(cls: GodotClassXml, ctx: TypeContext
           params.push('...args: any[]');
         }
         lines.push(
-          `declare function ${tsName}(${params.join(', ')}): (target: any, context: any) => void;`,
+          `declare function ${tsName}(${params.join(', ')}): (target: any, context: ${context}) => void;`,
         );
       }
     }
@@ -211,6 +221,18 @@ export function generateNumberOperatorOverloads(
   const floatCls = classes.get('float');
   if (!intCls && !floatCls) return null;
 
+  /** What the other of the two returns for the same operand (`2 * Vector2i()`). */
+  const isAmbiguous = (op: GodotOperatorXml): boolean =>
+    [intCls, floatCls].some((c) =>
+      c?.operators.some(
+        (o) =>
+          o.operator === op.operator &&
+          o.rightType === op.rightType &&
+          godotTypeToTs(o.returnType, ctx) !== godotTypeToTs(op.returnType, ctx) &&
+          !['int', 'float'].includes(op.returnType),
+      ),
+    );
+
   // Merge all operators from both int and float, grouped by symbol
   const grouped = new Map<string, { entries: Set<string>; isUnary: boolean }>();
 
@@ -233,7 +255,8 @@ export function generateNumberOperatorOverloads(
         group.entries.add(`{ ret: ${returnType} }`);
       } else {
         const rightType = godotTypeToTs(op.rightType ?? 'Variant', ctx);
-        group.entries.add(`{ right: ${rightType}; ret: ${returnType} }`);
+        const num = isAmbiguous(op) ? `; num: '${cls.name}'` : '';
+        group.entries.add(`{ right: ${rightType}; ret: ${returnType}${num} }`);
       }
     }
   }

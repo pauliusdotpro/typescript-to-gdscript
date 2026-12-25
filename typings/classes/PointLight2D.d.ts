@@ -3,6 +3,7 @@
 
 /** Positional 2D light source. */
 declare class PointLight2D extends Light2D {
+  private __is_PointLight2D: true;
   /**
    * The height of the light. Used with 2D normal mapping. The units are in pixels, e.g. if the height is 100, then it will illuminate an object 100 pixels away at a 45° angle to the plane.
    */

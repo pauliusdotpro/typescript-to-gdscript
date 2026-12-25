@@ -1,4 +1,4 @@
-import ts from 'typescript';
+import * as ts from '../../typescript/index.ts';
 import type { TransformerDelegate } from './transformer-types.ts';
 
 /**

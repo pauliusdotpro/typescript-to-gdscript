@@ -23,7 +23,7 @@
  * `this` (the added parameter could only go after the defaults).
  */
 
-import ts from 'typescript';
+import * as ts from '../typescript/index.ts';
 
 const BRAND = '__godot_object';
 const GUARD = '_NotGodotObject';
@@ -54,12 +54,7 @@ interface Insertion {
  * (the Dictionary declaration with its overrides applied).
  */
 export function guardDictionaryMethods(declaration: string): string {
-  const sf = ts.createSourceFile(
-    'Dictionary.d.ts',
-    declaration,
-    ts.ScriptTarget.Latest,
-    true,
-  );
+  const sf = ts.parseSourceFile('Dictionary.d.ts', declaration);
   const iface = sf.statements.find(
     (s): s is ts.InterfaceDeclaration =>
       ts.isInterfaceDeclaration(s) && s.name.text === 'Object',
@@ -69,7 +64,7 @@ export function guardDictionaryMethods(declaration: string): string {
   }
   const insertions: Insertion[] = [];
   for (const member of iface.members) {
-    if (ts.isMethodSignature(member)) {
+    if (ts.isMethodSignatureDeclaration(member)) {
       insertions.push(...guardMethod(sf, member));
     } else if (!isTypingMachinery(member)) {
       throw new Error(
@@ -93,14 +88,14 @@ export function guardDictionaryMethods(declaration: string): string {
  */
 function isTypingMachinery(member: ts.TypeElement): boolean {
   return (
-    ts.isPropertySignature(member) &&
+    ts.isPropertySignatureDeclaration(member) &&
     ts.isComputedPropertyName(member.name) &&
     ts.isIdentifier(member.name.expression) &&
     member.name.expression.text.startsWith('__')
   );
 }
 
-function guardMethod(sf: ts.SourceFile, m: ts.MethodSignature): Insertion[] {
+function guardMethod(sf: ts.SourceFile, m: ts.MethodSignatureDeclaration): Insertion[] {
   const fail = (why: string): never => {
     throw new Error(`Dictionary typings: "${m.getText(sf)}" ${why}`);
   };
@@ -122,7 +117,7 @@ function guardMethod(sf: ts.SourceFile, m: ts.MethodSignature): Insertion[] {
     return [{ pos: t!.end, text: ` & ${GUARD}` }];
   }
 
-  if (typeParams.some((p) => p.default)) {
+  if (typeParams.some((p) => p.defaultType)) {
     fail('has defaulted type parameters and no `this`; give it `this: T`.');
   }
   let self = 'T';
@@ -130,7 +125,7 @@ function guardMethod(sf: ts.SourceFile, m: ts.MethodSignature): Insertion[] {
   const lastTypeParam = typeParams[typeParams.length - 1];
   const typeParamInsert: Insertion = lastTypeParam
     ? { pos: lastTypeParam.end, text: `, ${self}` }
-    : { pos: (m.questionToken ?? m.name).end, text: `<${self}>` };
+    : { pos: (m.postfixToken ?? m.name).end, text: `<${self}>` };
   const thisParam = `this: ${self} & ${GUARD}`;
   if (!first) {
     return [typeParamInsert, { pos: m.parameters.pos, text: thisParam }];

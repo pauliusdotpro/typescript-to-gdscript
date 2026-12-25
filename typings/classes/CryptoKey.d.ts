@@ -3,6 +3,7 @@
 
 /** A cryptographic key (RSA or elliptic-curve). */
 declare class CryptoKey extends Resource {
+  private __is_CryptoKey: true;
   /** Returns `true` if this CryptoKey only has the public part, and not the private one. */
   is_public_only(): boolean;
   /**

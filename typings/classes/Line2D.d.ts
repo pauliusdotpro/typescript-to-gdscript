@@ -3,6 +3,7 @@
 
 /** A 2D polyline that can optionally be textured. */
 declare class Line2D extends Node2D {
+  private __is_Line2D: true;
   /**
    * If `true`, the polyline's border will be anti-aliased.
    * **Note:** {@link Line2D} is not accelerated by batching when being anti-aliased.
@@ -29,7 +30,8 @@ declare class Line2D extends Node2D {
   /**
    * The points of the polyline, interpreted in local 2D coordinates. Segments are drawn between the adjacent points in this array.
    */
-  points: PackedVector2Array;
+  get points(): PackedVector2Array;
+  set points(value: PackedVector2Array | Array<Vector2>);
   /**
    * The smoothness used for rounded joints and caps. Higher values result in smoother corners, but are more demanding to render and update.
    */

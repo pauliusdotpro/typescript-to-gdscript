@@ -3,6 +3,7 @@
 
 /** Stores the results of a point intersection query. */
 declare class PhysicsIntersectPointResult3D extends RefCounted {
+  private __is_PhysicsIntersectPointResult3D: true;
   /** The maximum number of intersections this result object can store. */
   max_intersections: int;
   set_max_intersections(value: int): void;

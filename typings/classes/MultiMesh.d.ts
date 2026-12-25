@@ -3,9 +3,12 @@
 
 /** Provides high-performance drawing of a mesh multiple times using GPU instancing. */
 declare class MultiMesh extends Resource {
-  buffer: PackedFloat32Array;
+  private __is_MultiMesh: true;
+  get buffer(): PackedFloat32Array;
+  set buffer(value: PackedFloat32Array | Array<float>);
   /** Array containing each {@link Color} used by all instances of this mesh. */
-  color_array: PackedColorArray;
+  get color_array(): PackedColorArray;
+  set color_array(value: PackedColorArray | Array<Color>);
   /**
    * Custom AABB for this MultiMesh resource. Setting this manually prevents costly runtime AABB recalculations.
    */
@@ -13,7 +16,8 @@ declare class MultiMesh extends Resource {
   /**
    * Array containing each custom data value used by all instances of this mesh, as a {@link PackedColorArray}.
    */
-  custom_data_array: PackedColorArray;
+  get custom_data_array(): PackedColorArray;
+  set custom_data_array(value: PackedColorArray | Array<Color>);
   /**
    * Number of instances that will get drawn. This clears and (re)sizes the buffers. Setting data format or flags afterwards will have no effect.
    * By default, all instances are drawn but you can limit this with {@link visible_instance_count}.
@@ -33,11 +37,13 @@ declare class MultiMesh extends Resource {
   /**
    * Array containing each {@link Transform2D} value used by all instances of this mesh, as a {@link PackedVector2Array}. Each transform is divided into 3 {@link Vector2} values corresponding to the transforms' `x`, `y`, and `origin`.
    */
-  transform_2d_array: PackedVector2Array;
+  get transform_2d_array(): PackedVector2Array;
+  set transform_2d_array(value: PackedVector2Array | Array<Vector2>);
   /**
    * Array containing each {@link Transform3D} value used by all instances of this mesh, as a {@link PackedVector3Array}. Each transform is divided into 4 {@link Vector3} values corresponding to the transforms' `x`, `y`, `z`, and `origin`.
    */
-  transform_array: PackedVector3Array;
+  get transform_array(): PackedVector3Array;
+  set transform_array(value: PackedVector3Array | Array<Vector3>);
   /** Format of transform used to transform mesh, either 2D or 3D. */
   transform_format: MultiMesh.TransformFormat;
   /**

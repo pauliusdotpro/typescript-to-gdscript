@@ -3,6 +3,7 @@
 
 /** Node for 3D tile-based maps. */
 declare class GridMap extends Node3D {
+  private __is_GridMap: true;
   /**
    * If `true`, this GridMap creates a navigation region for each cell that uses a {@link mesh_library} item with a navigation mesh. The created navigation region will use the navigation layers bitmask assigned to the {@link MeshLibrary}'s item.
    */

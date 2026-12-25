@@ -3,6 +3,7 @@
 
 /** Exporter for Android. */
 declare class EditorExportPlatformAndroid extends EditorExportPlatform {
+  private __is_EditorExportPlatformAndroid: true;
   /** If `true`, `arm64` binaries are included into exported project. */
   'architectures/arm64-v8a': boolean;
   /** If `true`, `arm32` binaries are included into exported project. */

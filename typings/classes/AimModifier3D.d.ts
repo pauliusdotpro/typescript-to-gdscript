@@ -3,6 +3,7 @@
 
 /** The {@link AimModifier3D} rotates a bone to look at a reference bone. */
 declare class AimModifier3D extends BoneConstraint3D {
+  private __is_AimModifier3D: true;
   /** The number of settings in the modifier. */
   setting_count: int;
 

@@ -3,6 +3,7 @@
 
 /** Audio effect used for recording the sound from an audio bus. */
 declare class AudioEffectRecord extends AudioEffect {
+  private __is_AudioEffectRecord: true;
   /** Specifies the format in which the sample will be recorded. */
   format: AudioStreamWAV.Format;
   set_format(value: AudioStreamWAV.Format): void;

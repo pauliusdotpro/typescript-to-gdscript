@@ -3,6 +3,7 @@
 
 /** A snippet of shader code to be included in a {@link Shader} with `#include`. */
 declare class ShaderInclude extends Resource {
+  private __is_ShaderInclude: true;
   /**
    * Returns the code of the shader include file. The returned text is what the user has written, not the full generated code used internally.
    */

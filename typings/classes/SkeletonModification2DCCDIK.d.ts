@@ -3,6 +3,7 @@
 
 /** A modification that uses CCDIK to manipulate a series of bones to reach a target in 2D. */
 declare class SkeletonModification2DCCDIK extends SkeletonModification2D {
+  private __is_SkeletonModification2DCCDIK: true;
   /** The number of CCDIK joints in the CCDIK modification. */
   ccdik_data_chain_length: int;
   /**

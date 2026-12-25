@@ -3,6 +3,7 @@
 
 /** Imports comma-separated values as {@link Translation}s. */
 declare class ResourceImporterCSVTranslation extends ResourceImporter {
+  private __is_ResourceImporterCSVTranslation: true;
   /**
    * - **Disabled**: Creates a {@link Translation}.
    * - **Auto**: Creates an {@link OptimizedTranslation} when possible. This makes the resulting file smaller at the cost of a small CPU overhead. Falls back to {@link Translation} for translations with context or plural forms.

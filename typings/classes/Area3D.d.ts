@@ -3,6 +3,7 @@
 
 /** A region of 3D space that detects other {@link CollisionObject3D}s entering or exiting it. */
 declare class Area3D extends CollisionObject3D {
+  private __is_Area3D: true;
   /**
    * The rate at which objects stop spinning in this area. Represents the angular velocity lost per second.
    * See {@link ProjectSettings.physics/3d/default_angular_damp} for more details about damping.

@@ -3,6 +3,7 @@
 
 /** Base class for audio samples. */
 declare class AudioSample extends RefCounted {
+  private __is_AudioSample: true;
 }
 
 declare namespace AudioSample {

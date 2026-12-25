@@ -5,6 +5,7 @@
  * An advanced text server with support for BiDi, complex text layout, and contextual OpenType features. Used in Godot by default.
  */
 declare class TextServerAdvanced extends TextServerExtension {
+  private __is_TextServerAdvanced: true;
 }
 
 declare namespace TextServerAdvanced {

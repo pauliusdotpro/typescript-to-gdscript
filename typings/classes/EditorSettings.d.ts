@@ -3,6 +3,7 @@
 
 /** Object that holds the project-independent editor settings. */
 declare class EditorSettings extends Resource {
+  private __is_EditorSettings: true;
   /**
    * A list of the available URLs that can be chosen in the Asset Store to fetch asset data. With the key being the name, and the value being the URL.
    */

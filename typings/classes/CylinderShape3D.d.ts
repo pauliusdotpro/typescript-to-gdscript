@@ -3,6 +3,7 @@
 
 /** A 3D cylinder shape used for physics collision. */
 declare class CylinderShape3D extends Shape3D {
+  private __is_CylinderShape3D: true;
   /** The cylinder's height. */
   height: float;
   /** The cylinder's radius. */

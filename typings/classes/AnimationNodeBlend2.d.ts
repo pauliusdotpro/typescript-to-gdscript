@@ -3,6 +3,7 @@
 
 /** Blends two animations linearly inside of an {@link AnimationNodeBlendTree}. */
 declare class AnimationNodeBlend2 extends AnimationNodeSync {
+  private __is_AnimationNodeBlend2: true;
 }
 
 declare namespace AnimationNodeBlend2 {

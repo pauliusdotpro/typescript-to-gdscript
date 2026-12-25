@@ -3,6 +3,7 @@
 
 /** Parent of all visual 3D nodes. */
 declare class VisualInstance3D extends Node3D {
+  private __is_VisualInstance3D: true;
   /**
    * The render layer(s) this {@link VisualInstance3D} is drawn on.
    * This object will only be visible for {@link Camera3D}s whose cull mask includes any of the render layers this {@link VisualInstance3D} is set to.

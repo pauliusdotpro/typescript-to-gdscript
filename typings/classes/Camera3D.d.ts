@@ -3,6 +3,7 @@
 
 /** Camera node, displays from a point of view. */
 declare class Camera3D extends Node3D {
+  private __is_Camera3D: true;
   /** The {@link CameraAttributes} to use for this camera. */
   attributes: CameraAttributes | null;
   /** The {@link Compositor} to use for this camera. */

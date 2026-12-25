@@ -3,6 +3,7 @@
 
 /** Represents all data of a glTF file. */
 declare class GLTFState extends Resource {
+  private __is_GLTFState: true;
   /** The baking fps of the animation for either import or export. */
   bake_fps: float;
   /**
@@ -20,7 +21,8 @@ declare class GLTFState extends Resource {
    */
   filename: string;
   /** The binary buffer attached to a .glb file. */
-  glb_data: PackedByteArray;
+  get glb_data(): PackedByteArray;
+  set glb_data(value: PackedByteArray | Array<int>);
   /**
    * When importing a glTF file with unimported raw binary images embedded inside of binary blob buffers, in data URIs, or separate files not imported by Godot, this controls how the images are handled. Images can be discarded, saved as separate files, or embedded in the scene lossily or losslessly. See {@link HandleBinaryImageMode} for options.
    * This property does nothing for image files in the `res://` folder imported by Godot, as those are handled by Godot's image importer directly, and then the Godot scene generated from the glTF file will use the images as Godot imported them.
@@ -37,12 +39,45 @@ declare class GLTFState extends Resource {
   /**
    * The root nodes of the glTF file. Typically, a glTF file will only have one scene, and therefore one root node. However, a glTF file may have multiple scenes and therefore multiple root nodes, which will be generated as siblings of each other and as children of the root node of the generated Godot scene.
    */
-  root_nodes: PackedInt32Array;
+  get root_nodes(): PackedInt32Array;
+  set root_nodes(value: PackedInt32Array | Array<int>);
   /**
    * The name of the scene. When importing, if not specified, this will be the file name. When exporting, if specified, the scene name will be saved to the glTF file.
    */
   scene_name: string;
   use_named_skin_binds: boolean;
+  /** An internal property, not documented by Godot. */
+  nodes: Array<unknown>;
+  /** An internal property, not documented by Godot. */
+  buffer_views: Array<unknown>;
+  /** An internal property, not documented by Godot. */
+  accessors: Array<unknown>;
+  /** An internal property, not documented by Godot. */
+  meshes: Array<unknown>;
+  /** An internal property, not documented by Godot. */
+  materials: Array<unknown>;
+  /** An internal property, not documented by Godot. */
+  textures: Array<unknown>;
+  /** An internal property, not documented by Godot. */
+  texture_samplers: Array<unknown>;
+  /** An internal property, not documented by Godot. */
+  images: Array<unknown>;
+  /** An internal property, not documented by Godot. */
+  skins: Array<unknown>;
+  /** An internal property, not documented by Godot. */
+  cameras: Array<unknown>;
+  /** An internal property, not documented by Godot. */
+  lights: Array<unknown>;
+  /** An internal property, not documented by Godot. */
+  unique_names: Array<unknown>;
+  /** An internal property, not documented by Godot. */
+  unique_animation_names: Array<unknown>;
+  /** An internal property, not documented by Godot. */
+  skeletons: Array<unknown>;
+  /** An internal property, not documented by Godot. */
+  animations: Array<unknown>;
+  /** An internal property, not documented by Godot. */
+  handle_binary_image: int;
   set_bake_fps(value: float): void;
   get_bake_fps(): float;
   set_base_path(value: string | NodePath): void;

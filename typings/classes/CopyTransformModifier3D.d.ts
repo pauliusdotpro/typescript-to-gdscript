@@ -3,6 +3,7 @@
 
 /** A {@link SkeletonModifier3D} that apply transform to the bone which copied from reference. */
 declare class CopyTransformModifier3D extends BoneConstraint3D {
+  private __is_CopyTransformModifier3D: true;
   /** The number of settings in the modifier. */
   setting_count: int;
 

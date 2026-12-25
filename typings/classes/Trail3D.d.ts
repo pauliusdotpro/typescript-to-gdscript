@@ -3,6 +3,7 @@
 
 /** A node to draw lines behind moving objects. */
 declare class Trail3D extends LineBase3D {
+  private __is_Trail3D: true;
   /**
    * The color of the trail.
    * **Note:** Colors with values above `1.0` (overbright) are not supported.

@@ -3,6 +3,7 @@
 
 /** An OpenXR composition layer that is rendered as an internal slice of a cylinder. */
 declare class OpenXRCompositionLayerCylinder extends OpenXRCompositionLayer {
+  private __is_OpenXRCompositionLayerCylinder: true;
   /** The aspect ratio of the slice. Used to set the height relative to the width. */
   aspect_ratio: float;
   /** The central angle of the cylinder. Used to set the width. */

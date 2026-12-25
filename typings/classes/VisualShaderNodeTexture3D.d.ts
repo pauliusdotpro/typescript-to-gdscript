@@ -3,6 +3,7 @@
 
 /** Performs a 3D texture lookup within the visual shader graph. */
 declare class VisualShaderNodeTexture3D extends VisualShaderNodeSample3D {
+  private __is_VisualShaderNodeTexture3D: true;
   /**
    * A source texture. Used if {@link VisualShaderNodeSample3D.source} is set to {@link VisualShaderNodeSample3D.SOURCE_TEXTURE}.
    */

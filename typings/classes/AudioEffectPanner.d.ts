@@ -6,6 +6,7 @@
  * Pans the sound left or right.
  */
 declare class AudioEffectPanner extends AudioEffect {
+  private __is_AudioEffectPanner: true;
   /**
    * Pan position. Negative values pan the sound to the left, positive pan to the right. Value can range from -1 to 1.
    */

@@ -3,6 +3,7 @@
 
 /** Image datatype. */
 declare class Image extends Resource {
+  private __is_Image: true;
   /** Holds all the image's color data in a given format. See {@link Format} constants. */
   data: Dictionary;
   _set_data(value: Dictionary): void;

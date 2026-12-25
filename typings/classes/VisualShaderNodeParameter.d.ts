@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** A base type for the parameters within the visual shader graph. */
-declare class VisualShaderNodeParameter extends VisualShaderNode {
+declare abstract class VisualShaderNodeParameter extends VisualShaderNode {
+  private __is_VisualShaderNodeParameter: true;
   /** The index within 0-15 range, which is used to avoid clashes when shader used on multiple materials. */
   instance_index: int;
   /** Name of the parameter, by which it can be accessed through the {@link ShaderMaterial} properties. */

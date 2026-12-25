@@ -3,6 +3,7 @@
 
 /** The OpenXR Frame synthesis extension allows for advanced reprojection at low(er) framerates. */
 declare class OpenXRFrameSynthesisExtension extends OpenXRExtensionWrapper {
+  private __is_OpenXRFrameSynthesisExtension: true;
   /** Enable frame synthesis. When `true` motion vector and depth data is provided to the XR runtime. */
   enabled: boolean;
   /**

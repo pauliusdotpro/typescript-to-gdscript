@@ -136,6 +136,10 @@ declare const Callable: CallableConstructor;
  */
 declare interface CallableFunction extends Function {
   bind<F>(this: F): F;
+  bind<A extends any[], B extends _GDOptionalBind<A>, R>(
+  this: (...args: A) => R,
+  ...bound: B
+  ): (...args: _GDAfterBind<A, B>) => R;
   bind<Init extends any[], L, R>(
   this: (...args: [...Init, L]) => R,
   arg: L,

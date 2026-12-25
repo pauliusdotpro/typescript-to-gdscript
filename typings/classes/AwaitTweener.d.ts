@@ -3,6 +3,7 @@
 
 /** Awaits a specified signal. */
 declare class AwaitTweener extends Tweener {
+  private __is_AwaitTweener: true;
   /**
    * Sets the maximum time an {@link AwaitTweener} can wait for the signal. Can be used as a safeguard for signals that may never be emitted. If not specified, the tweener will wait indefinitely.
    */

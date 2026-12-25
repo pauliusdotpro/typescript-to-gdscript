@@ -3,6 +3,7 @@
 
 /** Audio stream that can playback music interactively, combining clips and a transition table. */
 declare class AudioStreamInteractive extends AudioStream {
+  private __is_AudioStreamInteractive: true;
   /** Amount of clips contained in this interactive player. */
   clip_count: int;
   /** Index of the initial clip, which will be played first when this stream is played. */
@@ -62,7 +63,7 @@ declare class AudioStreamInteractive extends AudioStream {
   /** Set the name of the current clip (for easier identification). */
   set_clip_name(clip_index: int, name: string): void;
   /** Set the {@link AudioStream} associated with the current clip. */
-  set_clip_stream(clip_index: int, stream: AudioStream): void;
+  set_clip_stream(clip_index: int, stream: AudioStream | null): void;
 
   // enum TransitionFromTime
   /** Start transition as soon as possible, don't wait for any specific time position. */

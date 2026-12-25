@@ -3,6 +3,7 @@
 
 /** A dialog for selecting files or directories in the filesystem. */
 declare class FileDialog extends ConfirmationDialog {
+  private __is_FileDialog: true;
   /**
    * The file system access scope.
    * **Warning:** In Web builds, FileDialog cannot access the host file system. In sandboxed Linux and macOS environments, {@link use_native_dialog} is automatically used to allow limited access to host file system.
@@ -43,7 +44,8 @@ declare class FileDialog extends ConfirmationDialog {
    * The available file type filters. Each filter string in the array should be formatted like this: `*.png,*.jpg,*.jpeg;Image Files;image/png,image/jpeg`. The description text of the filter is optional and can be omitted. Both file extensions and MIME type should be always set.
    * **Note:** Embedded file dialogs and Windows file dialogs support only file extensions, while Android, Linux, and macOS file dialogs also support MIME types.
    */
-  filters: PackedStringArray;
+  get filters(): PackedStringArray;
+  set filters(value: PackedStringArray | Array<string>);
   /** If `true`, shows the file extension filter dropdown next to the file name. */
   filters_enabled: boolean;
   /**
@@ -64,17 +66,17 @@ declare class FileDialog extends ConfirmationDialog {
    * The default value for the option at `index`.
    * **Note:** `index` is a value in the `0 .. option_count - 1` range.
    */
-  'option_{index}/default': int;
+  [key: `option_${number}/default`]: int;
   /**
    * The name of the option at `index`.
    * **Note:** `index` is a value in the `0 .. option_count - 1` range.
    */
-  'option_{index}/name': string;
+  [key: `option_${number}/name`]: string;
   /**
    * The list of values for the option at `index`.
    * **Note:** `index` is a value in the `0 .. option_count - 1` range.
    */
-  'option_{index}/values': PackedStringArray;
+  [key: `option_${number}/values`]: PackedStringArray;
   /** If `true`, the {@link FileDialog} will warn the user before overwriting files in save mode. */
   overwrite_warning_enabled: boolean;
   /** If `true`, shows the recent directories list on the left side of the dialog. */

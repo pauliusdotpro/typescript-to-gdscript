@@ -3,6 +3,7 @@
 
 /** Base class for all GUI containers. */
 declare class Container extends Control {
+  private __is_Container: true;
   /**
    * If `true`, this container is marked as a region for accessibility. Use {@link Control.accessibility_name} to give the region a descriptive name. Screen readers can navigate between regions using landmark navigation.
    */

@@ -3,6 +3,7 @@
 
 /** Default OpenXR interaction profile editor. */
 declare class OpenXRInteractionProfileEditor extends OpenXRInteractionProfileEditorBase {
+  private __is_OpenXRInteractionProfileEditor: true;
 }
 
 declare namespace OpenXRInteractionProfileEditor {

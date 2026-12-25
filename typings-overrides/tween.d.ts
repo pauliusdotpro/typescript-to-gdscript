@@ -11,7 +11,7 @@ declare class Tween {
   ): MethodTweener;
   tween_property<T>(
     object: GodotObject,
-    property: string,
+    property: string | NodePath,
     final_val: T,
     duration: float,
   ): PropertyTweener;

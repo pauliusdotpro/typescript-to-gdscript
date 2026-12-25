@@ -3,6 +3,7 @@
 
 /** Godot editor's control for selecting the `script` property of a {@link Node}. */
 declare class EditorScriptPicker extends EditorResourcePicker {
+  private __is_EditorScriptPicker: true;
   /** The owner {@link Node} of the script property that holds the edited resource. */
   script_owner: Node | null;
   set_script_owner(value: Node | null): void;

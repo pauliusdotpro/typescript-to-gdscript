@@ -3,6 +3,7 @@
 
 /** А node that dynamically copies the 3D transform of a bone in its parent {@link Skeleton3D}. */
 declare class ModifierBoneTarget3D extends SkeletonModifier3D {
+  private __is_ModifierBoneTarget3D: true;
   /** The index of the attached bone. */
   bone: int;
   /** The name of the attached bone. */

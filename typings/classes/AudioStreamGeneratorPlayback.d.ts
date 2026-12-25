@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** Plays back audio generated using {@link AudioStreamGenerator}. */
-declare class AudioStreamGeneratorPlayback extends AudioStreamPlaybackResampled {
+declare abstract class AudioStreamGeneratorPlayback extends AudioStreamPlaybackResampled {
+  private __is_AudioStreamGeneratorPlayback: true;
   /**
    * Returns `true` if a buffer of the size `amount` can be pushed to the audio sample data buffer without overflowing it, `false` otherwise.
    */

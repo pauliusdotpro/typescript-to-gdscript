@@ -3,6 +3,10 @@
 
 /** Sprite frame library for AnimatedSprite2D and AnimatedSprite3D. */
 declare class SpriteFrames extends Resource {
+  private __is_SpriteFrames: true;
+  /** An internal property, not documented by Godot. */
+  animations: Array<unknown>;
+
   /** Adds a new `anim` animation to the library. */
   add_animation(anim: string): void;
   /**
@@ -56,7 +60,7 @@ declare class SpriteFrames extends Resource {
   /**
    * Sets the `texture` and the `duration` of the frame `idx` in the `anim` animation. `duration` specifies the relative duration, see {@link get_frame_duration} for details.
    */
-  set_frame(anim: string, idx: int, texture: Texture2D, duration?: float): void;
+  set_frame(anim: string, idx: int, texture: Texture2D | null, duration?: float): void;
 
   // enum LoopMode
   /** The animation plays once and stops when it reaches the end, or the start if played in reverse. */

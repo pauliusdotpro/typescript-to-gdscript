@@ -4,7 +4,8 @@
 /**
  * Base class for observer types which relay {@link AnimationNode} events for a particular {@link AnimationTree} node.
  */
-declare class AnimationNodeObserver extends Resource {
+declare abstract class AnimationNodeObserver extends Resource {
+  private __is_AnimationNodeObserver: true;
   resource_local_to_scene: boolean;
 }
 

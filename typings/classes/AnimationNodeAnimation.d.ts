@@ -3,6 +3,7 @@
 
 /** An input animation for an {@link AnimationNodeBlendTree}. */
 declare class AnimationNodeAnimation extends AnimationRootNode {
+  private __is_AnimationNodeAnimation: true;
   /**
    * If `true`, on receiving a request to play an animation from the start, the first frame is not drawn, but only processed, and playback starts from the next frame.
    * See also the notes of {@link AnimationPlayer.play}.

@@ -2,6 +2,7 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 declare class WebRTCDataChannelExtension extends WebRTCDataChannel {
+  private __is_WebRTCDataChannelExtension: true;
   _close(): void;
   _get_available_packet_count(): int;
   _get_buffered_amount(): int;

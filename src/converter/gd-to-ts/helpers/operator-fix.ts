@@ -3,7 +3,7 @@
  * Collects TS operator type errors and produces gd.ops.X() wrappers.
  */
 
-import ts from 'typescript';
+import * as ts from '../../../typescript/index.ts';
 import { GD_OPS_BY_OPERATOR } from '../../common/gd-ops.ts';
 import type { SourceFix } from '../ts-helpers.ts';
 
@@ -37,6 +37,36 @@ export function findBinaryExpressionAt(
   return visit(sourceFile);
 }
 
+/** `-v` / `+v` on a vector, color, …: `gd.ops.minus(v)` / `gd.ops.plus(v)`. */
+function findSignedObjects(
+  sourceFile: ts.SourceFile,
+  checker: ts.TypeChecker,
+): Array<{ expr: ts.PrefixUnaryExpression; replacement: string }> {
+  const found: Array<{ expr: ts.PrefixUnaryExpression; replacement: string }> =
+    [];
+  const visit = (node: ts.Node): void => {
+    // Innermost first: an outer one is seen in the next pass.
+    node.forEachChild(visit);
+    if (!ts.isPrefixUnaryExpression(node)) return;
+    const helper = GD_OPS_BY_OPERATOR.get(
+      `unary${ts.tokenToString(node.operator)}`,
+    );
+    const type = checker.getNonNullableType(
+      checker.getTypeAtLocation(node.operand),
+    );
+    if (!helper || !(type.flags & ts.TypeFlags.Object)) return;
+    const operand = ts.isParenthesizedExpression(node.operand)
+      ? node.operand.expression
+      : node.operand;
+    found.push({
+      expr: node,
+      replacement: `gd.ops.${helper}(${operand.getText(sourceFile)})`,
+    });
+  };
+  visit(sourceFile);
+  return found;
+}
+
 /**
  * Collect operator-related TS errors and produce source fixes.
  */
@@ -45,12 +75,13 @@ export function collectOperatorFixes(
   filePaths: Set<string>,
 ): Map<string, SourceFix[]> {
   const fixesByFile = new Map<string, SourceFix[]>();
+  const checker = ts.getTypeChecker(program);
 
-  for (const sourceFile of program.getSourceFiles()) {
+  for (const sourceFile of ts.getCodeFiles(program)) {
     const fileName = sourceFile.fileName;
     if (!filePaths.has(fileName)) continue;
 
-    const diagnostics = program.getSemanticDiagnostics(sourceFile);
+    const diagnostics = program.getSemanticDiagnostics(sourceFile.fileName);
 
     // Track fixed ranges to deduplicate and prevent overlapping fixes.
     // Overlapping fixes (nested operators like `a + b * c`) corrupt positions --
@@ -66,11 +97,25 @@ export function collectOperatorFixes(
       );
     }
 
+    // TypeScript lets any value have a sign and calls the result a number, so
+    // no diagnostic points at `-velocity`; its consequences show up elsewhere.
+    for (const { expr, replacement } of findSignedObjects(
+      sourceFile,
+      checker,
+    )) {
+      const start = expr.getStart(sourceFile);
+      const end = expr.getEnd();
+      if (overlapsExisting(start, end)) continue;
+      const fixes = fixesByFile.get(fileName) ?? [];
+      fixes.push({ start, end, replacement });
+      fixesByFile.set(fileName, fixes);
+      fixedRanges.push({ start, end });
+    }
+
     for (const diag of diagnostics) {
       if (!TS_OPERATOR_ERROR_CODES.has(diag.code)) continue;
-      if (diag.start === undefined) continue;
 
-      const expr = findBinaryExpressionAt(sourceFile, diag.start);
+      const expr = findBinaryExpressionAt(sourceFile, diag.pos);
       if (!expr) continue;
 
       const exprStart = expr.getStart(sourceFile);

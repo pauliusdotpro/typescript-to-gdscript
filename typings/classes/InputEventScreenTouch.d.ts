@@ -3,6 +3,7 @@
 
 /** Represents a screen touch event. */
 declare class InputEventScreenTouch extends InputEventFromWindow {
+  private __is_InputEventScreenTouch: true;
   /** If `true`, the touch event has been canceled. */
   canceled: boolean;
   /** If `true`, the touch's state is a double tap. */

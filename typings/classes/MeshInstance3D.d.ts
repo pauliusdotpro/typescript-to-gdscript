@@ -3,6 +3,7 @@
 
 /** Node that instances meshes into a scenario. */
 declare class MeshInstance3D extends GeometryInstance3D {
+  private __is_MeshInstance3D: true;
   /** The {@link Mesh} resource for the instance. */
   mesh: Mesh | null;
   /**
@@ -23,12 +24,12 @@ declare class MeshInstance3D extends GeometryInstance3D {
    * Takes a snapshot from the current {@link ArrayMesh} with all blend shapes applied according to their current weights and bakes it to the provided `existing` mesh. If no `existing` mesh is provided a new {@link ArrayMesh} is created, baked and returned. Mesh surface materials are not copied.
    * **Performance:** {@link Mesh} data needs to be received from the GPU, stalling the {@link RenderingServer} in the process.
    */
-  bake_mesh_from_current_blend_shape_mix(existing?: ArrayMesh): ArrayMesh | null;
+  bake_mesh_from_current_blend_shape_mix(existing?: ArrayMesh | null): ArrayMesh | null;
   /**
    * Takes a snapshot of the current animated skeleton pose of the skinned mesh and bakes it to the provided `existing` mesh. If no `existing` mesh is provided a new {@link ArrayMesh} is created, baked, and returned. Requires a skeleton with a registered skin to work. Blendshapes are ignored. Mesh surface materials are not copied.
    * **Performance:** {@link Mesh} data needs to be retrieved from the GPU, stalling the {@link RenderingServer} in the process.
    */
-  bake_mesh_from_current_skeleton_pose(existing?: ArrayMesh): ArrayMesh | null;
+  bake_mesh_from_current_skeleton_pose(existing?: ArrayMesh | null): ArrayMesh | null;
   /**
    * This helper creates a {@link StaticBody3D} child node with a {@link ConvexPolygonShape3D} collision shape calculated from the mesh geometry. It's mainly used for testing.
    * If `clean` is `true` (default), duplicate and interior vertices are removed automatically. You can set it to `false` to make the process faster if not needed.
@@ -42,7 +43,7 @@ declare class MeshInstance3D extends GeometryInstance3D {
   /**
    * This helper creates a {@link StaticBody3D} child node with multiple {@link ConvexPolygonShape3D} collision shapes calculated from the mesh geometry via convex decomposition. The convex decomposition operation can be controlled with parameters from the optional `settings`.
    */
-  create_multiple_convex_collisions(settings?: MeshConvexDecompositionSettings): void;
+  create_multiple_convex_collisions(settings?: MeshConvexDecompositionSettings | null): void;
   /**
    * This helper creates a {@link StaticBody3D} child node with a {@link ConcavePolygonShape3D} collision shape calculated from the mesh geometry. It's mainly used for testing.
    */
@@ -83,7 +84,7 @@ declare class MeshInstance3D extends GeometryInstance3D {
    * Sets the override `material` for the specified `surface` of the {@link Mesh} resource. This material is associated with this {@link MeshInstance3D} rather than with {@link mesh}.
    * **Note:** This assigns the {@link Material} associated to the {@link MeshInstance3D}'s Surface Material Override properties, not the material within the {@link Mesh} resource. To set the material within the {@link Mesh} resource, use {@link Mesh.surface_set_material} instead.
    */
-  set_surface_override_material(surface: int, material: Material): void;
+  set_surface_override_material(surface: int, material: Material | null): void;
 }
 
 declare namespace MeshInstance3D {

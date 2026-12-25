@@ -3,12 +3,14 @@
 
 /** Stores audio data loaded from WAV files. */
 declare class AudioStreamWAV extends AudioStream {
+  private __is_AudioStreamWAV: true;
   /**
    * Contains the audio data in bytes.
    * **Note:** If {@link format} is set to {@link FORMAT_8_BITS}, this property expects signed 8-bit PCM data. To convert from unsigned 8-bit PCM, subtract 128 from each byte.
    * **Note:** If {@link format} is set to {@link FORMAT_QOA}, this property expects data from a full QOA file.
    */
-  data: PackedByteArray;
+  get data(): PackedByteArray;
+  set data(value: PackedByteArray | Array<int>);
   /** Audio format. */
   format: AudioStreamWAV.Format;
   /** The loop start point (in number of samples, relative to the beginning of the stream). */

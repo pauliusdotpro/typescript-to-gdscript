@@ -3,6 +3,7 @@
 
 /** Generate a {@link PrimitiveMesh} from the text. */
 declare class TextMesh extends PrimitiveMesh {
+  private __is_TextMesh: true;
   /**
    * If set to something other than {@link TextServer.AUTOWRAP_OFF}, the text gets wrapped inside the node's bounding rectangle. If you resize the node, it will change its height automatically to show all the text.
    */

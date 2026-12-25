@@ -3,6 +3,7 @@
 
 /** Defines a 2D polygon for LightOccluder2D. */
 declare class OccluderPolygon2D extends Resource {
+  private __is_OccluderPolygon2D: true;
   /**
    * If `true`, closes the polygon. A closed OccluderPolygon2D occludes the light coming from any direction. An opened OccluderPolygon2D occludes the light only at its outline's direction.
    */
@@ -10,7 +11,8 @@ declare class OccluderPolygon2D extends Resource {
   /** The culling mode to use. */
   cull_mode: OccluderPolygon2D.CullMode;
   /** A {@link Vector2} array with the index for polygon's vertices positions. */
-  polygon: PackedVector2Array;
+  get polygon(): PackedVector2Array;
+  set polygon(value: PackedVector2Array | Array<Vector2>);
   set_closed(value: boolean): void;
   is_closed(): boolean;
   set_cull_mode(value: OccluderPolygon2D.CullMode): void;

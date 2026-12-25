@@ -5,6 +5,7 @@
  * А node that dynamically copies or overrides the 3D transform of a bone in its parent {@link Skeleton3D}.
  */
 declare class BoneAttachment3D extends Node3D {
+  private __is_BoneAttachment3D: true;
   /** The index of the attached bone. */
   bone_idx: int;
   /** The name of the attached bone. */

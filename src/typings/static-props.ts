@@ -1,19 +1,15 @@
-import ts from 'typescript';
+import * as ts from '../typescript/index.ts';
 
 /** Augment the completed engine declaration so overrides are reflected too. */
 export function addStaticPropsToClass(declaration: string): string {
-  const source = ts.createSourceFile(
-    'class.d.ts',
-    declaration,
-    ts.ScriptTarget.Latest,
-  );
+  const source = ts.parseSourceFile('class.d.ts', declaration);
   const cls = source.statements.find(ts.isClassDeclaration);
   if (
     !cls?.name ||
     !cls.members.some(
       (member) =>
         ts.canHaveModifiers(member) &&
-        ts.getModifiers(member)?.some(
+        member.getModifiers()?.some(
           (modifier) => modifier.kind === ts.SyntaxKind.StaticKeyword,
         ),
     )

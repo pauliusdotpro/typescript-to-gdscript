@@ -39,7 +39,7 @@ func heal(amount: int) -> int:
 	return after - before
 ```
 
-`let` and `const` both become `var`. Use `let` for a value that changes and `const` for one that doesn't; TypeScript enforces the `const`, and GDScript sees a plain `var`. Avoid TypeScript's `var`: it is scoped to the whole function, while GDScript's `var` is scoped to its block like `let`. The converter warns about it. Class-level constants are covered in [Enums, constants and inner classes](/typescript-to-gdscript/guide/enums-constants-inner-classes/).
+`let` becomes `var`. Use `const` for a value that doesn't change: `const LIMIT = 5` becomes a GDScript `const`, and one with a value GDScript can't work out in advance, like `before` above, becomes a `var` that TypeScript protects. Avoid TypeScript's `var`: it is scoped to the whole function, while GDScript's `var` is scoped to its block like `let`. The converter warns about it. Class-level constants are covered in [Enums, constants and inner classes](/typescript-to-gdscript/guide/enums-constants-inner-classes/).
 
 ## Types
 
@@ -114,11 +114,11 @@ var hp: int:
 		hp = clampi(v, 0, 100)
 ```
 
-Inside the accessors `this.hp` is the stored value, like the bare `hp` in GDScript. For a default value, use [`gd.getset`](/typescript-to-gdscript/reference/gd-helpers/#getters-and-setters).
+Inside the accessors `this.hp` is the stored value, like the bare `hp` in GDScript. In a lambda it isn't reachable: copy it into a local first. Decorators such as `@exports` go on the first of the two accessors. For a default value, use [`gd.getset`](/typescript-to-gdscript/reference/gd-helpers/#getters-and-setters).
 
 ## Casts and type checks
 
-`int(x)`, `float(x)`, `bool(x)`, `String(x)` and `str(...)` work as in GDScript. `instanceof` becomes `is`, and TypeScript narrows the type inside the `if`. For `int`, `float`, `bool` and `String`, use `gd.is(x, int)`. `gd.as(x, Type)` becomes `x as Type` and gives `null` when `x` is something else.
+`int(x)`, `float(x)`, `bool(x)` and `str(...)` work as in GDScript, and `String(x)` turns any value into text. `instanceof` becomes `is`, and TypeScript narrows the type inside the `if`. For `int`, `float`, `bool` and `String`, use `gd.is(x, int)`. `gd.as(x, Type)` becomes `x as Type` and gives `null` when `x` is something else.
 
 ```ts
 export class Inspector extends Node {

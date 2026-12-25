@@ -26,6 +26,7 @@ export interface WorkerClient {
 
 export function createWorkerClient(
   bundle: TypingsBundle,
+  compiler: WebAssembly.Module,
   handlers: WorkerHandlers,
 ): WorkerClient {
   let worker: Worker;
@@ -59,7 +60,7 @@ export function createWorkerClient(
     };
     worker.onerror = (event) =>
       handlers.onFatal(event.message || 'The converter worker crashed.');
-    send({ type: 'init', bundle });
+    send({ type: 'init', bundle, compiler });
   }
 
   function replaceStuckWorker(id: number) {

@@ -3,6 +3,7 @@
 
 /** A script implemented in the GDScript programming language. */
 declare class GDScript extends Script {
+  private __is_GDScript: true;
   /** Returns a new instance of the script. */
   new(...args: any[]): unknown;
 }

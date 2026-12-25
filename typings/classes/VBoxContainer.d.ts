@@ -3,6 +3,7 @@
 
 /** A container that arranges its child controls vertically. */
 declare class VBoxContainer extends BoxContainer {
+  private __is_VBoxContainer: true;
 }
 
 declare namespace VBoxContainer {

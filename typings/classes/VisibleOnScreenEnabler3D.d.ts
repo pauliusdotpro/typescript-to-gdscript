@@ -3,6 +3,7 @@
 
 /** A box-shaped region of 3D space that, when visible on screen, enables a target node. */
 declare class VisibleOnScreenEnabler3D extends VisibleOnScreenNotifier3D {
+  private __is_VisibleOnScreenEnabler3D: true;
   /**
    * Determines how the target node is enabled. Corresponds to {@link Node.ProcessMode}. When the node is disabled, it always uses {@link Node.PROCESS_MODE_DISABLED}.
    */

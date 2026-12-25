@@ -1,9 +1,10 @@
 import { resolve, normalize } from 'path';
 import { tsToGdPath } from '../config/gd-paths.ts';
 import { readFileSync, existsSync } from 'fs';
-import type ts from 'typescript';
+import type * as ts from '../typescript/index.ts';
 import { createTsProgram } from '../parser/typescript/index.ts';
 import { convertTsToGd } from '../converter/ts-to-gd/index.ts';
+import { notInProgram } from '../output/not-in-program.ts';
 import { collectTsDiagnostics } from './ts-diagnostics.ts';
 import { runGodotProjectCheck } from './godot-project.ts';
 import type { TransformDiagnostic } from '../converter/common/index.ts';
@@ -21,9 +22,10 @@ export interface CheckOptions {
   tsConfigPath?: string;
   cache: ProjectCache | null;
   godotPath?: string;
-  cacheDir?: string;
   /** When true: compare in-memory converter output to disk .gd; don't write. */
   noEmit?: boolean;
+  /** With `noEmit`: why a real run would not bring a stale `.gd` up to date. */
+  explainStale?: (tsFile: string) => TransformDiagnostic | undefined;
   signal?: AbortSignal;
   /**
    * Existing `ts.Program` to reuse (e.g. from a recent conversion batch).
@@ -98,6 +100,11 @@ export async function collectProjectDiagnostics(
       continue;
     }
 
+    if (!program.getSourceFile(tsFile) && existsSync(tsFile)) {
+      converterDiagnostics.push(notInProgram(tsFile, opts.tsConfigPath));
+      continue;
+    }
+
     conversions++;
     const result = convertTsToGd({
       filePath: tsFile,
@@ -125,13 +132,15 @@ export async function collectProjectDiagnostics(
         if (normalize(diskContent) !== normalize(result.code)) {
           staleFiles.push(resolvedGd);
           sourceMapForThisFile = undefined;
-          converterDiagnostics.push({
-            message: `Output is stale — run 'tstogd convert' to update`,
-            severity: 'warning',
-            file: tsFile,
-            line: 1,
-            column: 1,
-          });
+          converterDiagnostics.push(
+            opts.explainStale?.(tsFile) ?? {
+              message: `Output is stale — run 'tstogd convert' to update`,
+              severity: 'warning',
+              file: tsFile,
+              line: 1,
+              column: 1,
+            },
+          );
         }
       } else {
         staleFiles.push(resolvedGd);
@@ -161,22 +170,8 @@ export async function collectProjectDiagnostics(
       `${converterDiagnostics.length} converter diagnostic(s), ${staleFiles.length} stale file(s)`,
   );
 
-  let godotDiagnostics: TransformDiagnostic[] = [];
-  if (opts.godotPath) {
-    debug(`Running Godot full-project check (projectRoot=${projectRoot})`);
-    godotDiagnostics = await runGodotProjectCheck({
-      projectRoot,
-      godotPath: opts.godotPath,
-      gdDir,
-      cacheDir: opts.cacheDir,
-      sourceMapTable,
-      signal: opts.signal,
-    });
-    debug(`Godot phase done — ${godotDiagnostics.length} diagnostic(s)`);
-  } else {
-    debug('Godot phase skipped (no godotPath)');
-  }
-
+  // Before the wait for Godot: `watch` may update the program meanwhile, which
+  // ends this one.
   // TS diagnostics require a tsconfig to know about Godot types (int, float, Node, etc.).
   // Without it, results would be full of false-positive "Cannot find name" errors.
   let tsDiagnostics: TransformDiagnostic[];
@@ -190,6 +185,22 @@ export async function collectProjectDiagnostics(
       '[checker] No --tsconfig provided; TS diagnostics skipped ' +
         '(would produce false positives for Godot types). Pass --tsconfig to enable.',
     );
+  }
+  if (!opts.program) program.dispose();
+
+  let godotDiagnostics: TransformDiagnostic[] = [];
+  if (opts.godotPath) {
+    debug(`Running Godot full-project check (projectRoot=${projectRoot})`);
+    godotDiagnostics = await runGodotProjectCheck({
+      projectRoot,
+      godotPath: opts.godotPath,
+      gdDir,
+      sourceMapTable,
+      signal: opts.signal,
+    });
+    debug(`Godot phase done — ${godotDiagnostics.length} diagnostic(s)`);
+  } else {
+    debug('Godot phase skipped (no godotPath)');
   }
 
   return { tsDiagnostics, converterDiagnostics, godotDiagnostics, staleFiles };

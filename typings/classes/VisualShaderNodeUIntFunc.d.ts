@@ -3,6 +3,7 @@
 
 /** An unsigned scalar integer function to be used within the visual shader graph. */
 declare class VisualShaderNodeUIntFunc extends VisualShaderNode {
+  private __is_VisualShaderNodeUIntFunc: true;
   /** A function to be applied to the scalar. */
   function: VisualShaderNodeUIntFunc.Function;
   set_function(value: VisualShaderNodeUIntFunc.Function): void;

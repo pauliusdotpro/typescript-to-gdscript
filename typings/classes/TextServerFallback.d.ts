@@ -3,6 +3,7 @@
 
 /** A fallback implementation of Godot's text server, without support for BiDi and complex text layout. */
 declare class TextServerFallback extends TextServerExtension {
+  private __is_TextServerFallback: true;
 }
 
 declare namespace TextServerFallback {

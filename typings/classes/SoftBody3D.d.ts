@@ -3,6 +3,7 @@
 
 /** A deformable 3D physics mesh. */
 declare class SoftBody3D extends MeshInstance3D {
+  private __is_SoftBody3D: true;
   /**
    * The physics layers this SoftBody3D **is in**. Collision objects can exist in one or more of 32 different layers. See also {@link collision_mask}.
    * **Note:** Object A can detect a contact with object B only if object B is in any of the layers that object A scans. See Collision layers and masks ($DOCS_URL/tutorials/physics/physics_introduction.html#collision-layers-and-masks) in the documentation for more information.

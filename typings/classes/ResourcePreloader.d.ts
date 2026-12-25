@@ -3,6 +3,10 @@
 
 /** A node used to preload sub-resources inside a scene. */
 declare class ResourcePreloader extends Node {
+  private __is_ResourcePreloader: true;
+  /** An internal property, not documented by Godot. */
+  resources: Array<unknown>;
+
   /**
    * Adds a resource to the preloader with the given `name`. If a resource with the given `name` already exists, the new resource will be renamed to "`name` N" where N is an incrementing number starting from 2.
    */

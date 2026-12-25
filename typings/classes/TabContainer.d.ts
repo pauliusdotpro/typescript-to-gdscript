@@ -3,6 +3,7 @@
 
 /** A container that creates a tab for each child control, displaying only the active tab's control. */
 declare class TabContainer extends Container {
+  private __is_TabContainer: true;
   /** This doesn't do anything. */
   all_tabs_in_front: boolean;
   /**
@@ -36,22 +37,22 @@ declare class TabContainer extends Container {
    * If `true`, the tab at `index` is disabled.
    * **Note:** `index` is a value in the `0 .. get_tab_count() - 1` range.
    */
-  'tab_{index}/disabled': boolean;
+  [key: `tab_${number}/disabled`]: boolean;
   /**
    * If `true`, the tab at `index` is hidden.
    * **Note:** `index` is a value in the `0 .. get_tab_count() - 1` range.
    */
-  'tab_{index}/hidden': boolean;
+  [key: `tab_${number}/hidden`]: boolean;
   /**
    * The title text of the tab at `index`.
    * **Note:** `index` is a value in the `0 .. get_tab_count() - 1` range.
    */
-  'tab_{index}/icon': Texture2D | null;
+  [key: `tab_${number}/icon`]: Texture2D | null;
   /**
    * The tooltip text of the tab at `index`.
    * **Note:** `index` is a value in the `0 .. get_tab_count() - 1` range.
    */
-  'tab_{index}/title': string;
+  [key: `tab_${number}/title`]: string;
   /** The horizontal alignment of the tabs. */
   tabs_position: TabContainer.TabPosition;
   /**
@@ -151,15 +152,15 @@ declare class TabContainer extends Container {
   /**
    * If set on a {@link Popup} node instance, a popup menu icon appears in the top-right corner of the {@link TabContainer} (setting it to `null` will make it go away). Clicking it will expand the {@link Popup} node.
    */
-  set_popup(popup: Node): void;
+  set_popup(popup: Node | null): void;
   /** Sets the button icon from the tab at index `tab_idx`. */
-  set_tab_button_icon(tab_idx: int, icon: Texture2D): void;
+  set_tab_button_icon(tab_idx: int, icon: Texture2D | null): void;
   /** If `disabled` is `true`, disables the tab at index `tab_idx`, making it non-interactable. */
   set_tab_disabled(tab_idx: int, disabled: boolean): void;
   /** If `hidden` is `true`, hides the tab at index `tab_idx`, making it disappear from the tab area. */
   set_tab_hidden(tab_idx: int, hidden: boolean): void;
   /** Sets an icon for the tab at index `tab_idx`. */
-  set_tab_icon(tab_idx: int, icon: Texture2D): void;
+  set_tab_icon(tab_idx: int, icon: Texture2D | null): void;
   /**
    * Sets the maximum allowed width of the icon for the tab at index `tab_idx`. This limit is applied on top of the default size of the icon and on top of . The height is adjusted according to the icon's ratio.
    */

@@ -3,6 +3,7 @@
 
 /** Interpolates an {@link Object}'s property over time. */
 declare class PropertyTweener extends Tweener {
+  private __is_PropertyTweener: true;
   /**
    * When called, the final value will be used as a relative value instead.
    * **Example:** Move the node by `100` pixels to the right.

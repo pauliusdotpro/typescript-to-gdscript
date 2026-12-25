@@ -6,6 +6,7 @@
  * Emulates an echo by playing the input audio back after a period of time.
  */
 declare class AudioEffectDelay extends AudioEffect {
+  private __is_AudioEffectDelay: true;
   /** The volume ratio of the original audio. Value can range from 0 to 1. */
   dry: float;
   /** If `true`, feedback is enabled, repeating taps after they are played. */

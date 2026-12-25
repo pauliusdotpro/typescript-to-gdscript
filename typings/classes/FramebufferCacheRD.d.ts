@@ -3,6 +3,7 @@
 
 /** Framebuffer cache manager for Rendering Device based renderers. */
 declare class FramebufferCacheRD extends GodotObject {
+  private __is_FramebufferCacheRD: true;
   /**
    * Creates, or obtains a cached, framebuffer. `textures` lists textures accessed. `passes` defines the subpasses and texture allocation, if left empty a single pass is created and textures are allocated depending on their usage flags. `views` defines the number of views used when rendering.
    */

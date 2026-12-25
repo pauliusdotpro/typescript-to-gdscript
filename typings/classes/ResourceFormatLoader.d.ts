@@ -3,6 +3,7 @@
 
 /** Loads a specific resource type from a file. */
 declare class ResourceFormatLoader extends RefCounted {
+  private __is_ResourceFormatLoader: true;
   _exists(path: string | NodePath): boolean;
   _get_classes_used(path: string | NodePath): PackedStringArray;
   /**

@@ -3,6 +3,7 @@
 
 /** Class representing a planar {@link PrimitiveMesh}. */
 declare class PlaneMesh extends PrimitiveMesh {
+  private __is_PlaneMesh: true;
   /** Offset of the generated plane. Useful for particles. */
   center_offset: Vector3;
   /** Direction that the {@link PlaneMesh} is facing. */

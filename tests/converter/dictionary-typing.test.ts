@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest';
-import ts from 'typescript';
+import { describe, it, expect } from 'bun:test';
+import * as ts from '../../src/typescript/index.ts';
 import { mkdtempSync, writeFileSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join, dirname } from 'path';
@@ -19,9 +19,9 @@ function typeCheck(snippet: string): ts.Diagnostic[] {
   try {
     const filePath = join(dir, 'snippet.ts');
     writeFileSync(filePath, snippet);
-    const program = ts.createProgram({
-      rootNames: [filePath, join(TYPINGS_DIR, 'index.d.ts')],
-      options: {
+    const program = ts.createProgram(
+      [filePath, join(TYPINGS_DIR, 'index.d.ts')],
+      {
         target: ts.ScriptTarget.ES2022,
         module: ts.ModuleKind.Node16,
         moduleResolution: ts.ModuleResolutionKind.Node16,
@@ -30,11 +30,10 @@ function typeCheck(snippet: string): ts.Diagnostic[] {
         noLib: true,
         types: [],
       },
-    });
-    const source = program.getSourceFile(filePath)!;
+    );
     return [
-      ...program.getSemanticDiagnostics(source),
-      ...program.getSyntacticDiagnostics(source),
+      ...program.getSemanticDiagnostics(filePath),
+      ...program.getSyntacticDiagnostics(filePath),
     ];
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -42,9 +41,7 @@ function typeCheck(snippet: string): ts.Diagnostic[] {
 }
 
 function fmt(diags: ts.Diagnostic[]): string {
-  return diags
-    .map((d) => ts.flattenDiagnosticMessageText(d.messageText, '\n'))
-    .join('\n');
+  return diags.map((d) => ts.flattenDiagnosticMessage(d, '\n')).join('\n');
 }
 
 /** Wrap a snippet body inside a function in an exported class (Node ctx). */

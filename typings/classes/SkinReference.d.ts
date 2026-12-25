@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** A reference-counted holder object for a skeleton RID used in the {@link RenderingServer}. */
-declare class SkinReference extends RefCounted {
+declare abstract class SkinReference extends RefCounted {
+  private __is_SkinReference: true;
   /**
    * Returns the {@link RID} owned by this SkinReference, as returned by {@link RenderingServer.skeleton_create}.
    */

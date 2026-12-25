@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** Binding modifier base class. */
-declare class OpenXRBindingModifier extends Resource {
+declare abstract class OpenXRBindingModifier extends Resource {
+  private __is_OpenXRBindingModifier: true;
   /** Return the description of this class that is used for the title bar of the binding modifier editor. */
   _get_description(): string;
   /**

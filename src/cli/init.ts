@@ -8,16 +8,17 @@ import type { Command } from 'commander';
 import * as readline from 'node:readline/promises';
 import { stdin, stdout } from 'node:process';
 import { existsSync, readFileSync, writeFileSync } from 'fs';
-import { join, basename } from 'path';
+import { join, basename, resolve } from 'path';
 import { execSync } from 'child_process';
-import { getTypescriptPeerRange } from '../utils/package-version.ts';
+import { oldPluginHint, withoutOldPlugin } from '../config/old-plugin.ts';
+import { OutputManifest } from '../output/manifest.ts';
+import { readTsConfig } from '../parser/typescript/index.ts';
+import { getTypescriptRange } from '../utils/package-version.ts';
+import { readJsonFile } from '../utils/text-file.ts';
+import { findGdFiles } from './helpers.ts';
 
 // ─── Embedded Templates ──────────────────────────────────────
 
-// The ts-plugin entry in `compilerOptions.plugins` is what gives the
-// IDE live converter + Godot diagnostics (squiggles on save) and
-// bridges go-to-def / find-usages between the generated shadow classes
-// in `*.gd.d.ts` and their real TypeScript sources.
 // `module: esnext` + `moduleResolution: bundler` lets users (and the
 // auto-generated typings/imports) write extension-less specifiers like
 // `import { Foo } from "./foo"`, and import a shared package by name from
@@ -33,10 +34,7 @@ const TSCONFIG_TEMPLATE = `{
     "noLib": true,
     "strict": true,
     "noEmit": true,
-    "types": [],
-    "plugins": [
-      { "name": "typescript-to-gdscript/ts-plugin" }
-    ]
+    "types": []
   },
   "include": ["node_modules/typescript-to-gdscript/typings", "{{tsDir}}/**/*.ts", "{{typingsDir}}/**/*.d.ts"]
 }
@@ -85,6 +83,25 @@ interface InitConfig {
   typingsDir: string;
 }
 
+/**
+ * Say so when the output folder already holds scripts. It is still a valid
+ * choice — migrating a project needs it — but not one to make unknowingly.
+ */
+function notePopulated(cwd: string, gdDir: string): void {
+  const dir = resolve(cwd, gdDir);
+  const manifest = new OutputManifest(dir);
+  const count = findGdFiles(dir, cwd, []).filter(
+    (file) => !manifest.get(file),
+  ).length;
+  if (count === 0) return;
+  console.log(
+    `\n  ⚠ ${gdDir} already has ${count} .gd file(s) that tstogd did not generate.` +
+      '\n    `convert` never overwrites them: a .ts with the same name is reported instead.' +
+      '\n    To keep them apart, choose another folder. To convert them to TypeScript,' +
+      '\n    keep this one: https://nnn3d.github.io/typescript-to-gdscript/guide/migrating-from-gdscript/\n',
+  );
+}
+
 async function stepTstogdJson(
   rl: readline.Interface,
   cwd: string,
@@ -102,7 +119,7 @@ async function stepTstogdJson(
       '  See https://nnn3d.github.io/typescript-to-gdscript/reference/configuration/ for available configuration options.\n',
     );
     try {
-      const existing = JSON.parse(readFileSync(configPath, 'utf-8'));
+      const existing = readJsonFile<Partial<InitConfig>>(configPath);
       return {
         tsDir: existing.tsDir ?? defaults.tsDir,
         gdDir: existing.gdDir ?? defaults.gdDir,
@@ -116,7 +133,11 @@ async function stepTstogdJson(
   console.log('\n📝 Creating tstogd.json...\n');
 
   const tsDir = await ask(rl, 'TypeScript source directory', defaults.tsDir);
+  notePopulated(cwd, defaults.gdDir);
   const gdDir = await ask(rl, 'GDScript output directory', defaults.gdDir);
+  if (resolve(cwd, gdDir) !== resolve(cwd, defaults.gdDir)) {
+    notePopulated(cwd, gdDir);
+  }
   const typingsDir = await ask(
     rl,
     'Typings output directory',
@@ -145,6 +166,7 @@ async function stepTsconfig(
     console.log(
       '  See https://nnn3d.github.io/typescript-to-gdscript/reference/configuration/ for recommended TypeScript settings.\n',
     );
+    await removeOldPlugin(rl, tsconfigPath);
     return;
   }
 
@@ -163,9 +185,39 @@ async function stepTsconfig(
   // Ask to install TypeScript
   const installTs = await askYesNo(rl, 'Install TypeScript?');
   if (installTs) {
-    // A bare `typescript` resolves to the latest major, which may lie outside
-    // the peer range (TypeScript 7 has no JS compiler API at all).
-    packagesToInstall.push(`typescript@${getTypescriptPeerRange()}`);
+    // For the editor and `tsc`; tstogd brings its own. The same version, so
+    // that all of them report the same errors.
+    packagesToInstall.push(`typescript@${getTypescriptRange()}`);
+  }
+}
+
+/** The entry of an earlier version, which does nothing any more. */
+async function removeOldPlugin(
+  rl: readline.Interface,
+  tsconfigPath: string,
+): Promise<void> {
+  const hint = oldPluginHint(tsconfigPath);
+  if (!hint) return;
+  const before = readFileSync(tsconfigPath, 'utf-8');
+  const after = withoutOldPlugin(before);
+  console.log(`  ${hint}`);
+  if (after === undefined) return; // in a config this one extends
+  if (!(await askYesNo(rl, 'Remove the entry now?'))) return;
+  writeFileSync(tsconfigPath, after);
+  if (oldPluginHint(tsconfigPath) || !isReadable(tsconfigPath)) {
+    writeFileSync(tsconfigPath, before);
+    console.log('  ⚠ Could not remove it. Please do that by hand.');
+    return;
+  }
+  console.log('  ✓ Removed the old plugin from tsconfig.json');
+}
+
+function isReadable(tsconfigPath: string): boolean {
+  try {
+    readTsConfig(tsconfigPath);
+    return true;
+  } catch {
+    return false;
   }
 }
 
@@ -356,10 +408,13 @@ export async function runInit(): Promise<void> {
     console.log('');
     console.log('Next steps:');
     console.log('  1. Create TypeScript files in your source directory');
-    console.log('  2. Run `npx tstogd convert` to convert TS → GDScript');
-    console.log('  3. Run `npx tstogd watch` for auto-conversion on save');
+    console.log('  2. Run `npx --no tstogd convert` to convert TS → GDScript');
+    console.log('  3. Run `npx --no tstogd watch` for auto-conversion on save');
     console.log(
-      '  4. See https://nnn3d.github.io/typescript-to-gdscript/ for full documentation',
+      '  4. Set up your editor: https://nnn3d.github.io/typescript-to-gdscript/guide/editor-setup/',
+    );
+    console.log(
+      '  5. See https://nnn3d.github.io/typescript-to-gdscript/ for full documentation',
     );
     console.log('');
   } finally {

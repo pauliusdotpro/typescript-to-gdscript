@@ -3,6 +3,7 @@
 
 /** A transition within an {@link AnimationNodeStateMachine} connecting two {@link AnimationRootNode}s. */
 declare class AnimationNodeStateMachineTransition extends Resource {
+  private __is_AnimationNodeStateMachineTransition: true;
   /**
    * Turn on auto advance when this condition is set. The provided name will become a boolean parameter on the {@link AnimationTree} that can be controlled from code (see Using AnimationTree ($DOCS_URL/tutorials/animation/animation_tree.html#controlling-from-code)). For example, if {@link AnimationTree.tree_root} is an {@link AnimationNodeStateMachine} and {@link advance_condition} is set to `"idle"`:
    */

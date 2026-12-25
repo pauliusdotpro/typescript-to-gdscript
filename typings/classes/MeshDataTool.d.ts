@@ -3,6 +3,7 @@
 
 /** Helper tool to access and edit {@link Mesh} data. */
 declare class MeshDataTool extends RefCounted {
+  private __is_MeshDataTool: true;
   /** Clears all data currently in MeshDataTool. */
   clear(): void;
   /** Adds a new surface to specified {@link Mesh} with edited data. */
@@ -74,7 +75,7 @@ declare class MeshDataTool extends RefCounted {
   /** Sets the metadata of the given face. */
   set_face_meta(idx: int, meta: unknown): void;
   /** Sets the material to be used by newly-constructed {@link Mesh}. */
-  set_material(material: Material): void;
+  set_material(material: Material | null): void;
   /** Sets the position of the given vertex. */
   set_vertex(idx: int, vertex: Vector3 | Vector3i): void;
   /** Sets the bones of the given vertex. */

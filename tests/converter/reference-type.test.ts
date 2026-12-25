@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'bun:test';
 import { resolveRegistry } from '../../src/config/index.ts';
 import { isReferenceType } from '../../src/converter/common/index.ts';
 

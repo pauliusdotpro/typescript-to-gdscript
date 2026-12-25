@@ -3,6 +3,7 @@
 
 /** An implementation of A* for finding the shortest path between two points on a partial 2D grid. */
 declare class AStarGrid2D extends RefCounted {
+  private __is_AStarGrid2D: true;
   /**
    * The cell shape. Affects how the positions are placed in the grid. If changed, {@link update} needs to be called before finding the next path.
    */

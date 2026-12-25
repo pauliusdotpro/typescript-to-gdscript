@@ -3,6 +3,7 @@
 
 /** A vector operator to be used within the visual shader graph. */
 declare class VisualShaderNodeVectorOp extends VisualShaderNodeVectorBase {
+  private __is_VisualShaderNodeVectorOp: true;
   /** The operator to be used. */
   operator: VisualShaderNodeVectorOp.Operator;
   set_operator(value: VisualShaderNodeVectorOp.Operator): void;

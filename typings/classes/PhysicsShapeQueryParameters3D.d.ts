@@ -3,6 +3,7 @@
 
 /** Provides parameters for {@link PhysicsDirectSpaceState3D}'s methods. */
 declare class PhysicsShapeQueryParameters3D extends RefCounted {
+  private __is_PhysicsShapeQueryParameters3D: true;
   /** If `true`, the query will take {@link Area3D}s into account. */
   collide_with_areas: boolean;
   /** If `true`, the query will take {@link PhysicsBody3D}s into account. */

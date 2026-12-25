@@ -3,6 +3,7 @@
 
 /** Object for storing the queries mesh2d result data. */
 declare class OpenXRSpatialComponentMesh2DList extends OpenXRSpatialComponentData {
+  private __is_OpenXRSpatialComponentMesh2DList: true;
   /** Returns the mesh indices for the entity at this `index`. */
   get_indices(snapshot: RID, index: int): PackedInt32Array;
   /** Returns the transform for positioning our mesh for the entity at this `index`. */

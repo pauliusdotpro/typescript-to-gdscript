@@ -5,6 +5,7 @@
  * A 2D physics body that can't be moved by external forces. When moved manually, it doesn't affect other bodies in its path.
  */
 declare class StaticBody2D extends PhysicsBody2D {
+  private __is_StaticBody2D: true;
   /**
    * The body's constant angular velocity. This does not rotate the body, but affects touching bodies, as if it were rotating.
    */

@@ -3,6 +3,7 @@
 
 /** An empty {@link StyleBox} (does not display anything). */
 declare class StyleBoxEmpty extends StyleBox {
+  private __is_StyleBoxEmpty: true;
 }
 
 declare namespace StyleBoxEmpty {

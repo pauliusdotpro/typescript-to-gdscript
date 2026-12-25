@@ -3,6 +3,7 @@
 
 /** Object for storing the queries parent result data. */
 declare class OpenXRSpatialComponentParentList extends OpenXRSpatialComponentData {
+  private __is_OpenXRSpatialComponentParentList: true;
   /** Returns the RID for the parent entity at this `index`. */
   get_parent(index: int): RID;
 }

@@ -3,6 +3,7 @@
 
 /** A 2×3 matrix representing a 2D transformation. */
 declare interface Transform2D {
+  readonly [__value_type]: 'Transform2D';
   /**
    * The translation offset of this transform, and the column `2` of the matrix. In 2D space, this can be seen as the position.
    */
@@ -119,6 +120,8 @@ declare interface Transform2D {
    * This can be seen as transforming with respect to the local frame.
    */
   translated_local(offset: Vector2 | Vector2i): Transform2D;
+
+  [index: number]: Vector2;
 
   // Operator overloads
   [__ops_ne]: { right: Transform2D; ret: boolean };

@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** Abstract base class for touch gestures. */
-declare class InputEventGesture extends InputEventWithModifiers {
+declare abstract class InputEventGesture extends InputEventWithModifiers {
+  private __is_InputEventGesture: true;
   device: int;
   /**
    * The local gesture position relative to the {@link Viewport}. If used in {@link Control._gui_input}, the position is relative to the current {@link Control} that received this gesture.

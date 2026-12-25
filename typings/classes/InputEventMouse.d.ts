@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** Base input event type for mouse events. */
-declare class InputEventMouse extends InputEventWithModifiers {
+declare abstract class InputEventMouse extends InputEventWithModifiers {
+  private __is_InputEventMouse: true;
   /**
    * The mouse button mask identifier, one of or a bitwise combination of the {@link MouseButton} button masks.
    */

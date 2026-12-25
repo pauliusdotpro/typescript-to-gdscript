@@ -33,4 +33,14 @@ export class Comments extends Node {
       print("dead");
     }
   }
+
+  // #region Folded
+  folded() {
+    // #region Inside
+    print(1);
+    // #endregion
+    print(2);
+  }
+
+  // #endregion
 }

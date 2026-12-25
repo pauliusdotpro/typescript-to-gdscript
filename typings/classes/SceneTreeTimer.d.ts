@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** One-shot timer. */
-declare class SceneTreeTimer extends RefCounted {
+declare abstract class SceneTreeTimer extends RefCounted {
+  private __is_SceneTreeTimer: true;
   /** The time remaining (in seconds). */
   time_left: float;
   set_time_left(value: float): void;

@@ -3,6 +3,7 @@
 
 /** A button that brings up a {@link PopupMenu} when clicked. */
 declare class MenuButton extends Button {
+  private __is_MenuButton: true;
   action_mode: BaseButton.ActionMode;
   flat: boolean;
   focus_mode: Control.FocusMode;
@@ -12,44 +13,44 @@ declare class MenuButton extends Button {
    * The checkable item type of the item at `index`.
    * **Note:** `index` is a value in the `0 .. item_count - 1` range.
    */
-  'popup/item_{index}/checkable': int;
+  [key: `popup/item_${number}/checkable`]: int;
   /**
    * If `true`, the item at `index` is checked.
    * **Note:** `index` is a value in the `0 .. item_count - 1` range.
    * **Note:** An item cannot be both in a checked and indeterminate state, so if `checked` is set to `true`, {@link popup/item_{index}/indeterminate} will be set to `false`.
    */
-  'popup/item_{index}/checked': boolean;
+  [key: `popup/item_${number}/checked`]: boolean;
   /**
    * If `true`, the item at `index` is disabled.
    * **Note:** `index` is a value in the `0 .. item_count - 1` range.
    */
-  'popup/item_{index}/disabled': boolean;
+  [key: `popup/item_${number}/disabled`]: boolean;
   /**
    * The icon of the item at `index`.
    * **Note:** `index` is a value in the `0 .. item_count - 1` range.
    */
-  'popup/item_{index}/icon': Texture2D | null;
+  [key: `popup/item_${number}/icon`]: Texture2D | null;
   /**
    * The ID of the item at `index`.
    * **Note:** `index` is a value in the `0 .. item_count - 1` range.
    */
-  'popup/item_{index}/id': int;
+  [key: `popup/item_${number}/id`]: int;
   /**
    * If `true`, the item at `index` is in an indeterminate state.
    * **Note:** `index` is a value in the `0 .. item_count - 1` range.
    * **Note:** An item cannot be both in a checked and indeterminate state, so if `indeterminate` is set to `true`, {@link popup/item_{index}/checked} will be set to `false`.
    */
-  'popup/item_{index}/indeterminate': boolean;
+  [key: `popup/item_${number}/indeterminate`]: boolean;
   /**
    * If `true`, the item at `index` is a separator.
    * **Note:** `index` is a value in the `0 .. item_count - 1` range.
    */
-  'popup/item_{index}/separator': boolean;
+  [key: `popup/item_${number}/separator`]: boolean;
   /**
    * The text of the item at `index`.
    * **Note:** `index` is a value in the `0 .. item_count - 1` range.
    */
-  'popup/item_{index}/text': string;
+  [key: `popup/item_${number}/text`]: string;
   /**
    * If `true`, when the cursor hovers above another {@link MenuButton} within the same parent which also has {@link switch_on_hover} enabled, it will close the current {@link MenuButton} and open the other one.
    */

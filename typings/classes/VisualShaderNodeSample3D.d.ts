@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** A base node for nodes which samples 3D textures in the visual shader graph. */
-declare class VisualShaderNodeSample3D extends VisualShaderNode {
+declare abstract class VisualShaderNodeSample3D extends VisualShaderNode {
+  private __is_VisualShaderNodeSample3D: true;
   /** An input source type. */
   source: VisualShaderNodeSample3D.Source;
   set_source(value: VisualShaderNodeSample3D.Source): void;

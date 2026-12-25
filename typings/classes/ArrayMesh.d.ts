@@ -3,6 +3,7 @@
 
 /** {@link Mesh} type that provides utility for constructing a surface from arrays. */
 declare class ArrayMesh extends Mesh {
+  private __is_ArrayMesh: true;
   /** The blend shape mode. */
   blend_shape_mode: Mesh.BlendShapeMode;
   /**

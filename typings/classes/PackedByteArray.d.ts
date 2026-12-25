@@ -3,6 +3,7 @@
 
 /** A packed array of bytes. */
 declare interface PackedByteArray {
+  readonly [__value_type]: 'PackedByteArray';
   /** Appends an element at the end of the array (alias of {@link push_back}). */
   append(value: int): boolean;
   /** Appends a {@link PackedByteArray} at the end of this array. */
@@ -277,6 +278,8 @@ declare interface PackedByteArray {
    * **Note:** The size of the input array must be a multiple of 16 or 32 (depending on the build settings, see {@link Vector4} for more details). The size of the new array will be `byte_array.size() / (16 or 32)`. If the original data can't be converted to {@link Vector4} variants, the resulting data is undefined.
    */
   to_vector4_array(): PackedVector4Array;
+
+  [index: number]: int;
 
   // Operator overloads
   [__ops_ne]: { right: PackedByteArray; ret: boolean };

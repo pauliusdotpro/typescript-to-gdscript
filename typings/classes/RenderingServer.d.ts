@@ -1563,11 +1563,11 @@ declare interface RenderingServer extends GodotObject {
   /**
    * Sets a boot image. The `color` defines the background color. The value of `scale` indicates if the image will be scaled to fit the screen size. If `use_filter` is `true`, the image will be scaled with linear interpolation. If `use_filter` is `false`, the image will be scaled with nearest-neighbor interpolation.
    */
-  set_boot_image(image: Image, color: Color, scale: boolean, use_filter?: boolean): void;
+  set_boot_image(image: Image | null, color: Color, scale: boolean, use_filter?: boolean): void;
   /**
    * Sets a boot image. The `color` defines the background color. The value of `stretch_mode` indicates how the image will be stretched (see {@link SplashStretchMode} for possible values). If `use_filter` is `true`, the image will be scaled with linear interpolation. If `use_filter` is `false`, the image will be scaled with nearest-neighbor interpolation.
    */
-  set_boot_image_with_stretch(image: Image, color: Color, stretch_mode: RenderingServer.SplashStretchMode, use_filter?: boolean): void;
+  set_boot_image_with_stretch(image: Image | null, color: Color, stretch_mode: RenderingServer.SplashStretchMode, use_filter?: boolean): void;
   /**
    * If `generate` is `true`, generates debug wireframes for all meshes that are loaded when using the Compatibility renderer. By default, the engine does not generate debug wireframes at runtime, since they slow down loading of assets and take up VRAM.
    * **Note:** You must call this method before loading any meshes when using the Compatibility renderer. Otherwise, wireframes will not be used.

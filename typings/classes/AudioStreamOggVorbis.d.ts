@@ -3,6 +3,7 @@
 
 /** A class representing an Ogg Vorbis audio stream. */
 declare class AudioStreamOggVorbis extends AudioStream {
+  private __is_AudioStreamOggVorbis: true;
   /** The number of beats within a single bar in the audio track. */
   bar_beats: int;
   /**

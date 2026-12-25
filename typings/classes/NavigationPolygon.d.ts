@@ -3,6 +3,7 @@
 
 /** A 2D navigation mesh that describes a traversable surface for pathfinding. */
 declare class NavigationPolygon extends Resource {
+  private __is_NavigationPolygon: true;
   /**
    * The distance to erode/shrink the walkable surface when baking the navigation mesh.
    * **Note:** The radius must be equal or higher than `0.0`. If the radius is `0.0`, it won't be possible to fix invalid outline overlaps and other precision errors during the baking process. As a result, some obstacles may be excluded incorrectly from the final navigation mesh, or may delete the navigation mesh's polygons.
@@ -39,6 +40,12 @@ declare class NavigationPolygon extends Resource {
   source_geometry_group_name: string;
   /** The source of the geometry used when baking. */
   source_geometry_mode: NavigationPolygon.SourceGeometryMode;
+  /** An internal property, not documented by Godot. */
+  vertices: PackedVector2Array;
+  /** An internal property, not documented by Godot. */
+  polygons: Array<unknown>;
+  /** An internal property, not documented by Godot. */
+  outlines: Array<unknown>;
   set_agent_radius(value: float): void;
   get_agent_radius(): float;
   set_baking_rect(value: Rect2 | Rect2i): void;

@@ -1,0 +1,22 @@
+[
+  {
+    "message": "`twice` runs its own getter here",
+    "severity": "error",
+    "line": 8
+  },
+  {
+    "message": "`lazy` runs its own setter here",
+    "severity": "error",
+    "line": 12
+  },
+  {
+    "message": "`lazy` runs its own getter here",
+    "severity": "error",
+    "line": 16
+  },
+  {
+    "message": "`referred` runs its own getter here",
+    "severity": "error",
+    "line": 29
+  }
+]

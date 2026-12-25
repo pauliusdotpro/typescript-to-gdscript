@@ -3,6 +3,7 @@
 
 /** A node for driving standard face meshes from {@link XRFaceTracker} weights. */
 declare class XRFaceModifier3D extends Node3D {
+  private __is_XRFaceModifier3D: true;
   /** The {@link XRFaceTracker} path. */
   face_tracker: string;
   /** The {@link NodePath} of the face {@link MeshInstance3D}. */

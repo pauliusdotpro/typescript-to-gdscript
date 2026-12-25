@@ -58,6 +58,8 @@ export interface GodotRegistryData {
   version: string;
   classes: Record<string, GodotClassInfo>;
   globalFunctions: string[];
+  /** Global functions Godot declares as returning a `Variant` (`max`, `lerp`) */
+  variantFunctions?: string[];
   globalConstants: string[];
   globalEnums: GodotEnumInfo[];
   /** Constructors like Vector2, Color etc */
@@ -132,6 +134,15 @@ export class GodotClassRegistry {
 
     this.allMembersCache.set(className, members);
     return members;
+  }
+
+  /**
+   * True for a global function whose result is a `Variant` to Godot. The
+   * typings say more (`max(): float`), which must not become a type hint: the
+   * `int` that `max(1, 2)` returns would turn into a float.
+   */
+  returnsVariant(name: string): boolean {
+    return this.data.variantFunctions?.includes(name) ?? false;
   }
 
   /** Check if a function name is a global/builtin function */

@@ -8,7 +8,7 @@ var nodes: Array[Node2D] = []
 var rows: Array[Array] = []
 var cubes: Array[Array] = []
 var by_name = {}
-var by_id: Dictionary = Dictionary()
+var by_id: Dictionary[int, Array] = {}
 var records: Array = []
 var maps: Array[Dictionary] = []
 
@@ -26,7 +26,7 @@ func test_arrays():
 		print(n)
 
 func total(values: Array[float]) -> float:
-	var sum = 0.0
+	var sum: float = 0.0
 	for v in values:
 		sum += v
 	return sum

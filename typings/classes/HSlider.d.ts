@@ -3,6 +3,7 @@
 
 /** A horizontal slider that goes from left (min) to right (max). */
 declare class HSlider extends Slider {
+  private __is_HSlider: true;
 }
 
 declare namespace HSlider {

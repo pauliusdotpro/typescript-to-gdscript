@@ -3,6 +3,7 @@
 
 /** Meta class for playing back audio samples. */
 declare class AudioSamplePlayback extends RefCounted {
+  private __is_AudioSamplePlayback: true;
 }
 
 declare namespace AudioSamplePlayback {

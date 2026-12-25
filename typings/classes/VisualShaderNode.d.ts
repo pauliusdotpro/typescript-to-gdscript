@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** Base class for {@link VisualShader} nodes. Not related to scene nodes. */
-declare class VisualShaderNode extends Resource {
+declare abstract class VisualShaderNode extends Resource {
+  private __is_VisualShaderNode: true;
   /**
    * Represents the index of the frame this node is linked to. If set to `-1` the node is not linked to any frame.
    */
@@ -11,6 +12,10 @@ declare class VisualShaderNode extends Resource {
    * Sets the output port index which will be showed for preview. If set to `-1` no port will be open for preview.
    */
   output_port_for_preview: int;
+  /** An internal property, not documented by Godot. */
+  default_input_values: Array<unknown>;
+  /** An internal property, not documented by Godot. */
+  expanded_output_ports: Array<unknown>;
   set_frame(value: int): void;
   get_frame(): int;
   set_output_port_for_preview(value: int): void;

@@ -5,6 +5,7 @@
  * Default environment properties for the entire scene (post-processing effects, lighting and background settings).
  */
 declare class WorldEnvironment extends Node {
+  private __is_WorldEnvironment: true;
   /** The default {@link CameraAttributes} resource to use if none set on the {@link Camera3D}. */
   camera_attributes: CameraAttributes | null;
   /** The default {@link Compositor} resource to use if none set on the {@link Camera3D}. */

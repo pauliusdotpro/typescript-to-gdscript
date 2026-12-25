@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** The CSG base class. */
-declare class CSGShape3D extends GeometryInstance3D {
+declare abstract class CSGShape3D extends GeometryInstance3D {
+  private __is_CSGShape3D: true;
   /**
    * Enables automatic smoothing. This overrides any smoothing on the CSG node and instead uses {@link smoothing_angle} to calculate normals based on the angle between faces.
    * Children of a {@link CSGCombiner3D} node will be treated as a single mesh.

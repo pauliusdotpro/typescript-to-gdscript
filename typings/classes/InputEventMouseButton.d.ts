@@ -3,6 +3,7 @@
 
 /** Represents a mouse button being pressed or released. */
 declare class InputEventMouseButton extends InputEventMouse {
+  private __is_InputEventMouseButton: true;
   /** The mouse button identifier, one of the {@link MouseButton} button or button wheel constants. */
   button_index: MouseButton;
   /** If `true`, the mouse button event has been canceled. */

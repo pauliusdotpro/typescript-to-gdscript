@@ -3,6 +3,7 @@
 
 /** A rectangular box for designing UIs. */
 declare class ReferenceRect extends Control {
+  private __is_ReferenceRect: true;
   /** Sets the border color of the {@link ReferenceRect}. */
   border_color: Color;
   /**

@@ -3,6 +3,7 @@
 
 /** A visual shader node that instances a {@link VisualShaderGroup}. */
 declare class VisualShaderNodeGroup extends VisualShaderNode {
+  private __is_VisualShaderNodeGroup: true;
   /** The {@link VisualShaderGroup} resource instanced by this node. */
   group: VisualShaderGroup | null;
   set_group(value: VisualShaderGroup | null): void;

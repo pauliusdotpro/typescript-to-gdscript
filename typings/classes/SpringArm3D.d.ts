@@ -3,6 +3,7 @@
 
 /** A 3D raycast that dynamically moves its children near the collision point. */
 declare class SpringArm3D extends Node3D {
+  private __is_SpringArm3D: true;
   /**
    * The layers against which the collision check will be done. See Collision layers and masks ($DOCS_URL/tutorials/physics/physics_introduction.html#collision-layers-and-masks) in the documentation for more information.
    */

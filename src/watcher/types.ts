@@ -11,8 +11,12 @@ export interface WatcherOptions {
   gdSubdir?: string;
   /** Output directory for GDScript files (deprecated, use gdDir) */
   outputDir?: string;
+  /** See `ReconcileOptions.isConfiguredLayout` (default false). */
+  isConfiguredLayout?: boolean;
   /** Path to tsconfig.json */
   tsConfigPath?: string;
+  /** Path to the tstogd.json these options come from. */
+  configFile?: string;
   /** Enable source maps */
   sourceMap?: boolean;
   /** Directory for all generated typings (globals.d.ts, scene-typings.d.ts) */

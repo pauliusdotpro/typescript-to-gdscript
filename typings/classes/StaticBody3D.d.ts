@@ -5,6 +5,7 @@
  * A 3D physics body that can't be moved by external forces. When moved manually, it doesn't affect other bodies in its path.
  */
 declare class StaticBody3D extends PhysicsBody3D {
+  private __is_StaticBody3D: true;
   /**
    * The body's constant angular velocity. This does not rotate the body, but affects touching bodies, as if it were rotating.
    */

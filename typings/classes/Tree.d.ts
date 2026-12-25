@@ -3,6 +3,7 @@
 
 /** A control used to show a set of internal {@link TreeItem}s in a hierarchical structure. */
 declare class Tree extends Control {
+  private __is_Tree: true;
   /** If `true`, the currently selected cell may be selected again. */
   allow_reselect: boolean;
   /** If `true`, a right mouse button click can select items. */
@@ -97,7 +98,7 @@ declare class Tree extends Control {
    * The new item will be the `index`-th child of parent, or it will be the last child if there are not enough siblings.
    * Prints an error and returns `null` if called during mouse selection, or if the `parent` does not belong to this tree.
    */
-  create_item(parent?: TreeItem, index?: int): TreeItem | null;
+  create_item(parent?: TreeItem | null, index?: int): TreeItem | null;
   /**
    * Deselects all tree items (rows and columns). In {@link SELECT_MULTI} mode also removes selection cursor.
    */
@@ -219,7 +220,7 @@ declare class Tree extends Control {
   /** Sets the column title's tooltip text. */
   set_column_title_tooltip_text(column: int, tooltip_text: string | NodePath): void;
   /** Selects the specified {@link TreeItem} and column. */
-  set_selected(item: TreeItem, column: int): void;
+  set_selected(item: TreeItem | null, column: int): void;
 
   /** Emitted when a button on the tree was pressed (see {@link TreeItem.add_button}). */
   button_clicked: Signal<[TreeItem, int, int, int]>;

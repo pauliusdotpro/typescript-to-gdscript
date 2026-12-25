@@ -3,6 +3,7 @@
 
 /** A modification that rotates two bones using the law of cosines to reach the target. */
 declare class SkeletonModification2DTwoBoneIK extends SkeletonModification2D {
+  private __is_SkeletonModification2DTwoBoneIK: true;
   /**
    * If `true`, the bones in the modification will bend outward as opposed to inwards when contracting. If `false`, the bones will bend inwards when contracting.
    */

@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach } from 'bun:test';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
 import {
@@ -12,15 +12,16 @@ import {
 import { join, resolve, basename } from 'path';
 import { tmpdir } from 'os';
 import { randomBytes } from 'crypto';
+import { cacheVersion } from '../../src/cache/index.ts';
 
 const execFileAsync = promisify(execFile);
 
+// The CLI runs under Node, as it does for users; Node strips the types itself.
 const CLI = resolve(__dirname, '../../src/cli/index.ts');
 const PACKAGE_VERSION: string = JSON.parse(
   readFileSync(resolve(__dirname, '../../package.json'), 'utf-8'),
 ).version;
 const FIXTURES = resolve(__dirname, '../fixtures/cli');
-const TSX = resolve(__dirname, '../../node_modules/.bin/tsx');
 
 function makeTmpDir(): string {
   const dir = join(
@@ -32,10 +33,9 @@ function makeTmpDir(): string {
 }
 
 function runCli(args: string[]): Promise<{ stdout: string; stderr: string }> {
-  return execFileAsync(TSX, [CLI, ...args], {
+  return execFileAsync('node', [CLI, ...args], {
     cwd: process.cwd(),
     timeout: 30000,
-    shell: process.platform === 'win32',
   });
 }
 
@@ -44,12 +44,11 @@ function runCliRaw(
 ): Promise<{ stdout: string; stderr: string; exitCode: number }> {
   return new Promise((res) => {
     execFile(
-      TSX,
+      'node',
       [CLI, ...args],
       {
         cwd: process.cwd(),
         timeout: 30000,
-        shell: process.platform === 'win32',
       },
       (err, stdout, stderr) => {
         res({
@@ -728,9 +727,9 @@ describe('CLI: clear-cache', () => {
   }> {
     return new Promise((res) => {
       execFile(
-        TSX,
+        'node',
         [CLI, 'clear-cache', ...extra],
-        { cwd: tmpDir, timeout: 30000, shell: process.platform === 'win32' },
+        { cwd: tmpDir, timeout: 30000 },
         (err, stdout, stderr) => {
           res({
             stdout: stdout ?? '',
@@ -752,10 +751,13 @@ describe('CLI: clear-cache', () => {
     expect(existsSync(cacheDir)).toBe(false);
   });
 
-  it('empties the manifest and sweeps the mirror, keeping the directory', async () => {
+  it('empties the manifest and sweeps old .gd copies, keeping the directory', async () => {
     setup();
     mkdirSync(join(cacheDir, 'gd-output'), { recursive: true });
-    writeFileSync(join(cacheDir, 'gd-output', 'abc-a.gd'), 'class_name A');
+    writeFileSync(
+      join(cacheDir, 'gd-output', '0123456789abcdef-a.gd'),
+      'class_name A',
+    );
     writeFileSync(join(cacheDir, '.gdignore'), '');
     writeFileSync(
       join(cacheDir, 'cache.json'),
@@ -764,7 +766,7 @@ describe('CLI: clear-cache', () => {
         // down its own repair path and clear the cache before `clear()`
         // ever runs, so every assertion below would hold with `clear()`
         // stubbed out.
-        version: PACKAGE_VERSION,
+        version: cacheVersion(),
         tsToGd: {
           '/x/a.ts': {
             tsHash: 'a',

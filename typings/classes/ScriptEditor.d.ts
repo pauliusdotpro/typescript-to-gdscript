@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** Godot editor's script editor. */
-declare class ScriptEditor extends EditorDock {
+declare abstract class ScriptEditor extends EditorDock {
+  private __is_ScriptEditor: true;
   /**
    * Removes the documentation for the given `script`.
    * **Note:** This should be called whenever the script is changed to keep the open documentation state up to date.

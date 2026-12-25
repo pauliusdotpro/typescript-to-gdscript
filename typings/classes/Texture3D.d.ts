@@ -3,6 +3,7 @@
 
 /** Base class for 3-dimensional textures. */
 declare class Texture3D extends Texture {
+  private __is_Texture3D: true;
   /** Called when the {@link Texture3D}'s data is queried. */
   _get_data(): Array<Image>;
   /** Called when the {@link Texture3D}'s depth is queried. */

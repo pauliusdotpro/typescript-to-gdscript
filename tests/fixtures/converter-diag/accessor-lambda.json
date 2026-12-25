@@ -1,0 +1,6 @@
+[
+  { "message": "`a` is used in a lambda inside its own accessor", "severity": "error", "line": 5 },
+  { "message": "`a` is used in a lambda inside its own accessor", "severity": "error", "line": 10 },
+  { "message": "`b` is used in a lambda inside its own accessor", "severity": "error", "line": 19 },
+  { "message": "Rename `d`: it is also the name of the property", "severity": "error", "line": 39 }
+]

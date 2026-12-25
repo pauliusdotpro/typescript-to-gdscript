@@ -3,6 +3,7 @@
 
 /** A vertical list of selectable items with one or multiple columns. */
 declare class ItemList extends Control {
+  private __is_ItemList: true;
   /** If `true`, the currently selected item can be selected again. */
   allow_reselect: boolean;
   /** If `true`, right mouse button click can select items. */
@@ -35,22 +36,22 @@ declare class ItemList extends Control {
    * If `true`, the item at `index` is disabled.
    * **Note:** `index` is a value in the `0 .. item_count - 1` range.
    */
-  'item_{index}/disabled': boolean;
+  [key: `item_${number}/disabled`]: boolean;
   /**
    * The icon of the item at `index`.
    * **Note:** `index` is a value in the `0 .. item_count - 1` range.
    */
-  'item_{index}/icon': Texture2D | null;
+  [key: `item_${number}/icon`]: Texture2D | null;
   /**
    * If `true`, the item at `index` is selectable.
    * **Note:** `index` is a value in the `0 .. item_count - 1` range.
    */
-  'item_{index}/selectable': boolean;
+  [key: `item_${number}/selectable`]: boolean;
   /**
    * The text of the item at `index`.
    * **Note:** `index` is a value in the `0 .. item_count - 1` range.
    */
-  'item_{index}/text': string;
+  [key: `item_${number}/text`]: string;
   /**
    * Maximum columns the list will have.
    * If greater than zero, the content will be split among the specified columns.
@@ -128,7 +129,7 @@ declare class ItemList extends Control {
    * Specify an `icon`, or use `null` as the `icon` for a list item with no icon.
    * If `selectable` is `true`, the list item will be selectable.
    */
-  add_item(text: string | NodePath, icon?: Texture2D, selectable?: boolean): int;
+  add_item(text: string | NodePath, icon?: Texture2D | null, selectable?: boolean): int;
   /**
    * Ensures the currently selected item (the first selected item if multiple selection is enabled) is visible, adjusting the scroll position as necessary to place the item at the center of the list if possible. See also {@link ensure_current_is_visible}.
    * Fails and prints an error if both arguments are `false`.
@@ -229,7 +230,7 @@ declare class ItemList extends Control {
    */
   set_item_disabled(idx: int, disabled: boolean): void;
   /** Sets (or replaces) the icon's {@link Texture2D} associated with the specified index. */
-  set_item_icon(idx: int, icon: Texture2D): void;
+  set_item_icon(idx: int, icon: Texture2D | null): void;
   /** Sets a modulating {@link Color} of the item associated with the specified index. */
   set_item_icon_modulate(idx: int, modulate: Color): void;
   /** Sets the region of item's icon used. The whole icon will be used if the region has no area. */

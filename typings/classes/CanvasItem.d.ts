@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** Abstract base class for everything in 2D space. */
-declare class CanvasItem extends Node {
+declare abstract class CanvasItem extends Node {
+  private __is_CanvasItem: true;
   /**
    * The mode in which this node clips its children, acting as a mask.
    * **Note:** Clipping nodes cannot be nested or placed within a {@link CanvasGroup}. If an ancestor of this node clips its children or is a {@link CanvasGroup}, then this node's clip mode should be set to {@link CLIP_CHILDREN_DISABLED} to avoid unexpected behavior.
@@ -137,7 +138,7 @@ declare class CanvasItem extends Node {
    * **Note:** If you frequently redraw the same polygon with a large number of vertices, consider pre-calculating the triangulation with {@link Geometry2D.triangulate_polygon} and using {@link draw_mesh}, {@link draw_multimesh}, or {@link RenderingServer.canvas_item_add_triangle_array}.
    * **Note:** Styleboxes, textures, and meshes stored only inside local variables should **not** be used with this method in GDScript, because the drawing operation doesn't begin immediately once this method is called. In GDScript, when the function with the local variables ends, the local variables get destroyed before the rendering takes place.
    */
-  draw_colored_polygon(points: PackedVector2Array | Array<unknown>, color: Color, uvs?: PackedVector2Array | Array<unknown>, texture?: Texture2D): void;
+  draw_colored_polygon(points: PackedVector2Array | Array<unknown>, color: Color, uvs?: PackedVector2Array | Array<unknown>, texture?: Texture2D | null): void;
   /**
    * Draws a dashed line from a 2D point to another, with a given color and width. The `from` and `to` positions are defined in local space. See also {@link draw_line}, {@link draw_multiline}, and {@link draw_polyline}.
    * If `width` is negative, then two-point primitives will be drawn instead of four-point ones. This means that when the CanvasItem is scaled, the line parts will remain thin. If this behavior is not desired, then pass a positive `width` like `1.0`.
@@ -217,7 +218,7 @@ declare class CanvasItem extends Node {
    * **Note:** If you frequently redraw the same polygon with a large number of vertices, consider pre-calculating the triangulation with {@link Geometry2D.triangulate_polygon} and using {@link draw_mesh}, {@link draw_multimesh}, or {@link RenderingServer.canvas_item_add_triangle_array}.
    * **Note:** Styleboxes, textures, and meshes stored only inside local variables should **not** be used with this method in GDScript, because the drawing operation doesn't begin immediately once this method is called. In GDScript, when the function with the local variables ends, the local variables get destroyed before the rendering takes place.
    */
-  draw_polygon(points: PackedVector2Array | Array<unknown>, colors: PackedColorArray | Array<unknown>, uvs?: PackedVector2Array | Array<unknown>, texture?: Texture2D): void;
+  draw_polygon(points: PackedVector2Array | Array<unknown>, colors: PackedColorArray | Array<unknown>, uvs?: PackedVector2Array | Array<unknown>, texture?: Texture2D | null): void;
   /**
    * Draws interconnected line segments with a uniform `color` and `width` and optional antialiasing (supported only for positive `width`). The `points` array is defined in local space. When drawing large amounts of lines, this is faster than using individual {@link draw_line} calls. To draw disconnected lines, use {@link draw_multiline} instead. See also {@link draw_polygon}.
    * If `width` is negative, it will be ignored and the polyline will be drawn using {@link RenderingServer.PRIMITIVE_LINE_STRIP}. This means that when the CanvasItem is scaled, the polyline will remain thin. If this behavior is not desired, then pass a positive `width` like `1.0`.
@@ -232,7 +233,7 @@ declare class CanvasItem extends Node {
    * Draws a custom primitive. 1 point for a point, 2 points for a line, 3 points for a triangle, and 4 points for a quad. If 0 points or more than 4 points are specified, nothing will be drawn and an error message will be printed. The `points` array is defined in local space. See also {@link draw_line}, {@link draw_polyline}, {@link draw_polygon}, and {@link draw_rect}.
    * **Note:** Styleboxes, textures, and meshes stored only inside local variables should **not** be used with this method in GDScript, because the drawing operation doesn't begin immediately once this method is called. In GDScript, when the function with the local variables ends, the local variables get destroyed before the rendering takes place.
    */
-  draw_primitive(points: PackedVector2Array | Array<unknown>, colors: PackedColorArray | Array<unknown>, uvs: PackedVector2Array | Array<unknown>, texture?: Texture2D): void;
+  draw_primitive(points: PackedVector2Array | Array<unknown>, colors: PackedColorArray | Array<unknown>, uvs: PackedVector2Array | Array<unknown>, texture?: Texture2D | null): void;
   /**
    * Draws a rectangle. If `filled` is `true`, the rectangle will be filled with the `color` specified. If `filled` is `false`, the rectangle will be drawn as a stroke with the `color` and `width` specified. The `rect` is specified in local space. See also {@link draw_texture_rect}.
    * If `width` is negative, then two-point primitives will be drawn instead of four-point ones. This means that when the CanvasItem is scaled, the lines will remain thin. If this behavior is not desired, then pass a positive `width` like `1.0`.
@@ -337,7 +338,7 @@ declare class CanvasItem extends Node {
    * Returns the {@link World2D} this node is registered to.
    * Usually, this is the same as this node's viewport (see {@link Node.get_viewport} and {@link Viewport.find_world_2d}).
    */
-  get_world_2d(): World2D | null;
+  get_world_2d(): World2D;
   /**
    * Hide the {@link CanvasItem} if it's currently visible. This is equivalent to setting {@link visible} to `false`.
    */
@@ -364,7 +365,7 @@ declare class CanvasItem extends Node {
   /**
    * Returns a copy of the given `event` with its coordinates converted from global space to this {@link CanvasItem}'s local space. If not possible, returns the same {@link InputEvent} unchanged.
    */
-  make_input_local(event: InputEvent): InputEvent | null;
+  make_input_local(event: InputEvent): InputEvent;
   /**
    * Moves this node below its siblings, usually causing the node to draw on top of its siblings. Does nothing if this node does not have a parent. See also {@link Node.move_child}.
    */

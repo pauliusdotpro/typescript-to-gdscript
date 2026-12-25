@@ -3,6 +3,7 @@
 
 /** Base class for extending {@link AnimationRootNode}s from GDScript, C#, or C++. */
 declare class AnimationNodeExtension extends AnimationNode {
+  private __is_AnimationNodeExtension: true;
   /**
    * A version of the {@link AnimationNode._process} method that is meant to be overridden by custom nodes. It returns a {@link PackedFloat32Array} with the processed animation data.
    * The {@link PackedFloat64Array} parameter contains the playback information, containing the following values encoded as floating point numbers (in order): playback time and delta, start and end times, whether a seek was requested (encoded as a float greater than `0`), whether the seek request was externally requested (encoded as a float greater than `0`), the current {@link Animation.LoopedFlag} (encoded as a float), and the current blend weight.

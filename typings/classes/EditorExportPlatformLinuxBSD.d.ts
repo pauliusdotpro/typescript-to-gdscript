@@ -3,6 +3,7 @@
 
 /** Exporter for Linux/BSD. */
 declare class EditorExportPlatformLinuxBSD extends EditorExportPlatformPC {
+  private __is_EditorExportPlatformLinuxBSD: true;
   /**
    * Application executable architecture.
    * Supported architectures: `x86_32`, `x86_64`, `arm64`, `arm32`, `rv64`, `ppc64`, and `loongarch64`.

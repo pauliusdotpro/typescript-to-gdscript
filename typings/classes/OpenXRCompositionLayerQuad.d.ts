@@ -3,6 +3,7 @@
 
 /** An OpenXR composition layer that is rendered as a quad. */
 declare class OpenXRCompositionLayerQuad extends OpenXRCompositionLayer {
+  private __is_OpenXRCompositionLayerQuad: true;
   /** The dimensions of the quad. */
   quad_size: Vector2;
   set_quad_size(value: Vector2 | Vector2i): void;

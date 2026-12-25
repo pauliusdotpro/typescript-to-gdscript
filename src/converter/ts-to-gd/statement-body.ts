@@ -1,4 +1,9 @@
-import ts from 'typescript';
+import * as ts from '../../typescript/index.ts';
+import {
+  emitCommentsAfterStatement,
+  emitCommentsBeforeOnLine,
+  emitInnerComments,
+} from './inline-comments.ts';
 import type { TransformerDelegate } from './transformer-types.ts';
 
 /**
@@ -35,7 +40,7 @@ export function unlabeledBreakTarget(
  */
 export function continueTarget(
   node: ts.ContinueStatement,
-): ts.IterationStatement | undefined {
+): ts.Statement | undefined {
   let parent: ts.Node | undefined = node.parent;
   while (parent && !ts.isFunctionLike(parent)) {
     if (ts.isIterationStatement(parent, false)) return parent;
@@ -76,6 +81,19 @@ export function isSwitchBreak(node: ts.Node): boolean {
   return target !== undefined && ts.isSwitchStatement(target);
 }
 
+/** A statement with the comments above it, in it and behind it. */
+export function emitStatement(
+  t: TransformerDelegate,
+  stmt: ts.Statement,
+): void {
+  emitCommentsBeforeOnLine(t, stmt);
+  t.emitLeadingComments(stmt);
+  if (!ts.isBlock(stmt)) emitInnerComments(t, stmt);
+  const mark = t.emitter.mark();
+  t.visitStatement(stmt);
+  emitCommentsAfterStatement(t, stmt, t.emitter.hasCodeSince(mark));
+}
+
 /**
  * Emit a run of statements as a GDScript body. Every statement is
  * visited, including ones that produce no code — they emit nothing, but
@@ -97,10 +115,7 @@ export function emitStatements(
   trailing?: ts.Node,
 ): void {
   const mark = t.emitter.mark();
-  for (const stmt of statements) {
-    t.emitLeadingComments(stmt);
-    t.visitStatement(stmt);
-  }
+  for (const stmt of statements) emitStatement(t, stmt);
   // Comments sitting after the last statement, before the closing brace.
   if (trailing) t.emitLeadingComments(trailing);
   if (!t.emitter.hasCodeSince(mark)) {

@@ -3,6 +3,7 @@
 
 /** Allows the creation of ZIP files. */
 declare class ZIPPacker extends RefCounted {
+  private __is_ZIPPacker: true;
   /**
    * The compression level used when {@link start_file} is called. Use {@link ZIPPacker.CompressionLevel} as a reference.
    */

@@ -3,6 +3,7 @@
 
 /** A language translation that maps a collection of strings to their individual translations. */
 declare class Translation extends Resource {
+  private __is_Translation: true;
   /** The locale of the translation. */
   locale: string;
   /**
@@ -10,6 +11,8 @@ declare class Translation extends Resource {
    * If empty or invalid, default plural rules from {@link TranslationServer.get_plural_rules} are used. The English plural rules are used as a fallback.
    */
   plural_rules_override: string;
+  /** An internal property, not documented by Godot. */
+  messages: Dictionary;
   set_locale(value: string | NodePath): void;
   get_locale(): string;
   set_plural_rules_override(value: string | NodePath): void;

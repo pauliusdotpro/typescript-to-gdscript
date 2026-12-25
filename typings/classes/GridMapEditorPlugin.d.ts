@@ -3,6 +3,7 @@
 
 /** Editor for {@link GridMap} nodes. */
 declare class GridMapEditorPlugin extends EditorPlugin {
+  private __is_GridMapEditorPlugin: true;
   /** Deselects any currently selected cells. */
   clear_selection(): void;
   /** Returns the {@link GridMap} node currently edited by the grid map editor. */

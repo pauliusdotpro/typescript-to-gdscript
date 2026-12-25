@@ -3,7 +3,6 @@ import {
   readFileSync,
   existsSync,
   mkdirSync,
-  rmSync,
 } from 'fs';
 import { join } from 'path';
 import {
@@ -16,7 +15,9 @@ import {
 import {
   godotTypeToTs,
   deriveValueTypes,
+  deriveArrayConverts,
   deriveVariantParamConverts,
+  loadAnnotationContexts,
   loadNonNullableOverrides,
   emptyTypeContext,
   sanitizeClassName,
@@ -43,6 +44,12 @@ import {
   guardDictionaryMethods,
   notGodotObjectDeclarations,
 } from './dictionary-guard.ts';
+import {
+  generateConstructorFunctions,
+  generateStaticsNamespace,
+} from './callable-types.ts';
+import { GENERATED_MARKER, removeGeneratedFiles } from './generated-files.ts';
+import { sanitizeParamName } from './class-member-signatures.ts';
 import { dictionaryTypeDeclarations } from './dictionary-typings.ts';
 import {
   collectClassEnumTypes,
@@ -50,6 +57,10 @@ import {
   emitClassEnumTypeAliases,
 } from './class-enums.ts';
 import { addStaticPropsToClass } from './static-props.ts';
+import {
+  addUndocumentedProperties,
+  loadExtensionApi,
+} from './extension-api.ts';
 import {
   loadOverrides,
   loadGlobalOverrides,
@@ -116,6 +127,10 @@ export function generateGodotDocsTypings(
     }
   }
 
+  const overrideDirs = options.overrideDirs ?? [];
+  const extensionApi = loadExtensionApi(overrideDirs);
+  addUndocumentedProperties(classes, extensionApi);
+
   // Build the type context used throughout generation (replaces module-level state).
   // Bootstrap order matters: deriveValueTypes calls godotTypeToTs (which reads
   // ctx.knownClasses), so we pass a minimal ctx with only knownClasses populated.
@@ -132,13 +147,15 @@ export function generateGodotDocsTypings(
     knownClasses,
     globalEnumNames,
   };
-  const overrideDirs = options.overrideDirs ?? [];
   const typeCtx: TypeContext = {
     ...bootstrapCtx,
     classEnumTypes: collectClassEnumTypes(classes.values()),
     valueTypes: deriveValueTypes(classes, bootstrapCtx),
     variantParamConverts: deriveVariantParamConverts(classes),
+    arrayConverts: deriveArrayConverts(classes),
     nonNullableMembers: loadNonNullableOverrides(overrideDirs),
+    annotationContexts: loadAnnotationContexts(overrideDirs),
+    extensionApi,
   };
 
   // Load override .d.ts files (merged across all override dirs)
@@ -151,8 +168,8 @@ export function generateGodotDocsTypings(
   for (const overrideName of overrides.keys()) {
     if (SPECIAL_OVERRIDES.has(overrideName)) continue;
     // Map interface names back to GD class names for validation
-    var found = false;
-    for (const [gdName, tsName] of INTERFACE_CLASSES) {
+    let found = false;
+    for (const [, tsName] of INTERFACE_CLASSES) {
       if (tsName === overrideName) {
         found = true;
         break;
@@ -175,15 +192,12 @@ export function generateGodotDocsTypings(
   // Collect all Dictionary members for value type anti-dict overrides
   const allDictMembers = collectAllDictMembers(classes);
 
-  // Prepare classes/ subdirectory — clean and recreate
   const classesDir = join(options.outputDir, 'classes');
-  if (existsSync(classesDir)) {
-    rmSync(classesDir, { recursive: true, force: true });
-  }
+  removeGeneratedFiles(classesDir);
   mkdirSync(classesDir, { recursive: true });
 
   const header =
-    '// AUTO-GENERATED from Godot class documentation.\n// Manual overrides applied from typings-overrides/*.d.ts\n';
+    `${GENERATED_MARKER}\n// Manual overrides applied from typings-overrides/*.d.ts\n`;
 
   // Track generated files for the index
   const generatedFiles: string[] = [];
@@ -263,7 +277,7 @@ export function generateGodotDocsTypings(
     if (interfaceName) {
       const fileLines: string[] = [];
 
-      var declaration = generateInterfaceDeclaration(cls, interfaceName, typeCtx);
+      let declaration = generateInterfaceDeclaration(cls, interfaceName, typeCtx);
 
       // Apply overrides if available (by TS interface name)
       const override = overrides.get(interfaceName);
@@ -327,19 +341,38 @@ export function generateGodotDocsTypings(
         // type's constructor declares; without it the value stays `{}`.
         fileLines.push(`  readonly prototype: Array${hasGenerics ? '<unknown>' : ''};`);
         fileLines.push(`  ${typeParam}(): Array${typeParam};`);
-        fileLines.push(`  ${typeParam}(...items: ${hasGenerics ? 'T' : 'unknown'}[]): Array${typeParam};`);
         // "from" constructors from Godot XML (PackedByteArray → Array<int>, etc.)
         for (const ctor of cls.constructors) {
           if (ctor.parameters.length !== 1) continue;
           const param = ctor.parameters[0]!;
           if (param.name !== 'from' && !param.name.startsWith('from')) continue;
           const paramType = godotTypeToTs(param.type, typeCtx);
-          // Skip the `from: Array` variant (redundant with `(): Array`)
+          // The `from: Array` variant comes last, below.
           if (paramType.startsWith('Array')) continue;
-          fileLines.push(`  ${typeParam}(from_: ${paramType}): Array${typeParam};`);
+          // What `append` takes is what the packed array holds.
+          const item = classes
+            .get(param.type)
+            ?.methods.find((m) => m.name === 'append')?.parameters[0]?.type;
+          const itemType = item ? godotTypeToTs(item, typeCtx) : 'unknown';
+          fileLines.push(
+            `  (from_: ${paramType}): Array${hasGenerics ? `<${itemType}>` : ''};`,
+          );
+        }
+        fileLines.push(`  ${typeParam}(from_: Array${typeParam}): Array${typeParam};`);
+        // `Array(base, type, class_name, script)`: a typed copy of `base`
+        for (const ctor of cls.constructors) {
+          if (ctor.parameters.length < 2) continue;
+          const params = ctor.parameters.map(
+            (p) => `${sanitizeParamName(p.name)}: ${godotTypeToTs(p.type, typeCtx, p)}`,
+          );
+          fileLines.push(`  ${typeParam}(${params.join(', ')}): Array${typeParam};`);
         }
         fileLines.push('}');
         fileLines.push('declare var Array: ArrayConstructor;');
+      }
+
+      if (name === 'String') {
+        fileLines.push(generateStaticsNamespace(cls, 'String', typeCtx));
       }
 
       writeClassDeclaration(cls, fileLines.join('\n'));
@@ -348,13 +381,20 @@ export function generateGodotDocsTypings(
 
     // Value types: emitted as interface + constructor function (no `new`)
     if (valueTypes.has(name)) {
-      var valueDecl = generateValueTypeDeclaration(cls, allDictMembers, typeCtx);
+      let valueDecl = generateValueTypeDeclaration(cls, allDictMembers, typeCtx);
 
       // Apply overrides if available
       const className = sanitizeClassName(name);
       const classOverride = overrides.get(className);
       if (classOverride) {
         valueDecl = applyOverride(valueDecl, classOverride);
+        // `Signal` is generic, which its override says with a class. Its
+        // constructors (`Signal(object, name)`) are functions beside it.
+        const typeParameters =
+          /^declare (?:abstract )?class \w+(<.*>) \{$/m.exec(valueDecl)?.[1];
+        if (typeParameters) {
+          valueDecl += '\n' + generateConstructorFunctions(cls, typeParameters, typeCtx);
+        }
       }
 
       writeClassDeclaration(cls, valueDecl);
@@ -383,7 +423,7 @@ export function generateGodotDocsTypings(
       ancestor = ancestorCls.inherits;
     }
     const singleton = singletonClassNames.has(name);
-    var classDecl = generateClassDeclaration(cls, typeCtx, {
+    let classDecl = generateClassDeclaration(cls, typeCtx, {
       inheritedMemberNames,
       enumQualifierNames: enumOwners.keys(),
       singleton,

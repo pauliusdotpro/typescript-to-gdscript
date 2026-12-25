@@ -3,6 +3,7 @@
 
 /** A 2D particle emitter. */
 declare class GPUParticles2D extends Node2D {
+  private __is_GPUParticles2D: true;
   /**
    * The number of particles to emit in one emission cycle. The effective emission rate is `(amount * amount_ratio) / lifetime` particles per second. Higher values will increase GPU requirements, even if not all particles are visible at a given time or if {@link amount_ratio} is decreased.
    * **Note:** Changing this value will cause the particle system to restart. To avoid this, change {@link amount_ratio} instead.

@@ -3,6 +3,7 @@
 
 /** GLTFTexture represents a texture in a glTF file. */
 declare class GLTFTexture extends Resource {
+  private __is_GLTFTexture: true;
   /**
    * ID of the texture sampler to use when sampling the image. If -1, then the default texture sampler is used (linear filtering, and repeat wrapping in both axes).
    */

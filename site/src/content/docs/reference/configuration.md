@@ -30,12 +30,42 @@ description: 'full tstogd.json and tsconfig.json reference. For the quick-start 
 
 - `noLib: true` disables the standard TypeScript libs — GDScript has a different runtime, so DOM / Node / ES libs would lie to you.
 - `types: []` prevents stray `@types/*` packages from leaking in.
-- `moduleResolution: "bundler"` allows imports without an extension (`./player`) and finds [shared packages](/typescript-to-gdscript/guide/shared-packages/#use-a-package) in `node_modules` by name. `"classic"`, which older versions of `tstogd init` wrote, keeps extension-less imports but never looks into `node_modules`.
+- `moduleResolution: "bundler"` allows imports without an extension (`./player`) and finds [shared packages](/typescript-to-gdscript/guide/shared-packages/#use-a-package) in `node_modules` by name.
 - `strict: true` includes `strictBindCallApply`, and the typings rely on it: it gives `call`, `bind` and `callv` on a function value Godot's semantics with the function's own types, so `lam.call(x)` checks `x` and returns what `lam` returns, and `bind` binds from the end. If you turn `strict` off, keep `"strictBindCallApply": true`. Without it TypeScript falls back to the untyped `Callable` surface, and `lam.call(x)` returns `unknown`.
 - The `include` array must reference the package typings directory so Godot classes, global functions, and `gd` helpers resolve.
 - Adjust `src/**/*.ts` to match your `tsDir`, and the `*.d.ts` glob to match your `typingsDir` — **these two must point at the same directory** or your generated scene typings won't be picked up. (`tstogd init` keeps them in sync for you; the value shown here, `src/_typings`, is what `init` writes.)
 
 `tstogd convert` and `tstogd watch` populate this directory for you on every run (you can also run `tstogd generate-typings` standalone). The generated `_index.d.ts` includes a `/// <reference>` to the package typings so IDEs (WebStorm, Rider, VS Code) eagerly index all Godot classes for autocomplete.
+
+### Options TypeScript 7 no longer has
+
+tstogd uses TypeScript 7, which dropped some options of earlier versions. `convert` and `watch` name those in your `tsconfig.json`, and go on:
+
+- **`baseUrl`** still works in tstogd. `tsc` and editors with TypeScript 7 ignore it, so imports that rely on it have no types there. Replace it with `paths`, relative to the `tsconfig.json`. The warning has the entry for your project:
+
+  ```json
+  // before
+  "baseUrl": "./src",
+  "paths": { "@/*": ["*"] }
+
+  // after
+  "paths": { "@/*": ["./src/*"], "*": ["./src/*"] }
+  ```
+
+  The `"*"` line is for imports like `'enemies/boss'`, without an alias. Leave it out if you have none.
+
+- **`moduleResolution`** `"classic"` (from an old `tstogd init`) and `"node"` count as `"bundler"`. Relative imports are found as before. An import without `./` isn't searched for in the parent folders any more; write `'./player'`.
+- **`target`** `"es5"`, **`module`** `"amd"`, `"system"` or `"none"`, **`outFile`**, **`downlevelIteration`**, and `false` for **`esModuleInterop`**, **`allowSyntheticDefaultImports`** or **`alwaysStrict`** never changed the GDScript. Remove them.
+
+An option it doesn't know, or a wrong value, is named as well. TypeScript uses the default then.
+
+### Network folders on Windows
+
+TypeScript 7 doesn't read paths like `\\server\share`. Give the folder a drive letter (`net use P: \\server\share`) and open the project from there. For a project inside of WSL (`\\wsl.localhost\…`), run tstogd and Node.js in WSL.
+
+### When TypeScript doesn't answer
+
+tstogd ends TypeScript's compiler when it works on one question for 60 seconds, and starts it again. If your project does need longer, set the environment variable `TSTOGD_COMPILER_TIMEOUT` to more seconds, or to `0` for no limit.
 
 > Tip: use a **dedicated** `tsconfig.json` for the Godot subtree. If you share a tsconfig with a non-Godot TS project, `noLib: true` will break the other side.
 
@@ -53,24 +83,31 @@ Create a `tstogd.json` in your project root to configure the converter. Paths ar
 }
 ```
 
-| Field              | Type       | Description                                                                                                                                                                                                                                                                                                                    |
-| ------------------ | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `rootDir`          | `string`   | Base for relative paths. Defaults to the directory containing `tstogd.json`.                                                                                                                                                                                                                                                   |
-| `tsDir`            | `string`   | TypeScript source directory. Relative to `rootDir`. Defaults to `"src"`.                                                                                                                                                                                                                                                       |
-| `gdDir`            | `string`   | GDScript output directory. Relative to `rootDir`. Defaults to `"scripts"`. Overridable per-call via `--gd-dir`.                                                                                                                                                                                                                |
-| `gdSubdir`         | `string`   | Put each `.gd` in this subfolder of its `.ts` folder instead of a separate tree: `src/player/player.ts` → `src/player/gd/player.gd`. One folder name, not starting with `.`. Can't be combined with `gdDir`. Overridable per-call via `--gd-subdir`.                                                                           |
-| `typingsDir`       | `string`   | Directory for all generated typings (per-file `.gd.d.ts` / `.tscn.d.ts`, `_resources.d.ts`, `_index.d.ts`). Relative to `rootDir`. Falls back to `"_gdtots"` when unset; `tstogd init` writes `"src/_typings"`. Whatever you choose, the `tsconfig.json` `include` glob must match it.                                         |
-| `scenesDir`        | `string`   | Directory to scan for `.tscn` scene files. Relative to `rootDir`. Defaults to `rootDir`.                                                                                                                                                                                                                                       |
-| `projectFile`      | `string`   | Path to `project.godot`. Relative to `rootDir`. Defaults to `"project.godot"`.                                                                                                                                                                                                                                                 |
-| `tsconfig`         | `string`   | Path to `tsconfig.json`. Defaults to `rootDir/tsconfig.json` if present.                                                                                                                                                                                                                                                       |
-| `godotPath`        | `string`   | Path to the Godot executable. Falls back to the `GODOT_PATH` env var or `godot` on `PATH`.                                                                                                                                                                                                                                     |
-| `exclude`          | `string[]` | Glob patterns (relative to `rootDir`) for files/folders to exclude from all CLI commands (e.g. `["test/**", "**/*.test.ts"]`). Uses [minimatch](https://github.com/isaacs/minimatch) syntax.                                                                                                                                   |
-| `disableGodotLint` | `boolean`  | Disable Godot CLI validation in `convert`'s and `watch`'s checks and in the ts-plugin's async Godot pass. Defaults to `false`.                                                                                                                                                                                                 |
-| `cacheDir`         | `string`   | Cache directory (source maps and diagnostics stored inline). Default: `<rootDir>/node_modules/.cache/typescript-to-gdscript` when `node_modules` exists, otherwise an OS temp dir.                                                                                                                                             |
-| `godotTypingsDir`  | `string`   | Override path to Godot engine typings (classes, gd-helpers, globals). Default: the bundled `node_modules/typescript-to-gdscript/typings`.                                                                                                                                                                                      |
-| `converterOptions` | `object`   | Converter behavior tweaks. Currently: `{ "generateGlobalClassTypes": boolean }` — when `true`, non-anonymous classes are emitted into `declare global` so consumers can use them without `import`. When `false` (default), classes are module-scoped and must be imported. Addons always emit globals regardless of this flag. |
-| `lib`              | `boolean`  | Marks this project as a shared tstogd library. Library imports use relative GDScript paths. Defaults to `false`.                                                                                                                                                                                                               |
-| `externalPackages` | `object[]` | Adds shared tstogd folders or changes their mount names. Each item has `from` and optional `to` fields.                                                                                                                                                                                                                        |
+| Field                 | Type       | Description                                                                                                                                                                                                                                                                                                                    |
+| --------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `rootDir`             | `string`   | Base for relative paths. Defaults to the directory containing `tstogd.json`.                                                                                                                                                                                                                                                   |
+| `tsDir`               | `string`   | TypeScript source directory. Relative to `rootDir`. Defaults to `"src"`.                                                                                                                                                                                                                                                       |
+| `gdDir`               | `string`   | GDScript output directory. Relative to `rootDir`. Defaults to `"scripts"`. Overridable per-call via `--gd-dir`.                                                                                                                                                                                                                |
+| `gdSubdir`            | `string`   | Put each `.gd` in this subfolder of its `.ts` folder instead of a separate tree: `src/player/player.ts` → `src/player/gd/player.gd`. One folder name, not starting with `.`. Can't be combined with `gdDir`. Overridable per-call via `--gd-subdir`.                                                                           |
+| `typingsDir`          | `string`   | Directory for all generated typings (per-file `.gd.d.ts` / `.tscn.d.ts`, `_resources.d.ts`, `_index.d.ts`). Relative to `rootDir`. Falls back to `"_gdtots"` when unset; `tstogd init` writes `"src/_typings"`. Whatever you choose, the `tsconfig.json` `include` glob must match it.                                         |
+| `scenesDir`           | `string`   | Directory to scan for `.tscn` scene files. Relative to `rootDir`. Defaults to `rootDir`.                                                                                                                                                                                                                                       |
+| `projectFile`         | `string`   | Path to `project.godot`. Relative to `rootDir`. Defaults to `"project.godot"`.                                                                                                                                                                                                                                                 |
+| `tsconfig`            | `string`   | Path to `tsconfig.json`. Defaults to `rootDir/tsconfig.json` if present.                                                                                                                                                                                                                                                       |
+| `godotPath`           | `string`   | Path to the Godot executable. Falls back to the `GODOT_PATH` env var or `godot` on `PATH`. tstogd runs this program, so check it before you use someone else's project; the language server [has stricter rules](/typescript-to-gdscript/reference/ide-integration/#when-it-runs-godot).                                       |
+| `exclude`             | `string[]` | Glob patterns (relative to `rootDir`) for files/folders to exclude from all CLI commands (e.g. `["test/**", "**/*.test.ts"]`). Uses [minimatch](https://github.com/isaacs/minimatch) syntax.                                                                                                                                   |
+| `disableGodotLint`    | `boolean`  | Disable Godot CLI validation in `convert`'s and `watch`'s checks and in the language server. Defaults to `false`.                                                                                                                                                                                                              |
+| `cacheDir`            | `string`   | Cache directory (source maps and diagnostics stored inline). Default: `<rootDir>/node_modules/.cache/typescript-to-gdscript` when `node_modules` exists, otherwise an OS temp dir. Must be a folder of its own: not the project itself, and not inside `tsDir`, `gdDir` or `typingsDir`.                                       |
+| `allowOutsideProject` | `boolean`  | Allow `gdDir`, `typingsDir` and `cacheDir` [outside the project](#folders-outside-the-project). Defaults to `false`.                                                                                                                                                                                                           |
+| `godotTypingsDir`     | `string`   | Override path to Godot engine typings (classes, gd-helpers, globals). Default: the bundled `node_modules/typescript-to-gdscript/typings`.                                                                                                                                                                                      |
+| `converterOptions`    | `object`   | Converter behavior tweaks. Currently: `{ "generateGlobalClassTypes": boolean }` — when `true`, non-anonymous classes are emitted into `declare global` so consumers can use them without `import`. When `false` (default), classes are module-scoped and must be imported. Addons always emit globals regardless of this flag. |
+| `lib`                 | `boolean`  | Marks this project as a shared tstogd library. Library imports use relative GDScript paths. Defaults to `false`.                                                                                                                                                                                                               |
+| `externalPackages`    | `object[]` | Adds shared tstogd folders or changes their mount names. Each item has `from` and optional `to` fields.                                                                                                                                                                                                                        |
+
+### Folders outside the project
+
+`tstogd` refuses to run when `gdDir`, `typingsDir` or `cacheDir` lies outside the project, so a typo can't make it write somewhere else. The project is `rootDir`, the folder of `tstogd.json` and the folder of `projectFile`. If you do want such a folder, for example the cache of a whole monorepo, set `"allowOutsideProject": true` or pass `--allow-outside-project`. Shared packages don't need this: they are linked into the project.
+
+### Scripts next to their scenes
 
 With `gdSubdir`, a module's scenes, assets and scripts stay in one folder, and the generated `.gd` and `.gd.uid` files stay out of the way of your `.ts`:
 

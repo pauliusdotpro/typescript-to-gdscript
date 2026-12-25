@@ -1,6 +1,6 @@
 export class MyClass extends Node {
   test_dict() {
-    const key1 = 'key';
+    let key1 = 'key';
     const key2 = Vector2.DOWN;
     const key3 = new Node2D();
 

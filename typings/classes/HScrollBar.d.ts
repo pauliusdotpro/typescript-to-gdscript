@@ -3,6 +3,7 @@
 
 /** A horizontal scrollbar that goes from left (min) to right (max). */
 declare class HScrollBar extends ScrollBar {
+  private __is_HScrollBar: true;
 }
 
 declare namespace HScrollBar {

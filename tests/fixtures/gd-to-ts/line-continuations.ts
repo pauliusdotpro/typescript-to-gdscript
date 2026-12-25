@@ -4,9 +4,9 @@ export namespace LineContinuations {
   }
 }
 
+// A `\` continuation, or a comment inside brackets, may sit between any two
+// tokens. The value after it is what matters.
 export class LineContinuations extends LineContinuationsBase {
-  // A `\` continuation, or a comment inside brackets, may sit between any two
-  // tokens. The value after it is what matters.
   items: Array<any> = [1, 2];
   // A type may run over lines inside its brackets, too.
   by_name: Dictionary<string, GodotObject> = {};
@@ -15,7 +15,7 @@ export class LineContinuations extends LineContinuationsBase {
     let negated = !ok;
     let minus = -a;
     let grouped = (a + b);
-    let lifted_in = !!(a in this.items);
+    let lifted_in = !!this.items.has(a);
     let lifted_eq = !(a === b);
     print(negated, minus, grouped, lifted_in, lifted_eq);
     return a + b;
@@ -34,7 +34,9 @@ export class LineContinuations extends LineContinuationsBase {
   }
 
   with_comments(a: int, items: Array<int>): int {
+    // leading comment
     let grouped = (a);
+    // leading comment
     return items[grouped];
   }
 

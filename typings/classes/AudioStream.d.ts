@@ -3,6 +3,7 @@
 
 /** Base class for audio streams. */
 declare class AudioStream extends Resource {
+  private __is_AudioStream: true;
   /** Override this method to return the bar beats of this stream. */
   _get_bar_beats(): int;
   /**

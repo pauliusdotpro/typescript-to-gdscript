@@ -3,6 +3,7 @@
 
 /** Imports a TTF, TTC, OTF, OTC, WOFF or WOFF2 font file for font rendering that adapts to any size. */
 declare class ResourceImporterDynamicFont extends ResourceImporter {
+  private __is_ResourceImporterDynamicFont: true;
   /**
    * If `true`, automatically use system fonts as a fallback if a glyph isn't found in this dynamic font. This makes supporting CJK characters or emoji more straightforward, as you don't need to include a CJK/emoji font in your project. See also {@link fallbacks}.
    * **Note:** The appearance of system fonts varies across platforms. Loading system fonts is only supported on Windows, macOS, Linux, Android and iOS.

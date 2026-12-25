@@ -3,6 +3,7 @@
 
 /** Represents a glTF texture sampler */
 declare class GLTFTextureSampler extends Resource {
+  private __is_GLTFTextureSampler: true;
   /** Texture's magnification filter, used when texture appears larger on screen than the source image. */
   mag_filter: int;
   /**

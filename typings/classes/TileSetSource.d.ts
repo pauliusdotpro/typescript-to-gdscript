@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** Exposes a set of tiles for a {@link TileSet} resource. */
-declare class TileSetSource extends Resource {
+declare abstract class TileSetSource extends Resource {
+  private __is_TileSetSource: true;
   /** Returns the alternative ID for the tile with coordinates ID `atlas_coords` at index `index`. */
   get_alternative_tile_id(atlas_coords: Vector2i | Vector2, index: int): int;
   /**

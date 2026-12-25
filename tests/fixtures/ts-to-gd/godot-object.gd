@@ -1,6 +1,10 @@
 class_name GodotObjectNames
 extends Object
 
+# The typings rename GDScript's `Object` to `GodotObject`, because
+# TypeScript already owns `Object`. GDScript knows only `Object`, so
+# every place a class name goes out has to spell it that way.
+
 # An inner class goes out through a different path than the script's own.
 class Inner extends Object:
 	pass

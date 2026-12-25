@@ -1,10 +1,12 @@
-import ts from 'typescript';
+import * as ts from '../../typescript/index.ts';
 import type {
   TransformContext,
   TransformResult,
   TransformDiagnostic,
 } from '../common/index.ts';
 import { processImports, type ImportEntry } from './imports.ts';
+import { processModuleImports, type ModuleNames } from './module-imports.ts';
+import { emitModule, isModuleFile } from './modules.ts';
 import { GDScriptEmitter } from './emitter.ts';
 import type { TransformerDelegate } from './transformer-types.ts';
 import { emitClassHeader, emitClassMembers } from './class-body.ts';
@@ -21,13 +23,19 @@ import {
   visitStatement as visitStatementImpl,
   visitVariableStatement as visitVariableStatementImpl,
 } from './statements.ts';
+import { emitInnerComments } from './inline-comments.ts';
+import { emitLeadingComments as emitLeadingCommentsImpl } from './comments.ts';
 import {
-  emitExpression as emitExpressionImpl,
   emitStringLiteral as emitStringLiteralImpl,
   escapeGdString as escapeGdStringImpl,
+} from './literals.ts';
+import type { GdExpr } from './precedence.ts';
+import {
+  emitExpression as emitExpressionImpl,
+  emitGdExpr as emitGdExprImpl,
   emitMultiLineDict as emitMultiLineDictImpl,
-  checkSourceReferences,
 } from './expressions.ts';
+import { checkSourceReferences } from './promises.ts';
 
 export interface TransformerOptions {
   sourceMap: boolean;
@@ -56,13 +64,6 @@ export class TsToGdTransformer implements TransformerDelegate {
   private opts: TransformerOptions;
   private _currentClassName: string = '';
   /**
-   * Name of the property whose get/set accessor body is currently being
-   * emitted. Inside the body, `this.<accessorName>` is stripped to a bare
-   * identifier to reference the GDScript backing field (emitting `self.X`
-   * inside `get X`/`set X` would cause infinite recursion in GDScript).
-   */
-  private _currentAccessorName: string | null = null;
-  /**
    * Local-name → import entry, populated once at the start of
    * `transform()` and reused across `emitClassHeader` (extends
    * rewrite) and field-conflict checks. Empty when the file has no
@@ -75,6 +76,9 @@ export class TsToGdTransformer implements TransformerDelegate {
    * `class_name` and the class body. Order preserved from source.
    */
   private _importConsts: string[] = [];
+  /** Constants for the plain modules this file uses (`module-imports.ts`). */
+  moduleNames: ModuleNames = new Map();
+  readonly writtenComments = new Set<number>();
   /**
    * Names that lift into the script class body — file-scope `const`,
    * `enum`, `class`, and the same names re-exposed via a paired
@@ -85,21 +89,17 @@ export class TsToGdTransformer implements TransformerDelegate {
    */
   private _liftedNames: Set<string> = new Set();
 
+  /** Where a failure of the converter itself is reported. */
+  private _lastNode: ts.Node;
+
   get currentClassName(): string {
     return this._currentClassName;
-  }
-
-  get currentAccessorName(): string | null {
-    return this._currentAccessorName;
-  }
-
-  setCurrentAccessorName(name: string | null): void {
-    this._currentAccessorName = name;
   }
 
   constructor(ctx: TransformContext, opts: TransformerOptions) {
     this.ctx = ctx;
     this.opts = opts;
+    this._lastNode = ctx.sourceFile;
     const gdFilePath = ctx.filePath.replace(/\.ts$/, '.gd');
     this.emitter = new GDScriptEmitter(
       ctx.filePath,
@@ -108,7 +108,30 @@ export class TsToGdTransformer implements TransformerDelegate {
     );
   }
 
+  /**
+   * Convert the file. A bug in the converter comes back as a diagnostic at the
+   * code it was working on: a file it can't convert must not stop the others.
+   */
   transform(): TransformResult {
+    try {
+      this.convert();
+    } catch (error) {
+      if (error instanceof ts.TypeScriptStopped) throw error;
+      const reason = error instanceof Error ? error.message : String(error);
+      this.addDiagnostic(
+        this._lastNode,
+        'error',
+        `The converter crashed here, which is a bug in it: ${reason}`,
+      );
+    }
+    return {
+      code: this.emitter.getOutput(),
+      sourceMap: this.emitter.getSourceMap(),
+      diagnostics: this.ctx.diagnostics,
+    };
+  }
+
+  private convert(): void {
     if (this.opts.sourceMap) {
       this.emitter.setSourceContent(this.ctx.sourceFile.getFullText());
     }
@@ -119,6 +142,11 @@ export class TsToGdTransformer implements TransformerDelegate {
     const imports = processImports(this.ctx.sourceFile, this.ctx);
     this._importMap = imports.importMap;
     this._importConsts = imports.consts;
+    this.moduleNames = processModuleImports(
+      this.ctx.sourceFile,
+      this.ctx,
+      imports,
+    );
     for (const err of imports.errors) {
       this.ctx.diagnostics.push(err);
     }
@@ -129,14 +157,11 @@ export class TsToGdTransformer implements TransformerDelegate {
     this.visitSourceFile(this.ctx.sourceFile);
     // Every lambda body reserved during emission must have been
     // written by now; one left over means an expression string was
-    // built and dropped, taking a function body with it.
-    this.emitter.assertBlocksDrained();
-
-    return {
-      code: this.emitter.getOutput(),
-      sourceMap: this.emitter.getSourceMap(),
-      diagnostics: this.ctx.diagnostics,
-    };
+    // built and dropped, taking a function body with it. Next to an error
+    // that is expected: what it reports is replaced in the output.
+    if (!this.ctx.diagnostics.some((d) => d.severity === 'error')) {
+      this.emitter.assertBlocksDrained();
+    }
   }
 
   // ---- TransformerDelegate: delegated to modules ----
@@ -145,7 +170,13 @@ export class TsToGdTransformer implements TransformerDelegate {
     return emitExpressionImpl(this, node);
   }
 
+  emitGdExpr(node: ts.Expression): GdExpr {
+    this._lastNode = node;
+    return emitGdExprImpl(this, node);
+  }
+
   visitStatement(node: ts.Statement): void {
+    this._lastNode = node;
     visitStatementImpl(this, node);
   }
 
@@ -165,128 +196,11 @@ export class TsToGdTransformer implements TransformerDelegate {
     return emitParametersImpl(this, params);
   }
 
-  /**
-   * `statementsAllowed: false` marks a position where GDScript takes
-   * no statement — the pattern section of a `match`, between one
-   * branch and the next. It only changes the `/* *\/` substitution:
-   * `"""..."""` is a string expression, so there it would not parse.
-   * `#` and `##` are comments wherever they are written.
-   */
-  emitLeadingComments(
-    node: ts.Node,
-    { statementsAllowed = true }: { statementsAllowed?: boolean } = {},
-  ): void {
-    const sourceText = this.ctx.sourceFile.getFullText();
-    const ranges = ts.getLeadingCommentRanges(sourceText, node.getFullStart());
-    if (!ranges) return;
-
-    for (const range of ranges) {
-      const commentText = sourceText.slice(range.pos, range.end);
-      const { line, character } =
-        this.ctx.sourceFile.getLineAndCharacterOfPosition(range.pos);
-      const origLine = line + 1;
-      const origCol = character;
-
-      if (range.kind === ts.SyntaxKind.SingleLineCommentTrivia) {
-        const content = commentText.replace(/^\/\/\s?/, '');
-        // @gd.eval: magic comment -> emit raw GDScript
-        // Spaces after @gd.eval: are ignored, but tabs are preserved as indentation
-        const gdEvalMatch = content.match(/^\s*@gd\.eval: *(.*)/);
-        if (gdEvalMatch) {
-          this.emitter.writeLine(gdEvalMatch[1]!, origLine, origCol);
-        } else {
-          // // comment -> # comment
-          this.emitter.writeLine(`# ${content}`, origLine, origCol);
-        }
-      } else if (range.kind === ts.SyntaxKind.MultiLineCommentTrivia) {
-        if (commentText.startsWith('/**')) {
-          // /** comment */ -> ## comment (doc comment). One `##` line
-          // per source line: GDScript has no multi-line comment, so a
-          // single write with newlines in it puts every line after the
-          // first at column 0 with no `#` — which ends the block it
-          // was written in and, in a body that holds nothing else,
-          // reads as a statement to `hasCodeSince` and suppresses the
-          // `pass` that body needs.
-          // The per-line strip is horizontal-space only: `\s` matches
-          // a newline, so a line holding nothing but `*` would eat the
-          // break after it and pull the next line up — turning a blank
-          // line, which is a paragraph break in a Godot doc comment,
-          // into nothing.
-          const content = commentText
-            .replace(/^\/\*\*\s*/, '')
-            .replace(/\s*\*\/$/, '')
-            .replace(/^[ \t]*\*[ \t]?/gm, '')
-            .trim();
-          content.split('\n').forEach((raw, i) => {
-            const text = raw.trimEnd();
-            this.emitter.writeLine(
-              text ? `## ${text}` : '##',
-              origLine + i,
-              origCol,
-            );
-          });
-        } else {
-          // /* comment */ -> """comment""" (block comment)
-          const content = commentText
-            .replace(/^\/\*\s?/, '')
-            .replace(/\s?\*\/$/, '');
-          if (!statementsAllowed) {
-            // One `#` per line, like the doc-comment path: a single
-            // write with newlines in it puts every line after the
-            // first at column 0, which closes the block. The `*`
-            // margin and the outer blank lines go the same way they
-            // do there — this is a comment now, not the verbatim
-            // string the `"""` form carries.
-            const lines = content
-              .replace(/^[ \t]*\*[ \t]?/gm, '')
-              .trim()
-              .split('\n');
-            lines.forEach((raw, i) => {
-              const text = raw.trim();
-              this.emitter.writeLine(
-                text ? `# ${text}` : '#',
-                origLine + i,
-                origCol,
-              );
-            });
-            continue;
-          }
-          if (!content.includes('\n')) {
-            // Single-line block comment
-            this.emitter.writeLine(
-              `"""${content.trim()}"""`,
-              origLine,
-              origCol,
-            );
-          } else {
-            // Multiline block comment -- strip indent matching the comment's own column
-            const rawLines = content.split('\n');
-            const nonEmpty = rawLines.filter((l) => l.trim() !== '');
-            // Strip indent equal to the comment's own column position
-            const stripAmount = character;
-            this.emitter.writeLine(`"""`, origLine, origCol);
-            for (const ln of nonEmpty) {
-              // Strip up to stripAmount leading spaces/tabs
-              let stripped = ln;
-              let count = 0;
-              while (
-                count < stripAmount &&
-                stripped.length > 0 &&
-                (stripped[0] === ' ' || stripped[0] === '\t')
-              ) {
-                stripped = stripped.slice(1);
-                count++;
-              }
-              this.emitter.writeLine(stripped.trimEnd(), origLine, origCol);
-            }
-            this.emitter.writeLine(`"""`, origLine, origCol);
-          }
-        }
-      }
-    }
+  emitLeadingComments(node: ts.Node): void {
+    emitLeadingCommentsImpl(this, node);
   }
 
-  emitStringLiteral(node: ts.StringLiteral): string {
+  emitStringLiteral(node: Parameters<typeof emitStringLiteralImpl>[1]): string {
     return emitStringLiteralImpl(this, node);
   }
 
@@ -393,11 +307,16 @@ export class TsToGdTransformer implements TransformerDelegate {
         this.addDiagnostic(
           cls,
           'error',
-          'Only one `export class` is allowed per file (it becomes the script class). Other file-scope classes must NOT be exported — they lift into the script class as inner classes.',
+          'Only one `export class` is allowed per file: it becomes the script class. Put this one in a file of its own, or in the ' +
+            `\`export namespace ${exportedClasses[0]!.name?.text ?? 'ScriptClass'} { ... }\` block, where it becomes an inner class.`,
         );
       }
     }
     const scriptClass = exportedClasses[0];
+    if (!scriptClass && isModuleFile(sf)) {
+      emitModule(sf, this, this._importConsts);
+      return;
+    }
     if (!scriptClass) {
       // No script to emit into: fine for a types-only module, an error
       // for any code that would otherwise vanish.
@@ -416,6 +335,7 @@ export class TsToGdTransformer implements TransformerDelegate {
     // precedes `extends`/`class_name` in idiomatic GDScript). Emitted
     // once here; `emitClassMembers` does NOT re-emit them.
     this.emitLeadingComments(scriptClass);
+    emitInnerComments(this, scriptClass);
 
     // Emit the class header up front. Imports were processed in
     // `transform()` and surface here as `_importConsts` lines. The

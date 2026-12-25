@@ -3,6 +3,7 @@
 
 /** Node for 2D tile-based maps. */
 declare class TileMap extends Node2D {
+  private __is_TileMap: true;
   /**
    * If enabled, the TileMap will see its collisions synced to the physics tick and change its collision type from static to kinematic. This is required to create TileMap-based moving platform.
    * **Note:** Enabling {@link collision_animatable} may have a small performance impact, only do it if the TileMap is moving and has colliding tiles.
@@ -282,7 +283,7 @@ declare class TileMap extends Node2D {
    * Paste the given {@link TileMapPattern} at the given `position` and `layer` in the tile map.
    * If `layer` is negative, the layers are accessed from the last one.
    */
-  set_pattern(layer: int, position: Vector2i | Vector2, pattern: TileMapPattern): void;
+  set_pattern(layer: int, position: Vector2i | Vector2, pattern: TileMapPattern | null): void;
   /**
    * Triggers a direct update of the TileMap. Usually, calling this function is not needed, as TileMap node updates automatically when one of its properties or cells is modified.
    * However, for performance reasons, those updates are batched and delayed to the end of the frame. Calling this function will force the TileMap to update right away instead.

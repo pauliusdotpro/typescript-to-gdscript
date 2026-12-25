@@ -3,6 +3,7 @@
 
 /** Document related language server functionality. */
 declare class GDScriptTextDocument extends RefCounted {
+  private __is_GDScriptTextDocument: true;
   completion(params: Dictionary): Array<unknown>;
   declaration(params: Dictionary): unknown;
   definition(params: Dictionary): Array<unknown>;

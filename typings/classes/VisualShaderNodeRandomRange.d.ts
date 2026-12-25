@@ -3,6 +3,7 @@
 
 /** A visual shader node that generates a pseudo-random scalar. */
 declare class VisualShaderNodeRandomRange extends VisualShaderNode {
+  private __is_VisualShaderNodeRandomRange: true;
 }
 
 declare namespace VisualShaderNodeRandomRange {

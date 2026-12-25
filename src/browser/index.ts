@@ -1,5 +1,5 @@
-import ts from 'typescript';
-import { createMemoryHost } from '../parser/typescript/memory-host.ts';
+import * as ts from '../typescript/index.ts';
+import { ProgramSession } from '../parser/typescript/program-session.ts';
 import { convertTsToGd } from '../converter/ts-to-gd/index.ts';
 import { GodotClassRegistry } from '../typings/godot-registry.ts';
 import { collectTsDiagnostics } from '../checker/ts-diagnostics.ts';
@@ -25,7 +25,7 @@ export interface BrowserConverter {
 export const DEFAULT_FILE = '/src/main.ts';
 
 /** The compiler options `tstogd init` writes into a project's tsconfig.json. */
-export const COMPILER_OPTIONS: ts.CompilerOptions = {
+export const COMPILER_OPTIONS: ts.RawCompilerOptions = {
   target: ts.ScriptTarget.ESNext,
   module: ts.ModuleKind.ESNext,
   moduleResolution: ts.ModuleResolutionKind.Bundler,
@@ -37,8 +37,11 @@ export const COMPILER_OPTIONS: ts.CompilerOptions = {
 
 /**
  * TS→GD conversion of a single file with no filesystem: the typings live
- * in memory and each call rebuilds the program on top of the previous
- * one, so the typings are parsed once.
+ * in memory, and each call only adds its file to the program over them. The
+ * file can import those of earlier calls.
+ *
+ * Runs on the compiler `getTypeScript` gives: `useWasmTypeScript` first, where
+ * there are no processes.
  */
 export function createBrowserConverter(
   bundle: TypingsBundle,
@@ -48,8 +51,33 @@ export function createBrowserConverter(
     throw new Error(`Typings bundle has no ${typingsIndex}`);
   }
   const registry = GodotClassRegistry.fromJson(bundle.registryJson);
-  const host = createMemoryHost(new Map(Object.entries(bundle.typings)));
-  let program: ts.Program | undefined;
+  const session = new ProgramSession(new Map(Object.entries(bundle.typings)));
+  const files = new Map<string, string>();
+
+  function convertIn(program: ts.Program, file: string): BrowserConvertResult {
+    const rootDir = file.slice(0, file.lastIndexOf('/')) || '/';
+    const tsDiagnostics = collectTsDiagnostics(program, rootDir, file);
+    const result = convertTsToGd({
+      filePath: file,
+      rootDir,
+      program,
+      registry,
+    });
+    const tag =
+      (source: PlaygroundDiagnostic['source']) =>
+      (d: TransformDiagnostic): PlaygroundDiagnostic => ({
+        ...d,
+        file,
+        source,
+      });
+    return {
+      code: result.code,
+      diagnostics: [
+        ...tsDiagnostics.map(tag('ts')),
+        ...result.diagnostics.map(tag('converter')),
+      ],
+    };
+  }
 
   return {
     convert(source, fileName = DEFAULT_FILE) {
@@ -58,36 +86,23 @@ export function createBrowserConverter(
           `fileName must be an absolute virtual path: ${fileName}`,
         );
       }
-      host.setFile(fileName, source);
-      program = ts.createProgram({
-        rootNames: [typingsIndex, fileName],
-        options: COMPILER_OPTIONS,
-        host,
-        oldProgram: program,
-      });
-      const rootDir = fileName.slice(0, fileName.lastIndexOf('/')) || '/';
-      const tsDiagnostics = collectTsDiagnostics(program, rootDir).map(
-        (d): PlaygroundDiagnostic => ({ ...d, file: fileName, source: 'ts' }),
-      );
-      const result = convertTsToGd({
-        filePath: fileName,
-        rootDir,
-        program,
-        registry,
-      });
-      return {
-        code: result.code,
-        diagnostics: [
-          ...tsDiagnostics,
-          ...result.diagnostics.map(
-            (d): PlaygroundDiagnostic => ({
-              ...d,
-              file: fileName,
-              source: 'converter',
-            }),
-          ),
-        ],
-      };
+      files.set(fileName, source);
+      if (!session.latest) {
+        session.createProgram([typingsIndex], COMPILER_OPTIONS);
+      }
+      try {
+        return session.withTexts(
+          files,
+          (program) => convertIn(program, fileName),
+          [fileName],
+        );
+      } catch (error) {
+        // The compiler may have crashed, and then every later call would fail
+        // as well. The next one starts another.
+        session.dispose();
+        ts.closeTypeScript();
+        throw error;
+      }
     },
   };
 }

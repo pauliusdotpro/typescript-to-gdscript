@@ -3,6 +3,7 @@
 
 /** A customizable {@link StyleBox} that doesn't use a texture. */
 declare class StyleBoxFlat extends StyleBox {
+  private __is_StyleBoxFlat: true;
   /**
    * Antialiasing draws a small ring around the edges, which fades to transparency. As a result, edges look much smoother. This is only noticeable when using rounded corners or {@link skew}.
    * **Note:** When using beveled corners with 45-degree angles ({@link corner_detail} = 1), it is recommended to set {@link anti_aliasing} to `false` to ensure crisp visuals and avoid possible visual glitches.

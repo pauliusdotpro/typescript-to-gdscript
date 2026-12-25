@@ -1,5 +1,6 @@
-import ts from 'typescript';
+import * as ts from '../../typescript/index.ts';
 import { emitMatchPatternExpr } from './gd-match.ts';
+import { emitInnerComments, emitOpeningComments } from './inline-comments.ts';
 import { emitStatements } from './statement-body.ts';
 import type { TransformerDelegate } from './transformer-types.ts';
 
@@ -32,10 +33,10 @@ function emitMatchBranch(
   // A comment between two branches is leading trivia of the `case`
   // below it, not of any statement — so nothing a branch body visits
   // ever reaches it. Emitting it here is what keeps it in the output.
-  // This lands in the pattern section, above the `1:` line, where
-  // GDScript takes no statement — so no comment form that is one.
-  for (const clause of clauses)
-    t.emitLeadingComments(clause, { statementsAllowed: false });
+  for (const clause of clauses) {
+    t.emitLeadingComments(clause);
+    emitInnerComments(t, clause);
+  }
   // `_` already matches everything, so a run containing `default` needs
   // no other pattern next to it.
   const pattern = clauses.some(ts.isDefaultClause)
@@ -49,6 +50,9 @@ function emitMatchBranch(
   t.emitter.writeLine(`${pattern}:`, pos.line, pos.col);
 
   t.emitter.indent();
+  for (const clause of clauses) {
+    emitOpeningComments(t, clause.statements.pos, clause);
+  }
   emitStatements(t, clauses.at(-1)!.statements, pos, trailing);
   t.emitter.dedent();
 }
@@ -71,6 +75,7 @@ export function visitSwitchStatement(
     pos.col,
   );
   t.emitter.indent();
+  emitOpeningComments(t, node.caseBlock.clauses.pos, node);
 
   // A `case` with no body falls through in TS; GDScript has no
   // fall-through but takes several patterns per branch, so a run of

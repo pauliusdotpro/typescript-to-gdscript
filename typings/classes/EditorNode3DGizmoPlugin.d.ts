@@ -3,6 +3,7 @@
 
 /** A class used by the editor to define Node3D gizmo types. */
 declare class EditorNode3DGizmoPlugin extends Resource {
+  private __is_EditorNode3DGizmoPlugin: true;
   _begin_handle_action(gizmo: EditorNode3DGizmo, handle_id: int, secondary: boolean): void;
   /**
    * Override this method to define whether the gizmos handled by this plugin can be hidden or not. Returns `true` if not overridden.
@@ -91,7 +92,7 @@ declare class EditorNode3DGizmoPlugin extends Resource {
    * Creates a handle material with its variants (selected and/or editable) and adds them to the internal material list. They can then be accessed with {@link get_material} and used in {@link EditorNode3DGizmo.add_handles}. Should not be overridden.
    * You can optionally provide a texture to use instead of the default icon.
    */
-  create_handle_material(name: string | NodePath, billboard?: boolean, texture?: Texture2D): void;
+  create_handle_material(name: string | NodePath, billboard?: boolean, texture?: Texture2D | null): void;
   /**
    * Creates an icon material with its variants (selected and/or editable) and adds them to the internal material list. They can then be accessed with {@link get_material} and used in {@link EditorNode3DGizmo.add_unscaled_billboard}. Should not be overridden.
    */
@@ -103,7 +104,7 @@ declare class EditorNode3DGizmoPlugin extends Resource {
   /**
    * Gets material from the internal list of materials. If an {@link EditorNode3DGizmo} is provided, it will try to get the corresponding variant (selected and/or editable).
    */
-  get_material(name: string | NodePath, gizmo?: EditorNode3DGizmo): StandardMaterial3D | null;
+  get_material(name: string | NodePath, gizmo?: EditorNode3DGizmo | null): StandardMaterial3D | null;
 }
 
 declare namespace EditorNode3DGizmoPlugin {

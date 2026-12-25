@@ -3,11 +3,13 @@
 
 /** A color transition. */
 declare class Gradient extends Resource {
+  private __is_Gradient: true;
   /**
    * Gradient's colors as a {@link PackedColorArray}.
    * **Note:** Setting this property updates all colors at once. To update any color individually use {@link set_color}.
    */
-  colors: PackedColorArray;
+  get colors(): PackedColorArray;
+  set colors(value: PackedColorArray | Array<Color>);
   /**
    * The color space used to interpolate between points of the gradient. It does not affect the returned colors, which will always use nonlinear sRGB encoding.
    * **Note:** This setting has no effect when {@link interpolation_mode} is set to {@link GRADIENT_INTERPOLATE_CONSTANT}.
@@ -19,7 +21,8 @@ declare class Gradient extends Resource {
    * Gradient's offsets as a {@link PackedFloat32Array}.
    * **Note:** Setting this property updates all offsets at once. To update any offset individually use {@link set_offset}.
    */
-  offsets: PackedFloat32Array;
+  get offsets(): PackedFloat32Array;
+  set offsets(value: PackedFloat32Array | Array<float>);
   set_colors(value: PackedColorArray | Array<unknown>): void;
   get_colors(): PackedColorArray;
   set_interpolation_color_space(value: Gradient.ColorSpace): void;

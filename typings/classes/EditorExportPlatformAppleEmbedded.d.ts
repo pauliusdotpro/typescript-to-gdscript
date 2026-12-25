@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** Base class for the Apple embedded platform exporters (iOS and visionOS). */
-declare class EditorExportPlatformAppleEmbedded extends EditorExportPlatform {
+declare abstract class EditorExportPlatformAppleEmbedded extends EditorExportPlatform {
+  private __is_EditorExportPlatformAppleEmbedded: true;
 }
 
 declare namespace EditorExportPlatformAppleEmbedded {

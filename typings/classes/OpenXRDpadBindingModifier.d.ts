@@ -3,6 +3,7 @@
 
 /** The DPad binding modifier converts an axis input to a dpad output. */
 declare class OpenXRDpadBindingModifier extends OpenXRIPBindingModifier {
+  private __is_OpenXRDpadBindingModifier: true;
   /** Action set for which this dpad binding modifier is active. */
   action_set: OpenXRActionSet | null;
   /** Center region in which our center position of our dpad return `true`. */

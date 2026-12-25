@@ -3,6 +3,7 @@
 
 /** A packed array of 32-bit floating-point values. */
 declare interface PackedFloat32Array {
+  readonly [__value_type]: 'PackedFloat32Array';
   /** Appends an element at the end of the array (alias of {@link push_back}). */
   append(value: float): boolean;
   /** Appends a {@link PackedFloat32Array} at the end of this array. */
@@ -90,6 +91,8 @@ declare interface PackedFloat32Array {
    * The size of the new array will be `float32_array.size() * 4`.
    */
   to_byte_array(): PackedByteArray;
+
+  [index: number]: float;
 
   // Operator overloads
   [__ops_ne]: { right: PackedFloat32Array; ret: boolean };

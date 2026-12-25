@@ -3,6 +3,7 @@
 
 /** A CSG Cylinder shape. */
 declare class CSGCylinder3D extends CSGPrimitive3D {
+  private __is_CSGCylinder3D: true;
   /** If `true` a cone is created, the {@link radius} will only apply to one side. */
   cone: boolean;
   /** The height of the cylinder. */

@@ -3,6 +3,7 @@
 
 /** SDF raymarching algorithm to be used within the visual shader graph. */
 declare class VisualShaderNodeSDFRaymarch extends VisualShaderNode {
+  private __is_VisualShaderNodeSDFRaymarch: true;
 }
 
 declare namespace VisualShaderNodeSDFRaymarch {

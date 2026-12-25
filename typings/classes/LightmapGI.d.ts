@@ -3,6 +3,7 @@
 
 /** Computes and stores baked lightmaps for fast global illumination. */
 declare class LightmapGI extends VisualInstance3D {
+  private __is_LightmapGI: true;
   /**
    * The bias to use when computing shadows. Increasing {@link bias} can fix shadow acne on the resulting baked lightmap, but can introduce peter-panning (shadows not connecting to their casters). Real-time {@link Light3D} shadows are not affected by this {@link bias} property.
    */

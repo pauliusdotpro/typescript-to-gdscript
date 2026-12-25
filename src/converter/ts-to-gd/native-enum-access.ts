@@ -1,4 +1,4 @@
-import ts from 'typescript';
+import * as ts from '../../typescript/index.ts';
 import { NATIVE_ENUM_NAMESPACE } from '../../typings/class-enums.ts';
 import {
   gdClassSpelling,
@@ -19,10 +19,9 @@ function nativeEnumDeclaration(type: ts.Type): ts.EnumDeclaration | undefined {
   // Both the group and its numeric members have the enum's symbol. Only
   // the group has an object type.
   if (!(type.flags & ts.TypeFlags.Object)) return;
-  return type
-    .getSymbol()
-    ?.getDeclarations()
-    ?.find(
+  return ts
+    .getDeclarations(type.getSymbol())
+    .find(
       (declaration): declaration is ts.EnumDeclaration =>
         ts.isEnumDeclaration(declaration) &&
         nativeEnumOwner(declaration) !== null,
@@ -126,13 +125,13 @@ function isNativeEnumProperty(
   // The generator declares each group next to its engine property. A user
   // property typed with the same enum object has its own runtime semantics.
   const enumFile = declaration.getSourceFile();
-  return (
-    property?.declarations?.some(
+  return ts
+    .getDeclarations(property)
+    .some(
       (d) =>
-        (ts.isPropertyDeclaration(d) || ts.isPropertySignature(d)) &&
+        (ts.isPropertyDeclaration(d) || ts.isPropertySignatureDeclaration(d)) &&
         d.getSourceFile() === enumFile,
-    ) ?? false
-  );
+    );
 }
 
 export function checkNativeEnumAccess(
@@ -145,16 +144,16 @@ export function checkNativeEnumAccess(
   const key = ts.isElementAccessExpression(node)
     ? checker.getTypeAtLocation(node.argumentExpression)
     : undefined;
-  if (key?.isUnion()) {
+  if (key?.isUnionType()) {
     // The result type can mix enum groups with ordinary constants. Check
     // each key against its property on the receiver.
-    for (const candidate of key.types) {
-      if (!candidate.isStringLiteral()) continue;
+    for (const candidate of key.getTypes()) {
+      if (!candidate.isStringLiteralType()) continue;
       const property = checker.getPropertyOfType(receiverType, candidate.value);
       if (!property) continue;
       const propertyType = checker.getTypeOfSymbolAtLocation(property, node);
-      const types = propertyType.isUnion()
-        ? propertyType.types
+      const types = propertyType.isUnionType()
+        ? propertyType.getTypes()
         : [propertyType];
       if (
         types.some((part) => {
@@ -177,7 +176,7 @@ export function checkNativeEnumAccess(
   if (!declaration) return;
   const name = ts.isPropertyAccessExpression(node)
     ? node.name.text
-    : key?.isStringLiteral()
+    : key?.isStringLiteralType()
       ? key.value
       : undefined;
   if (name === undefined) return;

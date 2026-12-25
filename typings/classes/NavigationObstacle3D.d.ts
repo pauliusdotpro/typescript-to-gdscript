@@ -5,6 +5,7 @@
  * 3D obstacle used to affect navigation mesh baking or constrain velocities of avoidance controlled agents.
  */
 declare class NavigationObstacle3D extends Node3D {
+  private __is_NavigationObstacle3D: true;
   /**
    * If enabled and parsed in a navigation mesh baking process the obstacle will discard source geometry inside its {@link vertices} and {@link height} defined shape.
    */
@@ -40,7 +41,8 @@ declare class NavigationObstacle3D extends Node3D {
   /**
    * The outline vertices of the obstacle. If the vertices are winded in clockwise order, agents will be pushed in by the obstacle, otherwise they will be pushed out. Outlines cannot be crossed or overlap. If the obstacle is warped to a new position, agents cannot predict this movement and may get trapped inside the obstacle.
    */
-  vertices: PackedVector3Array;
+  get vertices(): PackedVector3Array;
+  set vertices(value: PackedVector3Array | Array<Vector3>);
   set_affect_navigation_mesh(value: boolean): void;
   get_affect_navigation_mesh(): boolean;
   set_avoidance_enabled(value: boolean): void;

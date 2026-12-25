@@ -3,6 +3,7 @@
 
 /** Base class for contextual windows and panels with fixed position. */
 declare class Popup extends Window {
+  private __is_Popup: true;
   borderless: boolean;
   maximize_disabled: boolean;
   minimize_disabled: boolean;

@@ -3,6 +3,7 @@
 
 /** Parameters to be used with a {@link Mesh} convex decomposition operation. */
 declare class MeshConvexDecompositionSettings extends RefCounted {
+  private __is_MeshConvexDecompositionSettings: true;
   /** If `true`, uses approximation for computing convex hulls. */
   convex_hull_approximation: boolean;
   /**

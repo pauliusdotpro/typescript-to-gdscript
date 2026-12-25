@@ -3,6 +3,7 @@
 
 /** A boolean parameter to be used within the visual shader graph. */
 declare class VisualShaderNodeBooleanParameter extends VisualShaderNodeParameter {
+  private __is_VisualShaderNodeBooleanParameter: true;
   /** A default value to be assigned within the shader. */
   default_value: boolean;
   /** Enables usage of the {@link default_value}. */

@@ -3,6 +3,7 @@
 
 /** Position based forward and backward reaching inverse kinematics solver. */
 declare class FABRIK3D extends IterateIK3D {
+  private __is_FABRIK3D: true;
 }
 
 declare namespace FABRIK3D {

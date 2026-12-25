@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** Class for interacting with the 2D editor's Scene Paint Mode. */
-declare class ScenePaint2DEditor extends Control {
+declare abstract class ScenePaint2DEditor extends Control {
+  private __is_ScenePaint2DEditor: true;
   /**
    * Returns the painted scene, or `null` if none is selected. The returned scene's properties can be edited.
    * **Warning:** Removing and freeing this node will render the editor useless and may cause a crash.
@@ -15,7 +16,7 @@ declare class ScenePaint2DEditor extends Control {
    */
   register_scene_provider(control: Control, callback: Callable): void;
   /** Sets the scene sample to be painted. */
-  set_painted_scene(scene: Node2D): void;
+  set_painted_scene(scene: Node2D | null): void;
   /** Removes a previously registered scene provider. */
   unregister_scene_provider(control: Control): void;
 

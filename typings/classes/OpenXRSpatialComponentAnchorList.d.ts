@@ -3,6 +3,7 @@
 
 /** Object for storing the queries anchor result data. */
 declare class OpenXRSpatialComponentAnchorList extends OpenXRSpatialComponentData {
+  private __is_OpenXRSpatialComponentAnchorList: true;
   /** Returns the transform for the entity at this `index`. */
   get_entity_pose(index: int): Transform3D;
 }

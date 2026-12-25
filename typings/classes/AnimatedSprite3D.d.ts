@@ -3,6 +3,7 @@
 
 /** 2D sprite node in 3D world, that can use multiple 2D textures for animation. */
 declare class AnimatedSprite3D extends SpriteBase3D {
+  private __is_AnimatedSprite3D: true;
   /**
    * The current animation from the {@link sprite_frames} resource. If this value is changed, the {@link frame} counter and the {@link frame_progress} are reset.
    */

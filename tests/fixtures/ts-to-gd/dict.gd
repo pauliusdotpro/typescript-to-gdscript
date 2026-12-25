@@ -12,7 +12,7 @@ func test_dict():
 		"key": "value",
 	}
 	# Explicit key and value types convert to the same literal.
-	var scores = {
+	var scores: Dictionary[Vector2, int] = {
 		key2: 1,
 		Vector2.UP: 2,
 	}
@@ -34,17 +34,17 @@ var test_dict_value: Node
 
 func test_optional_access():
 	var d = {
-		"b": 1,
+		"b": 1.0,
 	}
 	# Optional prop → .get()
 	var a = d.get("a")
 	# Non-optional prop → also .get() (plain objects are Dictionaries in GD)
 	var b = d.get("b")
 	# Assignment target — stays dot access (valid for Dictionary and Object)
-	d.a = 5
+	d.a = 5.0
 	d.b += 1
 	d.b += 1
-	d["a"] = 2
+	d["a"] = 2.0
 	d["b"] += 3
 	# Optional element access → .get()
 	var c = d.get("a")

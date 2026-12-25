@@ -3,6 +3,7 @@
 
 /** Represents a magnifying touch gesture. */
 declare class InputEventMagnifyGesture extends InputEventGesture {
+  private __is_InputEventMagnifyGesture: true;
   /**
    * The amount (or delta) of the event. This value is closer to `1.0` the slower the gesture is performed.
    */

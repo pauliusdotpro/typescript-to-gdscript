@@ -3,6 +3,7 @@
 
 /** Godot editor's control for editing numeric values. */
 declare class EditorSpinSlider extends Range {
+  private __is_EditorSpinSlider: true;
   /** The state in which the control used to manipulate the value will be. */
   control_state: EditorSpinSlider.ControlState;
   /**
@@ -30,7 +31,7 @@ declare class EditorSpinSlider extends Range {
   suffix: string;
   set_control_state(value: EditorSpinSlider.ControlState): void;
   get_control_state(): EditorSpinSlider.ControlState;
-  set_deferred_drag_mode_enabled(value: boolean): void;
+  set_deferred_drag_mode_enabled(value?: boolean): void;
   is_deferred_drag_mode_enabled(): boolean;
   set_editing_integer(value: boolean): void;
   is_editing_integer(): boolean;

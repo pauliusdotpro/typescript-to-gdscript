@@ -2,7 +2,6 @@ import {
   existsSync,
   lstatSync,
   mkdirSync,
-  readFileSync,
   readlinkSync,
   readdirSync,
   realpathSync,
@@ -13,6 +12,7 @@ import {
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'path';
 import type { ExternalPackageConfig, TsToGdConfig } from '../config/index.ts';
 import { gdSubdirError } from '../config/gd-paths.ts';
+import { readJsonFile as readJson } from '../utils/text-file.ts';
 
 export const TSTOGD_MODULES_DIR = 'tstogd_modules';
 
@@ -236,7 +236,7 @@ function readManifest(rootDir: string): PackageManifest | undefined {
 
 function readJsonFile<T>(path: string, description: string): T {
   try {
-    return JSON.parse(readFileSync(path, 'utf-8')) as T;
+    return readJson<T>(path);
   } catch (cause) {
     throw new Error(`Failed to read ${description}: ${path}`, { cause });
   }

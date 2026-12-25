@@ -3,6 +3,7 @@
 
 /** A container that arranges its child controls in a grid layout. */
 declare class GridContainer extends Container {
+  private __is_GridContainer: true;
   /**
    * The number of columns in the {@link GridContainer}. If modified, {@link GridContainer} reorders its Control-derived children to accommodate the new layout.
    */

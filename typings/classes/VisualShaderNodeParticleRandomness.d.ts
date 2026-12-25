@@ -3,6 +3,7 @@
 
 /** Visual shader node for randomizing particle values. */
 declare class VisualShaderNodeParticleRandomness extends VisualShaderNode {
+  private __is_VisualShaderNodeParticleRandomness: true;
   /** A type of operands and returned value. */
   op_type: VisualShaderNodeParticleRandomness.OpType;
   set_op_type(value: VisualShaderNodeParticleRandomness.OpType): void;

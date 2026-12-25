@@ -1,8 +1,8 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'bun:test';
 import { spawn } from 'child_process';
-import { createRequire } from 'module';
 import {
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
@@ -10,24 +10,27 @@ import {
 } from 'fs';
 import { tmpdir } from 'os';
 import { dirname, join } from 'path';
-import { fileURLToPath, pathToFileURL } from 'url';
+import { fileURLToPath } from 'url';
 import { withAgentInstructions } from '../../src/cli/init.js';
 import { resolveConfig } from '../../src/config/index.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const TSX = pathToFileURL(createRequire(import.meta.url).resolve('tsx')).href;
 
 /** Runs `tstogd init` in `cwd`, giving the next answer at each prompt. */
-function runInit(cwd: string, answers: string[]): Promise<number | null> {
-  const child = spawn(
-    process.execPath,
-    ['--import', TSX, join(ROOT, 'src', 'cli', 'index.ts'), 'init'],
-    { cwd, stdio: ['pipe', 'pipe', 'inherit'] },
-  );
+function runInit(
+  cwd: string,
+  answers: string[],
+  onOutput?: (text: string) => void,
+): Promise<number | null> {
+  const child = spawn('node', [join(ROOT, 'src', 'cli', 'index.ts'), 'init'], {
+    cwd,
+    stdio: ['pipe', 'pipe', 'inherit'],
+  });
   const left = [...answers];
   let shown = '';
   child.stdout.on('data', (chunk: Buffer) => {
     shown += chunk.toString();
+    onOutput?.(chunk.toString());
     if (!/(\)|\]): $/.test(shown)) return;
     shown = '';
     child.stdin.write(`${left.shift() ?? ''}\n`);
@@ -58,6 +61,35 @@ describe('tstogd init: tstogd.json', () => {
     },
     30000,
   );
+});
+
+describe('tstogd init: an output folder with scripts in it', () => {
+  it.each([
+    ['the default', '', 'scripts already has 2 .gd file(s)'],
+    ['another one', 'game', 'game already has 1 .gd file(s)'],
+  ])('says so for %s', async (_, answer, expected) => {
+    const dir = mkdtempSync(join(tmpdir(), 'tstogd-init-'));
+    try {
+      writeFileSync(join(dir, 'tsconfig.json'), '{}');
+      writeFileSync(join(dir, '.gitignore'), 'node_modules/\n');
+      writeFileSync(join(dir, 'AGENTS.md'), withAgentInstructions('')!);
+      for (const name of ['scripts/a.gd', 'scripts/sub/b.gd', 'game/c.gd']) {
+        mkdirSync(dirname(join(dir, name)), { recursive: true });
+        writeFileSync(join(dir, name), 'extends Node\n');
+      }
+      let output = '';
+      const answers = ['src', answer, 'types'];
+      expect(await runInit(dir, answers, (text) => (output += text))).toBe(0);
+      // Before the question for the default, since Enter accepts it.
+      expect(output.indexOf('scripts already has')).toBeLessThan(
+        output.indexOf('GDScript output directory'),
+      );
+      expect(output).toContain(expected);
+      expect(existsSync(join(dir, 'scripts/a.gd'))).toBe(true);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
 
 describe('tstogd init: AGENTS.md', () => {

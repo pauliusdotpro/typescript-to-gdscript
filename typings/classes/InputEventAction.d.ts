@@ -3,6 +3,7 @@
 
 /** An input event type for actions. */
 declare class InputEventAction extends InputEvent {
+  private __is_InputEventAction: true;
   /**
    * The action's name. This is usually the name of an existing action in the {@link InputMap} which you want this custom event to match.
    */

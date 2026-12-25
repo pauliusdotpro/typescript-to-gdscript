@@ -3,6 +3,7 @@
 
 /** Base class for a profile of a virtual skeleton used as a target for retargeting. */
 declare class SkeletonProfile extends Resource {
+  private __is_SkeletonProfile: true;
   /**
    * The amount of bones in retargeting section's {@link BoneMap} editor. For example, {@link SkeletonProfileHumanoid} has 56 bones.
    * The size of elements in {@link BoneMap} updates when changing this property in its assigned {@link SkeletonProfile}.
@@ -101,7 +102,7 @@ declare class SkeletonProfile extends Resource {
   /**
    * Sets the texture of the group at `group_idx` that will be the drawing group background image in the {@link BoneMap} editor.
    */
-  set_texture(group_idx: int, texture: Texture2D): void;
+  set_texture(group_idx: int, texture: Texture2D | null): void;
 
   /**
    * This signal is emitted when change the value in profile. This is used to update key name in the {@link BoneMap} and to redraw the {@link BoneMap} editor.

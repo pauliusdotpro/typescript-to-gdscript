@@ -3,6 +3,7 @@
 
 /** Base class used for extending the {@link MultiplayerAPI}. */
 declare class MultiplayerAPIExtension extends MultiplayerAPI {
+  private __is_MultiplayerAPIExtension: true;
   /** Called when the {@link MultiplayerAPI.multiplayer_peer} is retrieved. */
   _get_multiplayer_peer(): MultiplayerPeer | null;
   /** Callback for {@link MultiplayerAPI.get_peers}. */

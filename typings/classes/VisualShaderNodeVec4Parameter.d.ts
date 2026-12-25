@@ -3,6 +3,7 @@
 
 /** A 4D vector parameter to be used within the visual shader graph. */
 declare class VisualShaderNodeVec4Parameter extends VisualShaderNodeParameter {
+  private __is_VisualShaderNodeVec4Parameter: true;
   /** A default value to be assigned within the shader. */
   default_value: Vector4;
   /** Enables usage of the {@link default_value}. */

@@ -5,8 +5,10 @@
  * A resource class for managing a palette of colors, which can be loaded and saved using {@link ColorPicker}.
  */
 declare class ColorPalette extends Resource {
+  private __is_ColorPalette: true;
   /** A {@link PackedColorArray} containing the colors in the palette. */
-  colors: PackedColorArray;
+  get colors(): PackedColorArray;
+  set colors(value: PackedColorArray | Array<Color>);
   set_colors(value: PackedColorArray | Array<unknown>): void;
   get_colors(): PackedColorArray;
 }

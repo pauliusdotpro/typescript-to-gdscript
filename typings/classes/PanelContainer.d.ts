@@ -3,6 +3,7 @@
 
 /** A container that keeps its child controls within the area of a {@link StyleBox}. */
 declare class PanelContainer extends Container {
+  private __is_PanelContainer: true;
   mouse_filter: Control.MouseFilter;
 }
 

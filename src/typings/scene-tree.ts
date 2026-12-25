@@ -117,19 +117,45 @@ export function buildNodeTree(
 }
 
 /**
+ * The type name of each node. Two paths may be spelled the same in an
+ * identifier (`A/B` and `A_B`), and a node called `Tree` like the scene itself:
+ * one after the first gets a number.
+ */
+export function nodeTypeNames(
+  root: TreeNodeInfo,
+  sceneAlias: string,
+  taken: readonly string[],
+): (nodePath: string) => string {
+  const used = new Set(taken);
+  const names = new Map<string, string>();
+  const visit = (node: TreeNodeInfo) => {
+    for (const child of node.children) {
+      const base = nodePathToTypeName(sceneAlias, child.fullPath);
+      let name = base;
+      for (let i = 2; used.has(name); i++) name = `${base}_${i}`;
+      used.add(name);
+      names.set(child.fullPath, name);
+      visit(child);
+    }
+  };
+  visit(root);
+  return (nodePath) => names.get(nodePath) ?? nodePathToTypeName(sceneAlias, nodePath);
+}
+
+/**
  * Collect all descendant paths relative to a given node (non-instanced subtrees only).
  * Returns flat path -> type name pairs for the node's type properties.
  */
 export function collectDescendantPaths(
   node: TreeNodeInfo,
-  sceneAlias: string,
+  typeNameOf: (nodePath: string) => string,
 ): Array<{ relativePath: string; typeName: string }> {
   const paths: Array<{ relativePath: string; typeName: string }> = [];
 
   function walk(current: TreeNodeInfo, prefix: string) {
     for (const child of current.children) {
       const childRelPath = prefix ? `${prefix}/${child.name}` : child.name;
-      const typeName = nodePathToTypeName(sceneAlias, child.fullPath);
+      const typeName = typeNameOf(child.fullPath);
       paths.push({ relativePath: childRelPath, typeName });
 
       // Don't recurse into instanced scenes (they handle their own subtrees via __node_extends)

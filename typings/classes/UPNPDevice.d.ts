@@ -3,6 +3,7 @@
 
 /** Universal Plug and Play (UPnP) device. */
 declare class UPNPDevice extends RefCounted {
+  private __is_UPNPDevice: true;
   /** URL to the device description. */
   description_url: string;
   /** IDG control URL. */

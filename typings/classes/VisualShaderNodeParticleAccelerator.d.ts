@@ -3,6 +3,7 @@
 
 /** A visual shader node that accelerates particles. */
 declare class VisualShaderNodeParticleAccelerator extends VisualShaderNode {
+  private __is_VisualShaderNodeParticleAccelerator: true;
   /** Defines in what manner the particles will be accelerated. */
   mode: VisualShaderNodeParticleAccelerator.Mode;
   set_mode(value: VisualShaderNodeParticleAccelerator.Mode): void;

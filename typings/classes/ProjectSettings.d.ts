@@ -2,7 +2,7 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** Stores globally-accessible variables. */
-declare interface ProjectSettings {
+declare interface ProjectSettings extends GodotObject {
   /**
    * Accessibility driver:
    * -**accesskit** (default): AccessKit driver.

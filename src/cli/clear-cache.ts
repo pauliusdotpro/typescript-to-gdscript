@@ -1,8 +1,9 @@
 import type { Command } from 'commander';
-import { existsSync, readFileSync, readdirSync } from 'fs';
+import { existsSync, readdirSync } from 'fs';
 import { join } from 'path';
 import { resolveConfig } from '../config/index.ts';
 import { ProjectCache, isEmptyManifest } from '../cache/index.ts';
+import { readJsonFile } from '../utils/text-file.ts';
 
 /**
  * `save()` swallows its own write failures, so reading the manifest back is
@@ -16,7 +17,7 @@ function whyNotCleared(cacheFile: string): string | null {
   }
   let data: unknown;
   try {
-    data = JSON.parse(readFileSync(cacheFile, 'utf-8'));
+    data = readJsonFile(cacheFile);
   } catch {
     return 'the manifest is unreadable or not valid JSON';
   }
@@ -32,24 +33,6 @@ function cacheDirEntries(cacheDir: string): string[] {
   }
 }
 
-/**
- * Cache-dir entries a successful clear leaves behind, for the error text.
- * `cache.json.tmp-*` never counts — present or not, it proves nothing: a
- * concurrent holder's in-flight save can land in the window between the
- * clear and this listing, and running with an IDE open is the headline
- * case for this command. Even with `--force` a fresh one can appear after
- * the sweep, so the verdict ignores them either way; they are reported
- * separately instead.
- */
-function leftovers(cacheDir: string): string[] {
-  return cacheDirEntries(cacheDir).filter(
-    (name) =>
-      name !== '.gdignore' &&
-      name !== 'cache.json' &&
-      !name.startsWith('cache.json.tmp-'),
-  );
-}
-
 /** Temp files a plain clear spares, so the user learns they exist at all. */
 function sparedTmpFiles(cacheDir: string): string[] {
   return cacheDirEntries(cacheDir).filter((name) =>
@@ -60,10 +43,12 @@ function sparedTmpFiles(cacheDir: string): string[] {
 export function registerClearCacheCommand(program: Command): void {
   program
     .command('clear-cache')
-    .description('Clear the conversion cache')
+    .description(
+      'Clear the conversion cache. Deletes only files the cache itself made',
+    )
     .option(
       '--force',
-      'also remove .gdignore and any cache.json.tmp-* files. A tmp file is ' +
+      'also remove any cache.json.tmp-* files. A tmp file is ' +
         'usually another process mid-save: deleting one sends that save down ' +
         'its non-atomic path, which can write the old cache back. Use it to ' +
         'collect temp files left by a crash, with no tstogd running.',
@@ -84,24 +69,18 @@ export function registerClearCacheCommand(program: Command): void {
         console.error(
           `Failed to clear cache: ${cacheDir}\n` +
             `${err instanceof Error ? err.message : String(err)}\n` +
-            `If an IDE is running, close it first or restart its TypeScript service after clearing.`,
+            'If "tstogd watch" is running, stop it first.',
         );
         process.exit(1);
       }
 
       const cacheFile = join(cacheDir, 'cache.json');
       const problem = whyNotCleared(cacheFile);
-      const remaining = leftovers(cacheDir);
-      if (problem || remaining.length > 0) {
+      if (problem) {
         console.error(
-          `Cache was not fully cleared: ${cacheDir}` +
-            (problem ? `\n${cacheFile}: ${problem}.` : '') +
-            (remaining.length > 0
-              ? `\nCould not remove: ${remaining.join(', ')}`
-              : '') +
-            `\nUsually a process is holding these files open (IDE, watcher);` +
-            ` less often one rewrote the cache right after the clear.` +
-            `\nRestart your IDE's TypeScript service and try again.`,
+          `Cache was not cleared: ${cacheDir}\n${cacheFile}: ${problem}.\n` +
+            'Another process may have the file open, or wrote it again right after. ' +
+            'If "tstogd watch" is running, stop it and try again.',
         );
         process.exit(1);
       }

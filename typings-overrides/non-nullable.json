@@ -10,6 +10,7 @@
   "BitMap": ["convert_to_image"],
   "BoxContainer": ["add_spacer"],
   "CallbackTweener": ["set_delay"],
+  "CanvasItem": ["get_world_2d"],
   "ColorPickerButton": ["get_picker", "get_popup"],
   "ConfirmationDialog": ["get_cancel_button"],
   "Crypto": ["generate_rsa", "generate_self_signed_certificate"],
@@ -57,6 +58,7 @@
   "Mesh": ["create_convex_shape", "create_placeholder", "create_trimesh_shape"],
   "MethodTweener": ["set_delay", "set_ease", "set_trans"],
   "Node": ["create_tween", "get_tree", "get_viewport", "get_window"],
+  "Node3D": ["get_world_3d"],
   "OptionButton": ["get_popup"],
   "PackedScene": ["get_state"],
   "PhysicsRayQueryParameters2D": ["create"],
@@ -113,5 +115,7 @@
     "tween_subtween"
   ],
   "VideoStream": ["_instantiate_playback"],
-  "Viewport": ["find_world_2d", "find_world_3d", "get_texture"]
+  "Viewport": ["find_world_2d", "find_world_3d", "get_texture"],
+  "World2D": ["direct_space_state"],
+  "World3D": ["direct_space_state"]
 }

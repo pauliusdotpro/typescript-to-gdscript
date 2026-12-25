@@ -3,6 +3,7 @@
 
 /** Occludes light cast by a Light2D, casting shadows. */
 declare class LightOccluder2D extends Node2D {
+  private __is_LightOccluder2D: true;
   /** The {@link OccluderPolygon2D} used to compute the shadow. */
   occluder: OccluderPolygon2D | null;
   /**

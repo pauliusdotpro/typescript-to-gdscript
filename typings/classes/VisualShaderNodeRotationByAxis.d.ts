@@ -3,6 +3,7 @@
 
 /** A visual shader node that modifies the rotation of the object using a rotation matrix. */
 declare class VisualShaderNodeRotationByAxis extends VisualShaderNode {
+  private __is_VisualShaderNodeRotationByAxis: true;
 }
 
 declare namespace VisualShaderNodeRotationByAxis {

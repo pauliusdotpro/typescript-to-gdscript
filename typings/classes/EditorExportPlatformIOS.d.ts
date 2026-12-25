@@ -3,6 +3,7 @@
 
 /** Exporter for iOS. */
 declare class EditorExportPlatformIOS extends EditorExportPlatformAppleEmbedded {
+  private __is_EditorExportPlatformIOS: true;
   /**
    * Additional data added to the root `<dict>` section of the Info.plist (https://developer.apple.com/documentation/bundleresources/information_property_list) file. The value should be an XML section with pairs of key-value elements, e.g.:
    */

@@ -3,6 +3,7 @@
 
 /** Directional light from a distance, as from the Sun. */
 declare class DirectionalLight3D extends Light3D {
+  private __is_DirectionalLight3D: true;
   /**
    * If `true`, shadow detail is sacrificed in exchange for smoother transitions between splits. Enabling shadow blend splitting also has a moderate performance cost. This is ignored when {@link directional_shadow_mode} is {@link SHADOW_ORTHOGONAL}.
    */

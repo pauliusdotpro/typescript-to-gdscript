@@ -3,6 +3,7 @@
 
 /** Importer for Blender's `.blend` scene file format. */
 declare class EditorSceneFormatImporterBlend extends EditorSceneFormatImporter {
+  private __is_EditorSceneFormatImporterBlend: true;
 }
 
 declare namespace EditorSceneFormatImporterBlend {

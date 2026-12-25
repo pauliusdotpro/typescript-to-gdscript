@@ -3,6 +3,7 @@
 
 /** An input field for numbers. */
 declare class SpinBox extends Range {
+  private __is_SpinBox: true;
   /** Changes the alignment of the underlying {@link LineEdit}. */
   alignment: HorizontalAlignment;
   /**

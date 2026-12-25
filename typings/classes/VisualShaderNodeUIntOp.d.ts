@@ -3,6 +3,7 @@
 
 /** An unsigned integer scalar operator to be used within the visual shader graph. */
 declare class VisualShaderNodeUIntOp extends VisualShaderNode {
+  private __is_VisualShaderNodeUIntOp: true;
   /** An operator to be applied to the inputs. */
   operator: VisualShaderNodeUIntOp.Operator;
   set_operator(value: VisualShaderNodeUIntOp.Operator): void;

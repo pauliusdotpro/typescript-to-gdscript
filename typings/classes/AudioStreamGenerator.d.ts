@@ -3,6 +3,7 @@
 
 /** An audio stream with utilities for procedural sound generation. */
 declare class AudioStreamGenerator extends AudioStream {
+  private __is_AudioStreamGenerator: true;
   /**
    * The length of the buffer to generate (in seconds). Lower values result in less latency, but require the script to generate audio data faster, resulting in increased CPU usage and more risk for audio cracking if the CPU can't keep up.
    */

@@ -3,6 +3,7 @@
 
 /** Plugin to control and modifying the process of importing a scene. */
 declare class EditorScenePostImportPlugin extends RefCounted {
+  private __is_EditorScenePostImportPlugin: true;
   /**
    * Override to add general import options. These will appear in the main import dock on the editor. Add options via {@link add_import_option} and {@link add_import_option_advanced}.
    */

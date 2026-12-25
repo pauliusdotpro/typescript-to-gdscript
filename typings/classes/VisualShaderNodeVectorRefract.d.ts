@@ -5,6 +5,7 @@
  * Returns the vector that points in the direction of refraction. For use within the visual shader graph.
  */
 declare class VisualShaderNodeVectorRefract extends VisualShaderNodeVectorBase {
+  private __is_VisualShaderNodeVectorRefract: true;
 }
 
 declare namespace VisualShaderNodeVectorRefract {

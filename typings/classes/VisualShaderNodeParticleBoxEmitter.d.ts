@@ -3,6 +3,7 @@
 
 /** A visual shader node that makes particles emitted in a box shape. */
 declare class VisualShaderNodeParticleBoxEmitter extends VisualShaderNodeParticleEmitter {
+  private __is_VisualShaderNodeParticleBoxEmitter: true;
 }
 
 declare namespace VisualShaderNodeParticleBoxEmitter {

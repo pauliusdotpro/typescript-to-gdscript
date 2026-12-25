@@ -3,6 +3,7 @@
 
 /** Represents the output ports of a {@link VisualShaderGroup} within its graph. */
 declare class VisualShaderNodeGroupOutput extends VisualShaderNode {
+  private __is_VisualShaderNodeGroupOutput: true;
 }
 
 declare namespace VisualShaderNodeGroupOutput {

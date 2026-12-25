@@ -3,6 +3,7 @@
 
 /** Object for storing the queries bounded2d result data. */
 declare class OpenXRSpatialComponentBounded2DList extends OpenXRSpatialComponentData {
+  private __is_OpenXRSpatialComponentBounded2DList: true;
   /** Returns the center of our bounding rectangle for the entity at this `index`. */
   get_center_pose(index: int): Transform3D;
   /** Returns the size of our bounding rectangle for the entity at this `index`. */

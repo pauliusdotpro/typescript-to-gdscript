@@ -3,6 +3,7 @@
 
 /** Defines a binding between an {@link OpenXRAction} and an XR input or output. */
 declare class OpenXRIPBinding extends Resource {
+  private __is_OpenXRIPBinding: true;
   /** {@link OpenXRAction} that is bound to {@link binding_path}. */
   action: OpenXRAction | null;
   /** Binding modifiers for this binding. */
@@ -13,7 +14,8 @@ declare class OpenXRIPBinding extends Resource {
    */
   binding_path: string;
   /** Paths that define the inputs or outputs bound on the device. */
-  paths: PackedStringArray;
+  get paths(): PackedStringArray;
+  set paths(value: PackedStringArray | Array<string>);
   set_action(value: OpenXRAction | null): void;
   get_action(): OpenXRAction | null;
   set_binding_modifiers(value: Array<unknown> | PackedByteArray | PackedColorArray | PackedFloat32Array | PackedFloat64Array | PackedInt32Array | PackedInt64Array | PackedStringArray | PackedVector2Array | PackedVector3Array | PackedVector4Array): void;

@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** A server interface for font management and text rendering. */
-declare class TextServer extends RefCounted {
+declare abstract class TextServer extends RefCounted {
+  private __is_TextServer: true;
   /**
    * Creates a new, empty font cache entry resource. To free the resulting resource, use the {@link free_rid} method.
    */

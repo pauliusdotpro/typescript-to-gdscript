@@ -291,16 +291,17 @@ declare interface Array<T = unknown> {
 declare interface ArrayConstructor {
   readonly prototype: Array<unknown>;
   <T>(): Array<T>;
-  <T>(...items: T[]): Array<T>;
-  <T>(from_: PackedByteArray): Array<T>;
-  <T>(from_: PackedColorArray): Array<T>;
-  <T>(from_: PackedFloat32Array): Array<T>;
-  <T>(from_: PackedFloat64Array): Array<T>;
-  <T>(from_: PackedInt32Array): Array<T>;
-  <T>(from_: PackedInt64Array): Array<T>;
-  <T>(from_: PackedStringArray): Array<T>;
-  <T>(from_: PackedVector2Array): Array<T>;
-  <T>(from_: PackedVector3Array): Array<T>;
-  <T>(from_: PackedVector4Array): Array<T>;
+  (from_: PackedByteArray): Array<int>;
+  (from_: PackedColorArray): Array<Color>;
+  (from_: PackedFloat32Array): Array<float>;
+  (from_: PackedFloat64Array): Array<float>;
+  (from_: PackedInt32Array): Array<int>;
+  (from_: PackedInt64Array): Array<int>;
+  (from_: PackedStringArray): Array<string>;
+  (from_: PackedVector2Array): Array<Vector2>;
+  (from_: PackedVector3Array): Array<Vector3>;
+  (from_: PackedVector4Array): Array<Vector4>;
+  <T>(from_: Array<T>): Array<T>;
+  <T>(base: Array<unknown>, type_: int, class_name: string, script: unknown): Array<T>;
 }
 declare var Array: ArrayConstructor;

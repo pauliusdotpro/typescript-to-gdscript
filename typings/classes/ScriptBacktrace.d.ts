@@ -3,6 +3,7 @@
 
 /** A captured backtrace of a specific script language. */
 declare class ScriptBacktrace extends RefCounted {
+  private __is_ScriptBacktrace: true;
   /**
    * Converts the backtrace to a {@link String}, where the entire string will be indented by `indent_all` number of spaces, and the individual stack frames will be additionally indented by `indent_frames` number of spaces.
    * **Note:** Calling {@link Object.to_string} on a {@link ScriptBacktrace} will produce the same output as calling {@link format} with all parameters left at their default values.

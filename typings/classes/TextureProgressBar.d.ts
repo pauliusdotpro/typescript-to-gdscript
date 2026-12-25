@@ -3,6 +3,7 @@
 
 /** Texture-based progress bar. Useful for loading screens and life or stamina bars. */
 declare class TextureProgressBar extends Range {
+  private __is_TextureProgressBar: true;
   /** The fill direction. See {@link FillMode} for possible values. */
   fill_mode: int;
   mouse_filter: Control.MouseFilter;

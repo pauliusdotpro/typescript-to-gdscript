@@ -3,6 +3,7 @@
 
 /** Base class for XR interface extensions (plugins). */
 declare class XRInterfaceExtension extends XRInterface {
+  private __is_XRInterfaceExtension: true;
   /** Called if interface is active and queues have been submitted. */
   _end_frame(): void;
   /** Return `true` if anchor detection is enabled for this interface. */

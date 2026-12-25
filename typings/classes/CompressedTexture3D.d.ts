@@ -3,6 +3,7 @@
 
 /** Texture with 3 dimensions, optionally compressed. */
 declare class CompressedTexture3D extends Texture3D {
+  private __is_CompressedTexture3D: true;
   /** The {@link CompressedTexture3D}'s file path to a `.ctex3d` file. */
   load_path: string;
   get_load_path(): string;

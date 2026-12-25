@@ -3,6 +3,7 @@
 
 /** A node used to override global shader parameters' values in a scene. */
 declare class ShaderGlobalsOverride extends Node {
+  private __is_ShaderGlobalsOverride: true;
 }
 
 declare namespace ShaderGlobalsOverride {

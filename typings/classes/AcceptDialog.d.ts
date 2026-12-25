@@ -3,6 +3,7 @@
 
 /** A base dialog used for user notification. */
 declare class AcceptDialog extends Window {
+  private __is_AcceptDialog: true;
   /** Sets autowrapping for the text in the dialog. */
   dialog_autowrap: boolean;
   /**

@@ -3,6 +3,7 @@
 
 /** Adds a band-pass filter to an audio bus. */
 declare class AudioEffectBandPassFilter extends AudioEffectFilter {
+  private __is_AudioEffectBandPassFilter: true;
 }
 
 declare namespace AudioEffectBandPassFilter {

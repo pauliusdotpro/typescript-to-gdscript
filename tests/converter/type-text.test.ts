@@ -1,5 +1,5 @@
-import { describe, it, expect, afterEach } from 'vitest';
-import ts from 'typescript';
+import { describe, it, expect, afterEach } from 'bun:test';
+import * as ts from '../../src/typescript/index.ts';
 import { mkdtempSync, writeFileSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
@@ -30,7 +30,7 @@ describe('GD to TS: publicEnumTypeText', () => {
       noLib: true,
       types: [],
     });
-    const checker = program.getTypeChecker();
+    const checker = ts.getTypeChecker(program);
     const sf = program.getSourceFile(tsPath)!;
     return { dir, program, checker, sf };
   }
@@ -135,11 +135,8 @@ declare namespace _GDNativeEnums._myClass {
         types: [],
       },
     );
-    const checkSf = checkProgram.getSourceFile(checkPath)!;
-    const diags = checkProgram.getSemanticDiagnostics(checkSf);
-    expect(
-      diags.map((d) => ts.flattenDiagnosticMessageText(d.messageText, ' ')),
-    ).toEqual([]);
+    const diags = checkProgram.getSemanticDiagnostics(checkPath);
+    expect(diags.map((d) => ts.flattenDiagnosticMessage(d, ' '))).toEqual([]);
   });
 
   it('does not rewrite when _GDNativeEnums resolves to a user namespace', () => {

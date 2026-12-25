@@ -3,6 +3,7 @@
 
 /** An input field for single-line text. */
 declare class LineEdit extends Control {
+  private __is_LineEdit: true;
   /** The text's horizontal alignment. */
   alignment: HorizontalAlignment;
   /**

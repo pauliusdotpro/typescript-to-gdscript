@@ -3,6 +3,7 @@
 
 /** Holds a pattern to be copied from or pasted into {@link TileMap}s. */
 declare class TileMapPattern extends Resource {
+  private __is_TileMapPattern: true;
   /** Returns the tile alternative ID of the cell at `coords`. */
   get_cell_alternative_tile(coords: Vector2i | Vector2): int;
   /** Returns the tile atlas coordinates ID of the cell at `coords`. */

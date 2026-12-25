@@ -1,31 +1,22 @@
-import ts from 'typescript';
-import {
-  effectiveNode,
-  isDelimitedSlot,
-  isSourceGrouped,
-} from './effective-parent.ts';
+import * as ts from '../../typescript/index.ts';
+import { atom, infix, opaque, type GdExpr } from './precedence.ts';
 import type { TransformerDelegate } from './transformer-types.ts';
 
 /**
- * Template literal -> string concatenation.
- *
- * One token in TypeScript, a chain of `+` here, so it is grouped wherever the
- * code around it could take one piece of the chain: in
- * `"a" + str(x) + "b".to_upper()` only the last piece would be upper-cased.
+ * Template literal -> string concatenation. One token becomes a `+` chain, so
+ * it is grouped next to any operator, needed or not, to stay visible as one.
  */
 export function emitTemplateExpression(
   t: TransformerDelegate,
   node: ts.TemplateExpression,
-): string {
-  let result = `"${t.escapeGdString(node.head.text)}"`;
+): GdExpr {
+  let result = atom(t.emitStringLiteral(node.head));
   for (const span of node.templateSpans) {
-    const expr = t.emitExpression(span.expression);
-    result += ` + str(${expr})`;
+    const value = atom(`str(${t.emitExpression(span.expression)})`);
+    result = infix('+', result, value);
     if (span.literal.text) {
-      result += ` + "${t.escapeGdString(span.literal.text)}"`;
+      result = infix('+', result, atom(t.emitStringLiteral(span.literal)));
     }
   }
-  return isDelimitedSlot(effectiveNode(node)) || isSourceGrouped(node)
-    ? result
-    : `(${result})`;
+  return opaque(result.text);
 }

@@ -3,6 +3,7 @@
 
 /** A 1D texture where the red, green, and blue color channels correspond to points on 3 curves. */
 declare class CurveXYZTexture extends Texture2D {
+  private __is_CurveXYZTexture: true;
   /** The {@link Curve} that is rendered onto the texture's red channel. Should be a unit {@link Curve}. */
   curve_x: Curve | null;
   /**

@@ -3,6 +3,7 @@
 
 /** Meta class for playing back audio. */
 declare class AudioStreamPlayback extends RefCounted {
+  private __is_AudioStreamPlayback: true;
   /**
    * Overridable method. Should return how many times this audio stream has looped. Most built-in playbacks always return `0`.
    */
@@ -61,7 +62,7 @@ declare class AudioStreamPlayback extends RefCounted {
   /**
    * Associates {@link AudioSamplePlayback} to this {@link AudioStreamPlayback} for playing back the audio sample of this stream.
    */
-  set_sample_playback(playback_sample: AudioSamplePlayback): void;
+  set_sample_playback(playback_sample: AudioSamplePlayback | null): void;
   /** Starts the stream from the given `from_pos`, in seconds. */
   start(from_pos?: float): void;
   /** Stops the stream. */

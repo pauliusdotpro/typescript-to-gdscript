@@ -3,6 +3,7 @@
 
 /** A wrapper class for an ENetHost (http://enet.bespin.org/group__host.html). */
 declare class ENetConnection extends RefCounted {
+  private __is_ENetConnection: true;
   /** Adjusts the bandwidth limits of a host. */
   bandwidth_limit(in_bandwidth?: int, out_bandwidth?: int): void;
   /**
@@ -38,7 +39,7 @@ declare class ENetConnection extends RefCounted {
   /**
    * Configure this ENetHost to use the custom Godot extension allowing DTLS encryption for ENet clients. Call this before {@link connect_to_host} to have ENet connect using DTLS validating the server certificate against `hostname`. You can pass the optional `client_options` parameter to customize the trusted certification authorities, or disable the common name verification. See {@link TLSOptions.client} and {@link TLSOptions.client_unsafe}.
    */
-  dtls_client_setup(hostname: string | NodePath, client_options?: TLSOptions): Error;
+  dtls_client_setup(hostname: string | NodePath, client_options?: TLSOptions | null): Error;
   /**
    * Configure this ENetHost to use the custom Godot extension allowing DTLS encryption for ENet servers. Call this right after {@link create_host_bound} to have ENet expect peers to connect using DTLS. See {@link TLSOptions.server}.
    */

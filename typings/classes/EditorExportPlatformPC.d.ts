@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** Base class for the desktop platform exporter (Windows and Linux/BSD). */
-declare class EditorExportPlatformPC extends EditorExportPlatform {
+declare abstract class EditorExportPlatformPC extends EditorExportPlatform {
+  private __is_EditorExportPlatformPC: true;
 }
 
 declare namespace EditorExportPlatformPC {

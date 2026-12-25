@@ -3,6 +3,7 @@
 
 /** The built-in GPU-based lightmapper for use with {@link LightmapGI}. */
 declare class LightmapperRD extends Lightmapper {
+  private __is_LightmapperRD: true;
 }
 
 declare namespace LightmapperRD {

@@ -3,6 +3,7 @@
 
 /** Exposes a 2D atlas texture as a set of tiles for a {@link TileSet} resource. */
 declare class TileSetAtlasSource extends TileSetSource {
+  private __is_TileSetAtlasSource: true;
   /** Margins, in pixels, to offset the origin of the grid in the texture. */
   margins: Vector2i;
   /** Separation, in pixels, between each tile texture region of the grid. */

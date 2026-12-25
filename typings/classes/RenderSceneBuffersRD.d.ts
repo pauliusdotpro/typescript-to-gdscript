@@ -3,6 +3,7 @@
 
 /** Render scene buffer implementation for the RenderingDevice based renderers. */
 declare class RenderSceneBuffersRD extends RenderSceneBuffers {
+  private __is_RenderSceneBuffersRD: true;
   /** Frees all buffers related to this context. */
   clear_context(context: string): void;
   /**

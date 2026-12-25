@@ -3,6 +3,7 @@
 
 /** Extrudes a 2D polygon shape to create a 3D mesh. */
 declare class CSGPolygon3D extends CSGPrimitive3D {
+  private __is_CSGPolygon3D: true;
   /** When {@link mode} is {@link MODE_DEPTH}, the depth of the extrusion. */
   depth: float;
   /**
@@ -53,7 +54,8 @@ declare class CSGPolygon3D extends CSGPrimitive3D {
    * The point array that defines the 2D polygon that is extruded. This can be a convex or concave polygon with 3 or more points. The polygon must *not* have any intersecting edges. Otherwise, triangulation will fail and no mesh will be generated.
    * **Note:** If only 1 or 2 points are defined in {@link polygon}, no mesh will be generated.
    */
-  polygon: PackedVector2Array;
+  get polygon(): PackedVector2Array;
+  set polygon(value: PackedVector2Array | Array<Vector2>);
   /** If `true`, applies smooth shading to the extrusions. */
   smooth_faces: boolean;
   /**

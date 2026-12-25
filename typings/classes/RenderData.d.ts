@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** Abstract render data object, holds frame data related to rendering a single frame of a viewport. */
-declare class RenderData extends GodotObject {
+declare abstract class RenderData extends GodotObject {
+  private __is_RenderData: true;
   /**
    * Returns the {@link RID} of the camera attributes object in the {@link RenderingServer} being used to render this viewport.
    */

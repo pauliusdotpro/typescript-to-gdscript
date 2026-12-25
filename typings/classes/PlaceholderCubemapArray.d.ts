@@ -3,6 +3,7 @@
 
 /** A {@link CubemapArray} without image data. */
 declare class PlaceholderCubemapArray extends PlaceholderTextureLayered {
+  private __is_PlaceholderCubemapArray: true;
 }
 
 declare namespace PlaceholderCubemapArray {

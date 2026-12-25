@@ -3,6 +3,7 @@
 
 /** A 2D texture uniform array to be used within the visual shader graph. */
 declare class VisualShaderNodeTexture2DArray extends VisualShaderNodeSample3D {
+  private __is_VisualShaderNodeTexture2DArray: true;
   /**
    * A source texture array. Used if {@link VisualShaderNodeSample3D.source} is set to {@link VisualShaderNodeSample3D.SOURCE_TEXTURE}.
    */

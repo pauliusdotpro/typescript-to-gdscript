@@ -3,6 +3,14 @@
 
 /** Container for parsed source geometry data used in navigation mesh baking. */
 declare class NavigationMeshSourceGeometryData3D extends Resource {
+  private __is_NavigationMeshSourceGeometryData3D: true;
+  /** An internal property, not documented by Godot. */
+  vertices: PackedVector3Array;
+  /** An internal property, not documented by Godot. */
+  indices: PackedInt32Array;
+  /** An internal property, not documented by Godot. */
+  projected_obstructions: Array<unknown>;
+
   /**
    * Adds an array of vertex positions to the geometry data for navigation mesh baking to form triangulated faces. For each face the array must have three vertex positions in clockwise winding order. Since {@link NavigationMesh} resources have no transform, all vertex positions need to be offset by the node's transform using `xform`.
    */

@@ -3,34 +3,35 @@
 
 /** Library of meshes. */
 declare class MeshLibrary extends Resource {
+  private __is_MeshLibrary: true;
   /**
    * The item's category. Used to organize meshes in the {@link GridMap} editor. A category can include `/` as a delimiter to create subcategories.
    */
-  'item/{index}/category': string;
+  [key: `item/${number}/category`]: string;
   /**
    * The item's mesh. Used by other parts of the engine (e.g. {@link GridMap}, which displays them in a 3D tile).
    */
-  'item/{index}/mesh': Mesh | null;
+  [key: `item/${number}/mesh`]: Mesh | null;
   /** The shadow casting mode used by the item's mesh. See {@link RenderingServer.ShadowCastingSetting}. */
-  'item/{index}/mesh_cast_shadow': int;
+  [key: `item/${number}/mesh_cast_shadow`]: int;
   /** The transform to apply to the item's mesh. */
-  'item/{index}/mesh_transform': Transform3D;
+  [key: `item/${number}/mesh_transform`]: Transform3D;
   /**
    * The item's name, shown in the editor. It can also be used to look up the item later using {@link MeshLibrary.find_item_by_name}.
    */
-  'item/{index}/name': string;
+  [key: `item/${number}/name`]: string;
   /** The item's navigation layers bitmask. */
-  'item/{index}/navigation_layers': int;
+  [key: `item/${number}/navigation_layers`]: int;
   /** The item's navigation mesh. */
-  'item/{index}/navigation_mesh': NavigationMesh | null;
+  [key: `item/${number}/navigation_mesh`]: NavigationMesh | null;
   /** The transform to apply to the item's navigation mesh. */
-  'item/{index}/navigation_mesh_transform': Transform3D;
+  [key: `item/${number}/navigation_mesh_transform`]: Transform3D;
   /** The texture to use as the item's preview icon in the editor. */
-  'item/{index}/preview': Texture2D | null;
+  [key: `item/${number}/preview`]: Texture2D | null;
   /**
    * The item's collision shapes. The array should consist of {@link Shape3D} objects, each followed by a {@link Transform3D} that will be applied to it. For shapes that should not have a transform, use {@link Transform3D.IDENTITY}.
    */
-  'item/{index}/shapes': Array<unknown>;
+  [key: `item/${number}/shapes`]: Array<unknown>;
 
   /** Clears the library. */
   clear(): void;
@@ -79,7 +80,7 @@ declare class MeshLibrary extends Resource {
    */
   set_item_category(id: int, category: string): void;
   /** Sets the item's mesh. */
-  set_item_mesh(id: int, mesh: Mesh): void;
+  set_item_mesh(id: int, mesh: Mesh | null): void;
   /** Sets the item's shadow casting mode to `shadow_casting_setting`. */
   set_item_mesh_cast_shadow(id: int, shadow_casting_setting: RenderingServer.ShadowCastingSetting): void;
   /** Sets the transform to apply to the item's mesh. */
@@ -92,11 +93,11 @@ declare class MeshLibrary extends Resource {
   /** Sets the item's navigation layers bitmask. */
   set_item_navigation_layers(id: int, navigation_layers: int): void;
   /** Sets the item's navigation mesh. */
-  set_item_navigation_mesh(id: int, navigation_mesh: NavigationMesh): void;
+  set_item_navigation_mesh(id: int, navigation_mesh: NavigationMesh | null): void;
   /** Sets the transform to apply to the item's navigation mesh. */
   set_item_navigation_mesh_transform(id: int, navigation_mesh: Transform3D | Projection): void;
   /** Sets a texture to use as the item's preview icon in the editor. */
-  set_item_preview(id: int, texture: Texture2D): void;
+  set_item_preview(id: int, texture: Texture2D | null): void;
   /**
    * Sets an item's collision shapes.
    * The array should consist of {@link Shape3D} objects, each followed by a {@link Transform3D} that will be applied to it. For shapes that should not have a transform, use {@link Transform3D.IDENTITY}.

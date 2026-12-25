@@ -3,6 +3,7 @@
 
 /** Represents a straight ribbon-shaped {@link PrimitiveMesh} with variable width. */
 declare class RibbonTrailMesh extends PrimitiveMesh {
+  private __is_RibbonTrailMesh: true;
   /**
    * Determines the size of the ribbon along its length. The size of a particular section segment is obtained by multiplying the baseline {@link size} by the value of this curve at the given distance. For values smaller than `0`, the faces will be inverted. Should be a unit {@link Curve}.
    */

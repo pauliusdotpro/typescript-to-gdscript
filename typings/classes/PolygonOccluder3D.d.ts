@@ -3,11 +3,13 @@
 
 /** Flat 2D polygon shape for use with occlusion culling in {@link OccluderInstance3D}. */
 declare class PolygonOccluder3D extends Occluder3D {
+  private __is_PolygonOccluder3D: true;
   /**
    * The polygon to use for occlusion culling. The polygon can be convex or concave, but it should have as few points as possible to maximize performance.
    * The polygon must *not* have intersecting lines. Otherwise, triangulation will fail (with an error message printed).
    */
-  polygon: PackedVector2Array;
+  get polygon(): PackedVector2Array;
+  set polygon(value: PackedVector2Array | Array<Vector2>);
   set_polygon(value: PackedVector2Array | Array<unknown>): void;
   get_polygon(): PackedVector2Array;
 }

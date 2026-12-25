@@ -3,6 +3,7 @@
 
 /** Contains functions to modify texture coordinates (`uv`) to be used within the visual shader graph. */
 declare class VisualShaderNodeUVFunc extends VisualShaderNode {
+  private __is_VisualShaderNodeUVFunc: true;
   /** A function to be applied to the texture coordinates. */
   function: VisualShaderNodeUVFunc.Function;
   set_function(value: VisualShaderNodeUVFunc.Function): void;

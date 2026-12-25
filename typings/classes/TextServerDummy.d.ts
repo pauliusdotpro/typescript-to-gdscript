@@ -3,6 +3,7 @@
 
 /** A dummy text server that can't render text or manage fonts. */
 declare class TextServerDummy extends TextServerExtension {
+  private __is_TextServerDummy: true;
 }
 
 declare namespace TextServerDummy {

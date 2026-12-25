@@ -5,26 +5,37 @@
  * SPIR-V intermediate representation as part of an {@link RDShaderFile} (used by {@link RenderingDevice}).
  */
 declare class RDShaderSPIRV extends Resource {
+  private __is_RDShaderSPIRV: true;
   /** The SPIR-V bytecode for the any hit shader stage. */
-  bytecode_any_hit: PackedByteArray;
+  get bytecode_any_hit(): PackedByteArray;
+  set bytecode_any_hit(value: PackedByteArray | Array<int>);
   /** The SPIR-V bytecode for the closest hit shader stage. */
-  bytecode_closest_hit: PackedByteArray;
+  get bytecode_closest_hit(): PackedByteArray;
+  set bytecode_closest_hit(value: PackedByteArray | Array<int>);
   /** The SPIR-V bytecode for the compute shader stage. */
-  bytecode_compute: PackedByteArray;
+  get bytecode_compute(): PackedByteArray;
+  set bytecode_compute(value: PackedByteArray | Array<int>);
   /** The SPIR-V bytecode for the fragment shader stage. */
-  bytecode_fragment: PackedByteArray;
+  get bytecode_fragment(): PackedByteArray;
+  set bytecode_fragment(value: PackedByteArray | Array<int>);
   /** The SPIR-V bytecode for the intersection shader stage. */
-  bytecode_intersection: PackedByteArray;
+  get bytecode_intersection(): PackedByteArray;
+  set bytecode_intersection(value: PackedByteArray | Array<int>);
   /** The SPIR-V bytecode for the miss shader stage. */
-  bytecode_miss: PackedByteArray;
+  get bytecode_miss(): PackedByteArray;
+  set bytecode_miss(value: PackedByteArray | Array<int>);
   /** The SPIR-V bytecode for the ray generation shader stage. */
-  bytecode_raygen: PackedByteArray;
+  get bytecode_raygen(): PackedByteArray;
+  set bytecode_raygen(value: PackedByteArray | Array<int>);
   /** The SPIR-V bytecode for the tessellation control shader stage. */
-  bytecode_tesselation_control: PackedByteArray;
+  get bytecode_tesselation_control(): PackedByteArray;
+  set bytecode_tesselation_control(value: PackedByteArray | Array<int>);
   /** The SPIR-V bytecode for the tessellation evaluation shader stage. */
-  bytecode_tesselation_evaluation: PackedByteArray;
+  get bytecode_tesselation_evaluation(): PackedByteArray;
+  set bytecode_tesselation_evaluation(value: PackedByteArray | Array<int>);
   /** The SPIR-V bytecode for the vertex shader stage. */
-  bytecode_vertex: PackedByteArray;
+  get bytecode_vertex(): PackedByteArray;
+  set bytecode_vertex(value: PackedByteArray | Array<int>);
   /**
    * The compilation error message for the any hit shader stage (set by the SPIR-V compiler and Godot). If empty, shader compilation was successful.
    */

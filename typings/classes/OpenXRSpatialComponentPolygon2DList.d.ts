@@ -3,6 +3,7 @@
 
 /** Object for storing the queries polygon2d result data. */
 declare class OpenXRSpatialComponentPolygon2DList extends OpenXRSpatialComponentData {
+  private __is_OpenXRSpatialComponentPolygon2DList: true;
   /** Returns the transform for positioning our polygon for the entity at this `index`. */
   get_transform(index: int): Transform3D;
   /** Returns the polygon vertices for the entity at this `index`. */

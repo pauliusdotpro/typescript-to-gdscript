@@ -16,7 +16,7 @@ The usual sign that you do: TypeScript says a class or method doesn't exist, but
 You need your Godot's source tree, the one you build the engine from. Generate the typings into a folder of your project, outside `node_modules` so they survive a reinstall:
 
 ```bash
-npx tstogd generate-gdscript-global-typings \
+npx --no tstogd generate-gdscript-global-typings \
   --output-dir _godot-typings \
   --godot-source /path/to/your-godot
 ```
@@ -55,7 +55,7 @@ Run step 1 again whenever you rebuild Godot with new or changed classes. After a
 The class docs don't always say what TypeScript needs. Some methods always return a concrete type but are documented with a base class, and some never return `null`. The package fixes these with a set of overrides, and you can add your own with `--override-dir`:
 
 ```bash
-npx tstogd generate-gdscript-global-typings \
+npx --no tstogd generate-gdscript-global-typings \
   --output-dir _godot-typings \
   --override-dir my-overrides \
   --godot-source /path/to/your-godot
@@ -85,7 +85,7 @@ It can also hold a `non-nullable.json` that lists methods which never return `nu
 The [GDScript migration](/typescript-to-gdscript/guide/migrating-from-gdscript/) uses the bundled class list to understand your scripts. If they use classes from your build, pass the registry you generated:
 
 ```bash
-npx tstogd initial-convert-gd-to-ts --registry _godot-typings/godot-class-registry.json
+npx --no tstogd initial-convert-gd-to-ts --registry _godot-typings/godot-class-registry.json
 ```
 
 ## Details

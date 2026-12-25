@@ -5,11 +5,10 @@
  *
  * Every fixture goes into one throwaway project and the pipeline runs once,
  * so fixtures can reference each other (by `class_name` or `preload`) the
- * way addons in a real project do, and the file stays well inside vitest's
- * worker RPC timeout.
+ * way addons in a real project do, and the file stays fast.
  */
 
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll } from 'bun:test';
 import { readFileSync, readdirSync, existsSync, rmSync } from 'fs';
 import { join } from 'path';
 import { generateAddonTypings } from '../../src/typings/addons.js';
@@ -39,8 +38,8 @@ beforeAll(() => {
   outputDir = project.outputDir;
   diagnostics = generateAddonTypings(project).diagnostics;
   // The whole pipeline runs here, several TypeScript programs over every
-  // fixture. Under full-suite load that outlasts vitest's 10 s default for
-  // hooks, which fails the file with every test skipped.
+  // fixture. Under full-suite load that can outlast the default timeout,
+  // which fails every test in the file.
 }, 120_000);
 
 afterAll(() => {

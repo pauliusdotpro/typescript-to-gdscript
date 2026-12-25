@@ -3,6 +3,7 @@
 
 /** An optionally compressed {@link CubemapArray}. */
 declare class CompressedCubemapArray extends CompressedTextureLayered {
+  private __is_CompressedCubemapArray: true;
 }
 
 declare namespace CompressedCubemapArray {

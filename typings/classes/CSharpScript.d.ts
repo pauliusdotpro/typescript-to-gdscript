@@ -5,6 +5,7 @@
  * A script implemented in the C# programming language, saved with the `.cs` extension (Mono-enabled builds only).
  */
 declare class CSharpScript extends Script {
+  private __is_CSharpScript: true;
   /** Returns a new instance of the script. */
   new(...args: any[]): unknown;
 }

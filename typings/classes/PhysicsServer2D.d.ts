@@ -324,7 +324,7 @@ declare interface PhysicsServer2D extends GodotObject {
   /**
    * Returns `true` if a collision would result from moving the body along a motion vector from a given point in space. See {@link PhysicsTestMotionParameters2D} for the available motion parameters. Optionally a {@link PhysicsTestMotionResult2D} object can be passed, which will be used to store the information about the resulting collision.
    */
-  body_test_motion(body: RID, parameters: PhysicsTestMotionParameters2D, result?: PhysicsTestMotionResult2D): boolean;
+  body_test_motion(body: RID, parameters: PhysicsTestMotionParameters2D, result?: PhysicsTestMotionResult2D | null): boolean;
   /**
    * Creates a 2D capsule shape in the physics server, and returns the {@link RID} that identifies it. Use {@link shape_set_data} to set the capsule's height and radius.
    */

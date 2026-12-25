@@ -3,6 +3,7 @@
 
 /** A control used to edit properties of an object. */
 declare class EditorInspector extends ScrollContainer {
+  private __is_EditorInspector: true;
   draw_focus_border: boolean;
   focus_mode: Control.FocusMode;
   follow_focus: boolean;
@@ -13,7 +14,7 @@ declare class EditorInspector extends ScrollContainer {
   /**
    * Creates an inspector with the same configuration as the one used in the editor's Inspector dock. When passing a {@link LineEdit} into `filter_line_edit`, the inspector will filter its properties based on {@link LineEdit.text} whenever {@link LineEdit.text_changed} is emitted.
    */
-  static create_default_inspector(filter_line_edit?: LineEdit): EditorInspector | null;
+  static create_default_inspector(filter_line_edit?: LineEdit | null): EditorInspector | null;
   /**
    * Shows the properties of the given `object` in this inspector for editing. To clear the inspector, call this method with `null`.
    * **Note:** If you want to edit an object in the editor's main inspector, use the `edit_*` methods in {@link EditorInterface} instead.

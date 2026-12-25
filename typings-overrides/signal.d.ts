@@ -7,7 +7,7 @@
  * callable does not need the widening — `CallableFunction.bind` returns
  * a proper function type with the bound arguments removed.
  */
-declare class Signal<T extends any[] = any[]> {
+declare abstract class Signal<T extends any[] = any[]> {
   emit(...args: T): void;
   /**
    * `flags` takes `Object.ConnectFlags` values (`CONNECT_ONE_SHOT`,

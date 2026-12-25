@@ -3,6 +3,7 @@
 
 /** A 3D box shape used for physics collision. */
 declare class BoxShape3D extends Shape3D {
+  private __is_BoxShape3D: true;
   /** The box's width, height and depth. */
   size: Vector3;
   set_size(value: Vector3 | Vector3i): void;

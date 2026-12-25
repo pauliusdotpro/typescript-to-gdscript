@@ -1,9 +1,9 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'bun:test';
 import { readFileSync } from 'fs';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
-import { createBrowserConverter } from '../../src/browser/index.js';
-import { readTypingsBundle } from '../../src/browser/read-typings.js';
+import { createBrowserConverter } from '../../src/browser/index.ts';
+import { readTypingsBundle } from '../../src/browser/read-typings.ts';
 
 /**
  * `SYNTAX.md` ships in the npm package for AI agents. To stay short, its

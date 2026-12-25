@@ -3,6 +3,7 @@
 
 /** Provides a low-level interface for creating parsers for XML files. */
 declare class XMLParser extends RefCounted {
+  private __is_XMLParser: true;
   /**
    * Returns the number of attributes in the currently parsed element.
    * **Note:** If this method is used while the currently parsed node is not {@link NODE_ELEMENT} or {@link NODE_ELEMENT_END}, this count will not be updated and will still reflect the last element.

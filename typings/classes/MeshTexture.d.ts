@@ -3,6 +3,7 @@
 
 /** Simple texture that uses a mesh to draw itself. */
 declare class MeshTexture extends Texture2D {
+  private __is_MeshTexture: true;
   /** Sets the base texture that the Mesh will use to draw. */
   base_texture: Texture2D | null;
   /** Sets the size of the image, needed for reference. */

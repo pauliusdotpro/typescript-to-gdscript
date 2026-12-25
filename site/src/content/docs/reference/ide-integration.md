@@ -1,15 +1,17 @@
 ---
 title: 'IDE Integration'
-description: "hook up your editor — the TypeScript language service plugin for live diagnostics, and tstogd open-editor for Godot's external-editor integration."
+description: "hook up your editor — the language server for live diagnostics, and tstogd open-editor for Godot's external-editor integration."
 ---
 
-> Brief: hook up your editor — the TypeScript language service plugin for live diagnostics, and `tstogd open-editor` for Godot's external-editor integration.
+> Brief: hook up your editor — `tstogd lsp` for live diagnostics, and `tstogd open-editor` for Godot's external-editor integration.
 
-## TypeScript Language Service Plugin
+## `tstogd lsp`
 
-typescript-to-gdscript ships a TypeScript language service plugin that runs inside your IDE's tsserver and surfaces converter + Godot diagnostics as real TypeScript squiggles — including on **unsaved** buffer contents.
+A [language server](https://microsoft.github.io/language-server-protocol/) that reports what the converter and Godot say about the scripts open in your editor, including **unsaved** text. The editor starts it and talks to it over standard input and output. [Editor setup](/typescript-to-gdscript/guide/editor-setup/) has the configuration for each editor; the [CLI reference](/typescript-to-gdscript/reference/cli/#tstogd-lsp) lists the options.
 
-### Converter diagnostics surfaced
+It brings its own TypeScript, so it doesn't matter which version the editor uses.
+
+### Diagnostics
 
 - **Conversion errors** — unsupported TS features; `.gd` is NOT emitted:
   - `var` keyword (use `let` or `const`)
@@ -18,86 +20,80 @@ typescript-to-gdscript ships a TypeScript language service plugin that runs insi
   - Spread operator (`...`), destructuring
   - `yield`, `for...in`
   - Multiple classes per file
-  - Top-level statements outside classes
-- **Type errors** — `.gd` is still emitted, but the plugin reports them inline:
+  - Top-level statements outside classes and plain modules
+- **Type errors** — `.gd` is still emitted, but the editor shows them as errors:
   - `undefined` in function parameter type annotations
   - Argument that may be `undefined`
   - `||`/`&&` used as a non-boolean value
+  - A callback that takes fewer arguments than it is called with
+  - A value that doesn't fit its place in GDScript: a dictionary without types in a typed one, a number key in a dictionary with string keys
   - `x in y` where `y` is a value-type primitive (Vector2, Color, Transform2D, etc.), an array (`Array<T>`, `T[]`, a tuple, `Packed*Array`), a number, or a boolean — only a dictionary keeps `in`'s meaning; on an array use `.has(value)`
   - Call returning `Promise<T>` used as a value without `await` (assigned, passed as argument, returned, etc.) — GDScript has no Promise; an unawaited coroutine resolves to a `GDScriptFunctionState` at runtime
-- **Godot validation errors** (when Godot is available on `PATH`) — type mismatches, unknown functions/methods, parse errors in the generated GDScript. These fire asynchronously ~300–500ms after the converter diagnostics and are merged into the IDE's diagnostic list via an internal tsserver refresh.
+- **Godot validation errors** (once you ran `convert` or `watch` in the project, see [below](#when-it-runs-godot)) — type mismatches, unknown functions/methods, parse errors in the generated GDScript. They arrive about half a second after the last edit.
 
-Godot validation is enabled automatically when the Godot executable is found on the system (resolved via `resolveGodotPath()`). To disable it, set `disableGodotLint: true` in `tstogd.json`. Source maps are always generated for error remapping.
+All of them have the source `tstogd`, so you can filter them in the editor:
 
-### Enable it
+| Code    | Meaning                                         |
+| ------- | ----------------------------------------------- |
+| `90000` | converter `error` / `warning`, and Godot errors |
+| `90001` | converter `type-error`                          |
 
-Add to your project's `tsconfig.json` (added automatically on `tstogd init`):
+It checks the files that `convert` converts: `.ts` files below `tsDir` that `exclude` doesn't leave out, in the project of the nearest `tstogd.json`. One server covers any number of projects. An edit in one open script updates the others that use it.
+
+The server writes nothing to your project. Godot gets a copy of the script in the temp folder.
+
+### When it runs Godot
+
+Godot loads a script to check it, which runs the script's static initialisers and those of the scripts it preloads. Opening a file is enough for the language server to start, so it runs Godot only in projects where you have run `tstogd convert` or `tstogd watch` with the Godot check on. Until then the server's log has a line about it. tstogd keeps the list of these projects in your user settings: `%APPDATA%\tstogd\trusted-projects.json` on Windows, `~/.config/tstogd/trusted-projects.json` elsewhere, or in the folder the `TSTOGD_CONFIG_DIR` environment variable names. Delete a project's line to undo it.
+
+The server runs the Godot of `GODOT_PATH`, or `godot` on your `PATH`. The `godotPath` of `tstogd.json` belongs to the project, so it counts only if it is one of these two, or the one your last `convert` or `watch` ran. A program inside the repository or on a network share needs `GODOT_PATH`, because an update of the repository could replace it.
+
+This covers what the server does with a project. Which server your editor starts is up to its configuration: with `npx --no tstogd lsp` it is the one in the project's `node_modules`, which is code of the project. VS Code asks whether you trust the folder first; in other editors, use a global installation if you open projects you don't trust.
+
+The commands have no such limits: `convert`, `watch` and `validate-gd` run the `godotPath` they find and have Godot load the scripts. Look at a project before you use them in it.
+
+To turn the Godot check off, set `disableGodotLint: true` in `tstogd.json`, or start the server with `--no-godot` for your editor alone.
+
+If Godot crashes or hangs on a script, the first line of the file says so. A Godot that is missing is only noted in the server's log. The server never imports the project or changes Godot's class list; an error that only means that Godot hasn't seen a class yet is left out.
+
+### Errors of TypeScript that mean nothing here
+
+A few TypeScript diagnostics cannot mean anything in this dialect. `convert` and `watch` leave them out:
+
+- `TS2434` / `TS2435` — "Namespace must precede the class declaration"
+- `TS2449` — "Class used before its declaration"
+
+These come from the `export namespace Foo { ... }` + `export class Foo` merge that expresses enums and inner classes here.
+
+- `TS2377` — "Constructors for derived classes must contain a 'super' call"
+- `TS17009` — "'super' must be called before accessing 'this'"
+
+These two exist because a JavaScript object doesn't exist until the base constructor has run. Nothing here runs as JavaScript, and GDScript's `_init` has no such rule — `self` is live throughout, and the parent `_init` runs only if you call it. So **`super()` is optional in a constructor**; write it when you mean to run the parent's `_init`, leave it out when you don't. See [`super` calls](/typescript-to-gdscript/reference/transform-rules/#super-calls).
+
+- `TS2322` / `TS2345` about a missing key named like a dictionary method, as in `{ id: 'x' }` for `{ id: string; size?: int }`.
+
+In the editor these errors come from its TypeScript server, which tstogd can't change by itself:
+
+- **VS Code** with the TypeScript to GDScript extension and Microsoft's [TypeScript 7](https://marketplace.visualstudio.com/items?itemName=TypeScriptTeam.native-preview) extension (1.1 or newer) hides them. With VS Code's built-in TypeScript they stay visible.
+- **Other editors:** they stay visible, too. You can start `tstogd lsp --typescript-errors`, which reports TypeScript's errors without them, and turn off the diagnostics of the editor's own TypeScript server.
+
+Nothing else is filtered. In particular `noFallthroughCasesInSwitch` (TS7029) is left alone: it fires on every case in this dialect, but it's a setting you chose. Turn it off — see [`switch` → `match`](/typescript-to-gdscript/reference/transform-rules/#switch--match).
+
+### Coming from the TypeScript plugin
+
+Earlier versions had a plugin for the TypeScript service, turned on by this entry in `tsconfig.json`:
 
 ```json
-{
-  "compilerOptions": {
-    "plugins": [{ "name": "typescript-to-gdscript/ts-plugin" }]
-  }
-}
+{ "name": "typescript-to-gdscript/ts-plugin" }
 ```
 
-#### Plugin options
+TypeScript 7 has no such plugins, so the plugin is gone. TypeScript 7 ignores the entry without a message; `convert` and `watch` remind you of it. To move on:
 
-| Option             | Type      | Description                                                                                                                                               |
-| ------------------ | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `debug`            | `boolean` | Emit verbose `[tstogd-plugin] TRACE` lines to the tsserver log. Off by default.                                                                           |
-| `debugLog`         | `string`  | File path. When set, plugin log + trace lines are appended there in addition to the tsserver log — easier than fishing trace lines out of `tsserver.log`. |
-| `disableGodotLint` | `boolean` | Per-editor override for `tstogd.json`'s `disableGodotLint`. Set `true` to skip the async Godot pass in the IDE only; set `false` to force-enable it.      |
+1. Remove the entry from `compilerOptions.plugins`, or run `tstogd init`, which offers to do it.
+2. Set up your editor as in [Editor setup](/typescript-to-gdscript/guide/editor-setup/).
+3. If the entry had `"disableGodotLint": true`, use `"tstogd.godotErrors": "off"` in VS Code or the `--no-godot` option elsewhere. Instead of `debug` and `debugLog`, look at the log of the language server in your editor; `tstogd --debug lsp` makes it more detailed.
 
-Example — silence the Godot pass in the IDE without changing project-wide config:
-
-```json
-{
-  "compilerOptions": {
-    "plugins": [
-      { "name": "typescript-to-gdscript/ts-plugin", "disableGodotLint": true }
-    ]
-  }
-}
-```
-
-Tell the IDE to use the workspace's TypeScript — plugins only load through `tsserver` spawned by the workspace `typescript` package, not the IDE's bundled one:
-
-- **WebStorm**: _Settings → Languages & Frameworks → TypeScript_ — set "TypeScript" to `node_modules/typescript` (typically auto-detected), ensure "TypeScript Language Service" is ON, then restart the TS service (File → Invalidate Caches → Just Restart is the blunt way).
-- **VS Code**: Open any `.ts` file, Command Palette → `TypeScript: Select TypeScript Version...` → `Use Workspace Version`.
-
-Verify: the plugin logs `[tstogd-plugin] plugin loaded` on startup. WebStorm → `Help → Show Log in Explorer/Finder → idea.log`; VS Code → `Output panel → TypeScript`.
-
-### What it does
-
-1. **Inline diagnostics on the current buffer.** On every `getSemanticDiagnostics` query, the plugin runs `convertTsToGd` in-process using tsserver's own `ts.Program` (no fork, no IPC — just reuses the warm program + type checker). Converter diagnostics (conversion errors, type-errors, `||`/`&&` as value, `Promise` as value, etc.) appear as `ts.Diagnostic`s with `source: 'tstogd'` and codes in the `90000–90099` range.
-
-2. **Noise filtering.** A few TypeScript diagnostics cannot mean anything in this dialect. The plugin silently drops these for all in-scope files so you never see them in the IDE:
-   - `TS2434` / `TS2435` — "Namespace must precede the class declaration"
-   - `TS2449` — "Class used before its declaration"
-
-   The first three come from the `export namespace Foo { ... }` + `export class Foo` merge that expresses enums and inner classes here.
-   - `TS2377` — "Constructors for derived classes must contain a 'super' call"
-   - `TS17009` — "'super' must be called before accessing 'this'"
-
-   These two exist because a JavaScript object doesn't exist until the base constructor has run. Nothing here runs as JavaScript, and GDScript's `_init` has no such rule — `self` is live throughout, and the parent `_init` runs only if you call it. So **`super()` is optional in a constructor**; write it when you mean to run the parent's `_init`, leave it out when you don't. See [`super` calls](/typescript-to-gdscript/reference/transform-rules/#super-calls).
-
-   Nothing else is filtered. In particular `noFallthroughCasesInSwitch` (TS7029) is left alone: it fires on every case in this dialect, but it's a setting you chose, and the plugin doesn't overrule your compiler options. Turn it off — see [`switch` → `match`](/typescript-to-gdscript/reference/transform-rules/#switch--match).
-
-3. **Godot validation in the background.** After conversion, the plugin kicks off `validateGdFiles` asynchronously against the cache-folder `.gd` mirror. When Godot finishes (~300–500ms later), the plugin merges its diagnostics and calls `refreshDiagnostics()` on the project — your IDE updates without you doing anything.
-
-4. **Cancellation.** Typing another character while Godot is still running aborts the stale validation (both the subprocess and the superseded result) — no stale squiggles from a version you've already moved past.
-
-5. **Persistent-cache write-through.** Every live conversion updates the shared `ProjectCache` (keyed by buffer hash). When you save, `tstogd watch` (or `tstogd convert --use-cache`) detects that the cache already holds the right bytes and promotes them with a single `rename()` — no double conversion.
-
-### Plugin diagnostic codes
-
-| Code    | Meaning                                |
-| ------- | -------------------------------------- |
-| `90000` | converter `error` / `warning` / `info` |
-| `90001` | converter `type-error`                 |
-
-All plugin-originated diagnostics have `source: 'tstogd'`, so you can filter them in IDE settings if needed.
+The projects you ran the CLI in keep their Godot errors.
 
 ## `tstogd open-editor`
 
@@ -118,7 +114,7 @@ Options:
 How it works:
 
 1. Loads `tstogd.json` from the project directory
-2. Maps the `.gd` file to `.ts` file using `gdDir` -> `tsDir` path mapping
+2. Finds the `.ts` of the `.gd` through the configured folders (`gdDir` or `gdSubdir`)
 3. Remaps GD line:col to TS line:col using cached source maps (`{tsLine}`, `{tsCol}`)
 4. Replaces `{tsFile}`, `{tsLine}`, `{tsCol}` in the editor command
 5. Spawns the editor process
@@ -128,7 +124,7 @@ How it works:
 In Godot, go to **Editor Settings → Text Editor → External** and configure:
 
 - **Use External Editor**: `On`
-- **Exec Path**: `tstogd` (or `npx tstogd`, or full path to the binary)
+- **Exec Path**: `tstogd` (or `npx --no tstogd`, or full path to the binary)
 - **Exec Flags**: `open-editor -f "{file}" -l {line} -c {col} -p "{project}" -e "code --goto {tsFile}:{tsLine}:{tsCol}"`
 
 > **Note:** Use double quotes around `{file}` and `{project}` to handle paths with spaces.

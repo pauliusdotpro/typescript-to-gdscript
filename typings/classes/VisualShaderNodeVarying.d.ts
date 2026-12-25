@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** A visual shader node that represents a "varying" shader value. */
-declare class VisualShaderNodeVarying extends VisualShaderNode {
+declare abstract class VisualShaderNodeVarying extends VisualShaderNode {
+  private __is_VisualShaderNodeVarying: true;
   /** Name of the variable. Must be unique. */
   varying_name: string;
   /** Type of the variable. Determines where the variable can be accessed. */

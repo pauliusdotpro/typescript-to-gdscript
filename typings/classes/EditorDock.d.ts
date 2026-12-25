@@ -3,6 +3,7 @@
 
 /** Dockable container for the editor. */
 declare class EditorDock extends MarginContainer {
+  private __is_EditorDock: true;
   accessibility_region: boolean;
   /**
    * If `true` and this dock is docked in the main screen, selecting a node in the scene tree can switch away from this dock. The selected node needs to be handled by another main screen dock (2D, 3D) for the switch to happen.

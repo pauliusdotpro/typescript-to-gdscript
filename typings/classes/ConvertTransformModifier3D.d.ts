@@ -3,6 +3,7 @@
 
 /** A {@link SkeletonModifier3D} that apply transform to the bone which converted from reference. */
 declare class ConvertTransformModifier3D extends BoneConstraint3D {
+  private __is_ConvertTransformModifier3D: true;
   /** The number of settings in the modifier. */
   setting_count: int;
 

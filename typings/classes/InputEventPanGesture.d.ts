@@ -3,6 +3,7 @@
 
 /** Represents a panning touch gesture. */
 declare class InputEventPanGesture extends InputEventGesture {
+  private __is_InputEventPanGesture: true;
   /** Panning amount since last pan event. */
   delta: Vector2;
   set_delta(value: Vector2 | Vector2i): void;

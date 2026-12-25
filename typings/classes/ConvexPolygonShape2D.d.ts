@@ -3,11 +3,13 @@
 
 /** A 2D convex polygon shape used for physics collision. */
 declare class ConvexPolygonShape2D extends Shape2D {
+  private __is_ConvexPolygonShape2D: true;
   /**
    * The polygon's list of vertices that form a convex hull. Can be in either clockwise or counterclockwise order.
    * **Warning:** Only set this property to a list of points that actually form a convex hull. Use {@link set_point_cloud} to generate the convex hull of an arbitrary set of points.
    */
-  points: PackedVector2Array;
+  get points(): PackedVector2Array;
+  set points(value: PackedVector2Array | Array<Vector2>);
   set_points(value: PackedVector2Array | Array<unknown>): void;
   get_points(): PackedVector2Array;
 

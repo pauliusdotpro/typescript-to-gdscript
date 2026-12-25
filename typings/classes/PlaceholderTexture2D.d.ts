@@ -3,6 +3,7 @@
 
 /** Placeholder class for a 2-dimensional texture. */
 declare class PlaceholderTexture2D extends Texture2D {
+  private __is_PlaceholderTexture2D: true;
   resource_local_to_scene: boolean;
   /** The texture's size (in pixels). */
   size: Vector2;

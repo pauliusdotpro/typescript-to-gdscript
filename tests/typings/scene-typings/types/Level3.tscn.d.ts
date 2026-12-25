@@ -8,9 +8,9 @@ type _Level3Tscn_ALevel_Level3Label = {
 };
 
 type _Level3Tscn_ALevel = {
-  [__node_extends]: GodotSceneTrees["res://ALevel.tscn"];
+  [__node_extends]: _GDSceneTree<"res://ALevel.tscn">;
   [__node_root]: "ALevel";
-  [__node_type]: _GDTreeGetType<GodotSceneTrees["res://ALevel.tscn"]>;
+  [__node_type]: _GDTreeGetType<_GDSceneTree<"res://ALevel.tscn">>;
   [__node_parent]: _Level3Tscn_Tree;
   [__node_children]: [_Level3Tscn_ALevel_Level3Label];
   "Level3Label": _Level3Tscn_ALevel_Level3Label;

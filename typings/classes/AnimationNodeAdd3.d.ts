@@ -3,6 +3,7 @@
 
 /** Blends two of three animations additively inside of an {@link AnimationNodeBlendTree}. */
 declare class AnimationNodeAdd3 extends AnimationNodeSync {
+  private __is_AnimationNodeAdd3: true;
 }
 
 declare namespace AnimationNodeAdd3 {

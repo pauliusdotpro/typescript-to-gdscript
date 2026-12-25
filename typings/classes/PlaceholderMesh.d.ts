@@ -3,6 +3,7 @@
 
 /** Placeholder class for a mesh. */
 declare class PlaceholderMesh extends Mesh {
+  private __is_PlaceholderMesh: true;
   /** The smallest {@link AABB} enclosing this mesh in local space. */
   aabb: AABB;
   set_aabb(value: AABB): void;

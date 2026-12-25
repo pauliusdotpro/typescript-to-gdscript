@@ -5,6 +5,7 @@
  * Plugin for adding custom converters from one resource format to another in the editor resource picker context menu; for example, converting a {@link StandardMaterial3D} to a {@link ShaderMaterial}.
  */
 declare class EditorResourceConversionPlugin extends RefCounted {
+  private __is_EditorResourceConversionPlugin: true;
   /**
    * Takes an input {@link Resource} and converts it to the type given in {@link _converts_to}. The returned {@link Resource} is the result of the conversion, and the input {@link Resource} remains unchanged.
    */

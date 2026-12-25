@@ -3,6 +3,7 @@
 
 /** Rotation based intersection of two circles inverse kinematics solver. */
 declare class TwoBoneIK3D extends IKModifier3D {
+  private __is_TwoBoneIK3D: true;
   /** The number of settings. */
   setting_count: int;
 

@@ -5,6 +5,7 @@
  * Universal Plug and Play (UPnP) functions for network device discovery, querying and port forwarding.
  */
 declare class UPNP extends RefCounted {
+  private __is_UPNP: true;
   /** If `true`, IPv6 is used for {@link UPNPDevice} discovery. */
   discover_ipv6: boolean;
   /**
@@ -58,7 +59,7 @@ declare class UPNP extends RefCounted {
   /** Removes the device at `index` from the list of discovered devices. */
   remove_device(index: int): void;
   /** Sets the device at `index` from the list of discovered devices to `device`. */
-  set_device(index: int, device: UPNPDevice): void;
+  set_device(index: int, device: UPNPDevice | null): void;
 
   // enum UPNPResult
   /** UPNP command or discovery was successful. */

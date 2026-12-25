@@ -3,6 +3,7 @@
 
 /** Adds a high-pass filter to an audio bus. */
 declare class AudioEffectHighPassFilter extends AudioEffectFilter {
+  private __is_AudioEffectHighPassFilter: true;
 }
 
 declare namespace AudioEffectHighPassFilter {

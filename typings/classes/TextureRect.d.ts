@@ -3,6 +3,7 @@
 
 /** A control that displays a texture. */
 declare class TextureRect extends Control {
+  private __is_TextureRect: true;
   /** Defines how minimum size is determined based on the texture's size. */
   expand_mode: TextureRect.ExpandMode;
   /** If `true`, texture is flipped horizontally. */

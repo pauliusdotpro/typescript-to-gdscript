@@ -3,6 +3,7 @@
 
 /** A node that controls how the object faces the camera to be used within the visual shader graph. */
 declare class VisualShaderNodeBillboard extends VisualShaderNode {
+  private __is_VisualShaderNodeBillboard: true;
   /** Controls how the object faces the camera. */
   billboard_type: VisualShaderNodeBillboard.BillboardType;
   /**

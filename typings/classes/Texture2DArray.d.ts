@@ -5,6 +5,7 @@
  * A single texture resource which consists of multiple, separate images. Each image has the same dimensions and number of mipmap levels.
  */
 declare class Texture2DArray extends ImageTextureLayered {
+  private __is_Texture2DArray: true;
   /** Creates a placeholder version of this resource ({@link PlaceholderTexture2DArray}). */
   create_placeholder(): Resource;
 }

@@ -5,6 +5,7 @@
  * Internal class used by {@link VideoStream} to manage playback state when played from a {@link VideoStreamPlayer}.
  */
 declare class VideoStreamPlayback extends Resource {
+  private __is_VideoStreamPlayback: true;
   /** Returns the number of audio channels. */
   _get_channels(): int;
   /** Returns the video duration in seconds, if known, or 0 if unknown. */

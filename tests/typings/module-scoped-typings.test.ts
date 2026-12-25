@@ -21,12 +21,13 @@
  * resulting `.gd.d.ts` that distinguish the two layouts.
  */
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { join, resolve } from 'path';
 import { tmpdir } from 'os';
 import { randomBytes } from 'crypto';
-import ts from 'typescript';
+import * as ts from '../../src/typescript/index.ts';
+import { programDiagnostics } from '../program-diagnostics.ts';
 import { generateTypings } from '../../src/typings/scenes.ts';
 
 interface Project {
@@ -219,8 +220,8 @@ describe('Typings: StaticProps augmentation regardless of base class', () => {
       resolve(__dirname, '../../typings/index.d.ts'),
       ...declarations.map(file => join(project.outputDir, file)),
     ], { noLib: true, noEmit: true, strict: true, types: [] });
-    expect(ts.getPreEmitDiagnostics(program).map(d =>
-      ts.flattenDiagnosticMessageText(d.messageText, '\n'),
+    expect(programDiagnostics(program).map(d =>
+      ts.flattenDiagnosticMessage(d, '\n'),
     )).toEqual([]);
   });
 
@@ -257,8 +258,8 @@ describe('Typings: StaticProps augmentation regardless of base class', () => {
     ], {
       noLib: true, noEmit: true, strict: true, types: [],
     });
-    expect(ts.getPreEmitDiagnostics(program).map(d =>
-      ts.flattenDiagnosticMessageText(d.messageText, '\n'),
+    expect(programDiagnostics(program).map(d =>
+      ts.flattenDiagnosticMessage(d, '\n'),
     )).toEqual([]);
   });
 });

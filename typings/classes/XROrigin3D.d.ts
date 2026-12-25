@@ -3,6 +3,7 @@
 
 /** The origin point in AR/VR. */
 declare class XROrigin3D extends Node3D {
+  private __is_XROrigin3D: true;
   /**
    * If `true`, this origin node is currently being used by the {@link XRServer}. Only one origin point can be used at a time.
    */

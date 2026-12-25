@@ -3,6 +3,7 @@
 
 /** A popup with a panel background. */
 declare class PopupPanel extends Popup {
+  private __is_PopupPanel: true;
   canvas_item_default_texture_filter: Viewport.DefaultCanvasItemTextureFilter;
   canvas_item_default_texture_repeat: Viewport.DefaultCanvasItemTextureRepeat;
   transparent: boolean;

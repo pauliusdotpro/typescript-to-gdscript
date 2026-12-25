@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** Base class to add support for specific image formats. */
-declare class ImageFormatLoader extends RefCounted {
+declare abstract class ImageFormatLoader extends RefCounted {
+  private __is_ImageFormatLoader: true;
 
   // enum LoaderFlags
   /** Default loading behavior. No processing is applied to the image. */

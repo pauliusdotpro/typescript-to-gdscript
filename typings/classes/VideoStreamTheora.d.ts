@@ -3,6 +3,7 @@
 
 /** {@link VideoStream} resource for Ogg Theora videos. */
 declare class VideoStreamTheora extends VideoStream {
+  private __is_VideoStreamTheora: true;
 }
 
 declare namespace VideoStreamTheora {

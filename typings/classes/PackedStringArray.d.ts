@@ -3,6 +3,7 @@
 
 /** A packed array of {@link String}s. */
 declare interface PackedStringArray {
+  readonly [__value_type]: 'PackedStringArray';
   /** Appends an element at the end of the array (alias of {@link push_back}). */
   append(value: string | NodePath): boolean;
   /** Appends a {@link PackedStringArray} at the end of this array. */
@@ -74,6 +75,8 @@ declare interface PackedStringArray {
   sort(): void;
   /** Returns a {@link PackedByteArray} with each string encoded as UTF-8. Strings are `null` terminated. */
   to_byte_array(): PackedByteArray;
+
+  [index: number]: string;
 
   // Operator overloads
   [__ops_ne]: { right: PackedStringArray; ret: boolean };

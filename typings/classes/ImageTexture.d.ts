@@ -3,7 +3,10 @@
 
 /** A {@link Texture2D} based on an {@link Image}. */
 declare class ImageTexture extends Texture2D {
+  private __is_ImageTexture: true;
   resource_local_to_scene: boolean;
+  /** An internal property, not documented by Godot. */
+  image: Image | null;
 
   /**
    * Creates a new {@link ImageTexture} and initializes it by allocating and setting the data from an {@link Image}.
@@ -13,7 +16,7 @@ declare class ImageTexture extends Texture2D {
    * Replaces the texture's data with a new {@link Image}. This will re-allocate new memory for the texture.
    * If you want to update the image, but don't need to change its parameters (format, size), use {@link update} instead for better performance.
    */
-  set_image(image: Image): void;
+  set_image(image: Image | null): void;
   /** Resizes the texture to the specified dimensions. */
   set_size_override(size: Vector2i | Vector2): void;
   /**

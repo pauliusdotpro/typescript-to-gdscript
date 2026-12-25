@@ -7,13 +7,13 @@ If your project already has GDScript, `tstogd initial-convert-gd-to-ts` converts
 
 ## Before you start
 
-1. Commit your project, or back it up. After the migration, `tstogd convert` writes new `.gd` files over your original scripts.
+1. Commit your project, or back it up. After the migration, you let `tstogd convert` write new `.gd` files over your original scripts.
 2. Set up tstogd as in [Getting started](/typescript-to-gdscript/guide/getting-started/). When `tstogd init` asks for the GDScript output directory, give the folder your scripts are in now, or `.` if they are spread around the project. The migration reads from that folder, and `convert` later writes back to the same paths, so your scenes keep pointing at the right scripts.
 
 ## Convert the project
 
 ```bash
-npx tstogd initial-convert-gd-to-ts
+npx --no tstogd initial-convert-gd-to-ts
 ```
 
 Every `.gd` file under `gdDir` becomes a `.ts` file at the same relative path under `tsDir`. With the defaults, `scripts/world/level.gd` becomes `src/world/level.ts`. Scripts under `addons/` are left alone; tstogd generates [typings for addons](/typescript-to-gdscript/guide/addons/) instead.
@@ -21,7 +21,7 @@ Every `.gd` file under `gdDir` becomes a `.ts` file at the same relative path un
 To convert only some files, list them:
 
 ```bash
-npx tstogd initial-convert-gd-to-ts scripts/player.gd scripts/enemies/*.gd
+npx --no tstogd initial-convert-gd-to-ts scripts/player.gd scripts/enemies/*.gd
 ```
 
 The command never overwrites an existing `.ts` file. It lists the files it skipped and exits with an error. Pass `--force` to overwrite them, and with them any edits you made.
@@ -75,7 +75,7 @@ The constant moved into a namespace, `delta` got its type from the engine's `_ph
 ## Check the result
 
 1. Open the project in your editor and work through the TypeScript errors. The files are written even when they have type errors, so nothing blocks you; the errors are there for you to fix with real types.
-2. Run `npx tstogd convert`. It writes the new `.gd` files over your originals and reports what is still wrong. `git diff` on your scripts shows how they changed.
+2. Run `npx --no tstogd convert --take-ownership`. It writes the new `.gd` files over your originals and reports what is still wrong. `git diff` on your scripts shows how they changed. You need the flag once, because `convert` doesn't overwrite scripts it didn't generate; a file that wasn't written because of an error needs it again.
 3. Run the game.
 
 ## What the migration fixes for you
@@ -83,19 +83,26 @@ The constant moved into a namespace, `delta` got its type from the engine's `_ph
 After converting, tstogd type-checks the new files and patches the most common mismatches. These fixes always run:
 
 - **Parameter types** of overridden engine methods (`_process(delta)` becomes `_process(delta: float)`) and of signal handlers connected in `.tscn` files.
-- **Math on value types** becomes `gd.ops` calls, because TypeScript can't add two `Vector2`s with `+`.
+- **Math on value types** becomes `gd.ops` calls, because TypeScript can't add two `Vector2`s with `+`, and takes `-velocity` for a number.
+- **Inferred types:** `var speed := 5.0` becomes `speed: float = 5.0`. TypeScript has one `number` for `int` and `float`, so the type has to be written for `speed = 3` to still store `3.0`. If the typings don't tell which one it is, you get a warning with the line.
+- **Implicit downcasts:** where GDScript checks a value when the line runs, as in `var hp: int = data["hp"]` or `var body: Node2D = node`, the value gets an `as int` or `as Node2D`. The assertion disappears again in the `.gd`.
+- **`in` and `for`:** `x in array` becomes `array.has(x)`, because TypeScript's `in` looks for a key. `for i in 10` becomes `range(10)`, and a loop over a dictionary goes over its `keys()`.
 - **Implicit conversions**, such as a `Vector2` passed where a `Vector2i` is expected, become explicit `gd.as(value, Vector2i)`.
-- **Nullable types:** object-typed fields, parameters and return values become `T | null` where `null` can get in. An object field with no value gets `= null`, and one set in `_ready()` gets a `!`.
-- **Untyped defaults:** a field or parameter with no type that starts as `null` is typed `unknown`, because it can hold anything later. A field that starts as an empty `[]` or `{}` becomes an `Array` or `Dictionary`, since TypeScript would otherwise allow nothing to be added to it. A `Variant` annotation becomes `unknown` (`any` with `--unsafe-use-any`).
+- **Nullable types:** object-typed fields, parameters and return values become `T | null` where `null` can get in. An object field with no value gets `= null`. One set in `_ready()`, or by the editor through `@export`, gets a `!`.
+- **Untyped defaults:** a field or parameter with no type that starts as `null` is typed `unknown`, because it can hold anything later. A variable that starts as an empty `[]` or `{}` becomes an `Array` or `Dictionary`, since TypeScript would otherwise allow nothing to be added to it. A `Variant` annotation becomes `unknown` (`any` with `--unsafe-use-any`).
 - **Imports** are added for the other classes of yours that a file uses.
 
 For a looser first pass, add `--unsafe-use-any`. It uses `any` for types it can't work out and adds `!` wherever TypeScript says a value may be `null`. You get fewer errors, but also fewer checks, so fixing the types is the better long-term choice.
 
+## Comments
+
+Comments and `##` documentation stay with the member they belong to. A `##` comment behind a line of code moves to the line above it, and a comment behind the `:` of a block becomes the first line of the block.
+
 ## What the converter refuses
 
-A `break` inside a `match` branch is reported as an error, and that file is not written. In GDScript it leaves the surrounding loop; inside the `switch` that the branch becomes, it would only leave the branch. Restructure the loop by hand, with an early `return` or a flag that the loop condition checks.
+A line the converter can't read is reported with its number, and so is a dictionary pattern in `match` with a key that isn't a string. A `break` inside a `match` branch is an error too. In GDScript it leaves the surrounding loop; inside the `switch` that the branch becomes, it would only leave the branch. Restructure the loop by hand, with an early `return` or a flag that the loop condition checks.
 
-> **Note:** Any file with a conversion error is skipped. Pass `--emit-on-error` to write it anyway, with the errors as comments in place, so you can fix it in the `.ts`.
+> **Note:** Any file with a conversion error is skipped, and listed at the end of the run. Pass `--emit-on-error` to write it anyway, with the errors as comments in place, so you can fix it in the `.ts`.
 
 ## `match` becomes `switch`
 

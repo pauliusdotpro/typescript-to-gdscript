@@ -3,6 +3,7 @@
 
 /** A widget that provides an interface for selecting or modifying a color. */
 declare class ColorPicker extends VBoxContainer {
+  private __is_ColorPicker: true;
   /**
    * If `true`, it's possible to add presets under Swatches. If `false`, the button to add presets is disabled.
    */

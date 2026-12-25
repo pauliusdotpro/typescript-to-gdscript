@@ -3,6 +3,7 @@
 
 /** Provides functionality for computing cryptographic hashes chunk by chunk. */
 declare class HashingContext extends RefCounted {
+  private __is_HashingContext: true;
   /** Closes the current context, and return the computed hash. */
   finish(): PackedByteArray;
   /**

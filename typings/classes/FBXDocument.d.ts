@@ -3,6 +3,7 @@
 
 /** Handles FBX documents. */
 declare class FBXDocument extends GLTFDocument {
+  private __is_FBXDocument: true;
 }
 
 declare namespace FBXDocument {

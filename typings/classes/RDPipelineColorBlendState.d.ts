@@ -3,6 +3,7 @@
 
 /** Pipeline color blend state (used by {@link RenderingDevice}). */
 declare class RDPipelineColorBlendState extends RefCounted {
+  private __is_RDPipelineColorBlendState: true;
   /** The attachments that are blended together. */
   attachments: Array<RDPipelineColorBlendStateAttachment>;
   /** The constant color to blend with. See also {@link RenderingDevice.draw_list_set_blend_constants}. */

@@ -3,6 +3,7 @@
 
 /** Provides access to advanced cryptographic functionalities. */
 declare class Crypto extends RefCounted {
+  private __is_Crypto: true;
   /**
    * Compares two {@link PackedByteArray}s for equality without leaking timing information in order to prevent timing attacks.
    * See this blog post (https://paragonie.com/blog/2015/11/preventing-timing-attacks-on-string-comparison-with-double-hmac-strategy) for more information.

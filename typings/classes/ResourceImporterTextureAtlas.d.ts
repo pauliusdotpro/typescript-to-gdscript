@@ -5,6 +5,7 @@
  * Imports a collection of textures from a PNG image into an optimized {@link AtlasTexture} for 2D rendering.
  */
 declare class ResourceImporterTextureAtlas extends ResourceImporter {
+  private __is_ResourceImporterTextureAtlas: true;
   /**
    * Path to the atlas spritesheet. This *must* be set to valid path to a PNG image. Otherwise, the atlas will fail to import.
    */

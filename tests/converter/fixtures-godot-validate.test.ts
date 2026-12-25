@@ -1,4 +1,4 @@
-import { describe, it, expect, afterAll } from 'vitest';
+import { describe, it, expect, afterAll } from 'bun:test';
 import {
   copyFileSync,
   mkdirSync,
@@ -86,6 +86,9 @@ const SIBLINGS = new Map<string, string[]>([
   ['super-script-child', ['super-script-parent']],
   ['super-preload-child', ['super-script-parent']],
   ['super-global-child', ['super-script-parent']],
+  ['module-combat', ['module-numbers', 'module-user']],
+  ['module-numbers', ['module-combat', 'module-user']],
+  ['module-user', ['module-combat', 'module-numbers']],
 ]);
 
 const FIXTURES = readdirSync(FIXTURES_DIR)
@@ -136,6 +139,7 @@ async function setupProject(fixtureName: string): Promise<string> {
       `Godot import failed for fixture '${fixtureName}' using ` +
         `"${GODOT_PATH}". Set --godot-path, godotPath in tstogd.json, or ` +
         `the GODOT_PATH env variable.\n${cause}`,
+      { cause: err },
     );
   }
   return projectDir;
@@ -145,6 +149,7 @@ describe.concurrent('TS to GD: fixture output parses in Godot', () => {
   for (const fixtureName of FIXTURES) {
     const skipReason = SKIP.get(fixtureName);
     if (skipReason !== undefined) {
+      // eslint-disable-next-line bun:test/no-disabled-tests -- SKIP says why
       it.skip(`Godot accepts: ${fixtureName} (${skipReason})`, () => {});
       continue;
     }
@@ -166,8 +171,8 @@ describe.concurrent('TS to GD: fixture output parses in Godot', () => {
         else errors.splice(i, 1);
       }
       // Name the fixture INSIDE the compared value, not just in the
-      // test title: vitest collapses failure blocks whose rendered
-      // error is identical and prints only one of them, which
+      // test title: a runner may collapse failure blocks whose rendered
+      // error is identical and print only one of them, which
       // silently attributes another fixture's error to this one.
       expect({ fixture: fixtureName, errors, missing }).toEqual({
         fixture: fixtureName,

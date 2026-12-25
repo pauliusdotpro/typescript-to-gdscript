@@ -9,9 +9,9 @@ It assumes you know Godot and GDScript. If TypeScript is new to you, skim the [T
 
 ## Requirements
 
-- **Node.js 22** or newer.
+- **Node.js 22.12** or newer.
 - **Godot 4.** Use Godot 4.8 to match the bundled engine typings. For another version, see [Custom Godot builds](/typescript-to-gdscript/guide/custom-godot-builds/). Put the `godot` executable on your `PATH`, set `GODOT_PATH`, or set `"godotPath"` in `tstogd.json`, so tstogd can check the generated scripts with Godot itself.
-- **TypeScript 5** (5.5 or newer), installed by `tstogd init`. TypeScript 7 doesn't work: it has no JavaScript API for tstogd to use.
+- **TypeScript** for your editor, which `tstogd init` can install. tstogd itself comes with TypeScript 7.1 and doesn't use the one in your project; version 5.6 or newer works for the editor, 7.1 shows the same errors as tstogd.
 - An editor with TypeScript support: VS Code, WebStorm, Rider, and so on.
 
 ## Install
@@ -20,19 +20,19 @@ Run these in your Godot project folder, next to `project.godot`:
 
 ```bash
 npm install --save-dev typescript-to-gdscript
-npx tstogd init
+npx --no tstogd init
 ```
 
-The package adds a `tstogd` command; run it with `npx tstogd …` or from npm scripts. `tstogd init` asks a few questions and writes two files:
+The package adds a `tstogd` command; run it with `npx --no tstogd …` or from npm scripts. `tstogd init` asks a few questions and writes two files:
 
-- `tstogd.json` — where your TypeScript lives (default `src/`) and where the `.gd` files go (default `scripts/`);
-- `tsconfig.json` — TypeScript settings for Godot, with the TypeScript plugin enabled.
+- `tstogd.json` — where your TypeScript lives (default `src/`) and where the `.gd` files go (default `scripts/`). If that folder already has scripts, `init` says so. tstogd never overwrites them, but a separate folder keeps yours and the generated ones apart;
+- `tsconfig.json` — TypeScript settings for Godot.
 
 It also offers to install TypeScript and to hide `node_modules` from Godot's file scanner. Say yes to both. If you use AI agents, let it add a section to `AGENTS.md` too: it points them to a short guide in the package, so they don't write regular TypeScript.
 
 ## Your first script
 
-Create `src/player.ts` like the one below, then run `npx tstogd convert`. It writes `scripts/player.gd`, shown under it:
+Create `src/player.ts` like the one below, then run `npx --no tstogd convert`. It writes `scripts/player.gd`, shown under it:
 
 ```ts
 export class Player extends CharacterBody2D {
@@ -58,6 +58,8 @@ func _physics_process(delta: float):
 	self.move_and_slide()
 ```
 
+It also writes `scripts/.tstogd-manifest`, the list of `.gd` files tstogd generated. Commit it together with the `.gd` files.
+
 Attach `scripts/player.gd` to a node in Godot, as you would any script. Run the game: it is plain GDScript, nothing else is needed at runtime.
 
 A few things in that example are different from GDScript, and the next pages explain them: `this.` instead of `self.`, `float` as a type, and `gd.ops.mul` for multiplying a vector. You can also try it in the [playground](https://nnn3d.github.io/typescript-to-gdscript/playground/) without installing anything.
@@ -65,7 +67,7 @@ A few things in that example are different from GDScript, and the next pages exp
 ## Keep it running while you work
 
 ```bash
-npx tstogd watch
+npx --no tstogd watch
 ```
 
 `watch` converts every file you save and keeps the Godot typings up to date when you change scenes in the editor. Leave it running in a terminal while you work. See [How it works](/typescript-to-gdscript/guide/how-it-works/) for what happens on each save.

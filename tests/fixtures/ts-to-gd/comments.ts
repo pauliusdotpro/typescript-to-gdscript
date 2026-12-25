@@ -38,6 +38,31 @@ export class MyClass extends Node {
     */
   }
 
+  // Commented-out code must not run, whatever is in it.
+  safe_comments() {
+    let x: int = 1;
+    /* say "hi" */
+    /* C:\new\ */
+    /*
+      if (x) {
+        """
+        x = 2;
+        """
+      }
+    */
+    /*
+     * With a margin.
+     *
+     *   Indented.
+     */
+    /**/
+    print(x);
+  }
+
+  only_a_comment() {
+    /* nothing yet */
+  }
+
   /*
   Block comment
   in class body

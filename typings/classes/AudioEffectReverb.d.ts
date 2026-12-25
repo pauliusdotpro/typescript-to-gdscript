@@ -6,6 +6,7 @@
  * Emulates an echo by playing a blurred version of the input audio.
  */
 declare class AudioEffectReverb extends AudioEffect {
+  private __is_AudioEffectReverb: true;
   /**
    * Defines how reflective the imaginary room's walls are. The more reflective, the more high frequency content the reverb has. Value can range from 0 to 1.
    */

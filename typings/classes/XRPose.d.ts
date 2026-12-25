@@ -3,6 +3,7 @@
 
 /** This object contains all data related to a pose on a tracked object. */
 declare class XRPose extends RefCounted {
+  private __is_XRPose: true;
   /** The angular velocity for this pose. */
   angular_velocity: Vector3;
   /**

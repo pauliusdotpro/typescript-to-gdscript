@@ -3,6 +3,7 @@
 
 /** Vibration haptic feedback. */
 declare class OpenXRHapticVibration extends OpenXRHapticBase {
+  private __is_OpenXRHapticVibration: true;
   /** The amplitude of the pulse between `0.0` and `1.0`. */
   amplitude: float;
   /**

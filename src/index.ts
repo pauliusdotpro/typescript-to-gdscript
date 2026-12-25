@@ -8,6 +8,19 @@ export {
 } from './converter/gd-to-ts/index.ts';
 export { GDScriptParser } from './parser/gdscript/index.ts';
 export { createTsProgram } from './parser/typescript/index.ts';
+export { ProgramSession } from './parser/typescript/program-session.ts';
+export {
+  closeTypeScript,
+  createProgram,
+  getTypeScript,
+  setTypeScriptOptions,
+  TypeScriptStopped,
+} from './typescript/index.ts';
+export {
+  LiveCheck,
+  type LiveCheckOptions,
+  type LiveCheckResult,
+} from './checker/live-check.ts';
 export { SourceMapper } from './sourcemap/index.ts';
 export { generateTypings } from './typings/scenes.ts';
 export { generateGodotDocsTypings } from './typings/godot-docs.ts';

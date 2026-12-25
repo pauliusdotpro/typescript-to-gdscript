@@ -3,6 +3,7 @@
 
 /** A 3D physics body that simulates the behavior of a car. */
 declare class VehicleBody3D extends RigidBody3D {
+  private __is_VehicleBody3D: true;
   /**
    * Slows down the vehicle by applying a braking force. The vehicle is only slowed down if the wheels are in contact with a surface. The force you need to apply to adequately slow down your vehicle depends on the {@link RigidBody3D.mass} of the vehicle. For a vehicle with a mass set to 1000, try a value in the 25 - 30 range for hard braking.
    */

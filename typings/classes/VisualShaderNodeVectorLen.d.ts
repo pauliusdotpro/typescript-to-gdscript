@@ -3,6 +3,7 @@
 
 /** Returns the length of a {@link Vector3} within the visual shader graph. */
 declare class VisualShaderNodeVectorLen extends VisualShaderNodeVectorBase {
+  private __is_VisualShaderNodeVectorLen: true;
 }
 
 declare namespace VisualShaderNodeVectorLen {

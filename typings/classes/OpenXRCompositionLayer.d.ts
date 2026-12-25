@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** The parent class of all OpenXR composition layer nodes. */
-declare class OpenXRCompositionLayer extends Node3D {
+declare abstract class OpenXRCompositionLayer extends Node3D {
+  private __is_OpenXRCompositionLayer: true;
   /**
    * Enables the blending the layer using its alpha channel.
    * Can be combined with {@link Viewport.transparent_bg} to give the layer a transparent background.

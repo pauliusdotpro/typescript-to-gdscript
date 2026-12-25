@@ -9,22 +9,24 @@ The converter reports everything under "Unsupported syntax" as an error, in your
 
 ## Unsupported syntax
 
-- **Destructuring**, such as `let [a, b] = pair` or `let { x } = point`. GDScript has none. Assign each value on its own line.
+- **Destructuring**, such as `let [a, b] = pair` or `let { x } = point`. GDScript has none, not for parameters either. Assign each value on its own line.
 - **`for...in`**. It walks keys in TypeScript, while GDScript's `for x in` walks values. Use `for...of`, and `dict.keys()` for a dictionary's keys.
 - **`x in array`**. It checks for an index in TypeScript, while GDScript's `in` checks for an element. Use `array.has(x)`. `in` on a dictionary checks for a key in both and is fine.
 - **`??` and `??=`**. GDScript has no such operator. Use a ternary: `x != null ? x : fallback`.
 - **Optional chaining `?.`**. GDScript has no short-circuiting member access. Check for `null` first; a dictionary read already gives `null` for a missing key.
 - **Spread**, `f(...args)` and `[...list]`. A call can't take a variable number of arguments in GDScript. Pass the values one by one, and join arrays with `gd.ops.add(a, b)`. A rest parameter in a declaration (`f(...args: int[])`) is fine.
-- **Top-level `let` and `const`**. GDScript has no variables outside a class. Put constants in the class's [namespace](/typescript-to-gdscript/guide/enums-constants-inner-classes/) and variables in the class.
+- **Top-level `let` and `const` next to a class**. GDScript has no variables outside a class. Put constants in the class's [namespace](/typescript-to-gdscript/guide/enums-constants-inner-classes/) and variables in the class, or move them to a [file of their own](/typescript-to-gdscript/guide/scripts-and-classes/#files-without-a-class).
 - **More than one class per file**. A `.gd` file is one class. Move the others to files of their own, or make them [inner classes](/typescript-to-gdscript/guide/enums-constants-inner-classes/#inner-classes).
 - **A class without `extends`**. GDScript would pick `RefCounted` for you. Write the base class, even when it is `RefCounted`.
 - **String enums**, `enum E { A = 'a' }`. GDScript enum values are integers. Use integer values, or string constants.
 - **`undefined`**. GDScript has only `null`. Write `null`, and write an optional parameter as `x: int | null = null` rather than `x?: int`.
 - **`var`**. This one is a warning: it converts to GDScript `var`, but TypeScript's `var` is scoped to the function. Use `let`, which matches GDScript's `var`, or `const`.
-- **Operators GDScript lacks**: `>>>`, `&&=`, `||=`, the comma operator, `void`, and `x++` used as a value. Rewrite with plain statements; `x++;` on its own line is fine.
+- **Operators GDScript lacks**: `>>>`, `&&=`, `||=`, the comma operator, `void`, and `x++` or `x = 1` used as a value, as in `a = b = 1` or `() => (this.n = 1)`. Rewrite with plain statements; `x++;` on its own line is fine.
+- **`using`**. Nothing disposes of a value when a GDScript block ends. Use `const`, and free or close the value yourself.
 - **Labels** on loops, with `break label` or `continue label`. GDScript has no labels. Use a flag or an early `return`.
 - **Parameter properties**, `constructor(public x: int)`. Declare `x` as a field and assign it in the constructor.
-- **Default and namespace imports**, `import Foo from` and `import * as ns from`. GDScript has nothing like them. Import classes by name: `import { Foo } from './foo'`.
+- **Default imports**, `import Foo from`, and `import * as ns from` a file with a class. GDScript has nothing like them. Import classes by name: `import { Foo } from './foo'`.
+- **Overriding a property** or an accessor of a parent class, and `abstract` properties. GDScript can only override methods. See [Getters and setters](/typescript-to-gdscript/reference/gd-helpers/#getters-and-setters).
 
 ## Differences to know
 
@@ -49,6 +51,33 @@ Both become GDScript `==`. It compares vectors, colors, arrays and dictionaries 
 ### Integer division
 
 `/` between two `int` values drops the fraction (`7 / 2` is `3`), and TypeScript can't warn you. See [Math and value types](/typescript-to-gdscript/guide/math-and-value-types/#int-and-float).
+
+### Other number arithmetic
+
+GDScript's `int` has 64 bits and stays an `int`:
+
+- `2 ** -1` between two ints is `0`, not `0.5`. Make one side a float: `2.0 ** -1`.
+- Shifts and bitwise operators work on 64 bits, not 32: `1 << 31` is `2147483648`, and `1 << 40` doesn't wrap around.
+
+### Order of evaluation
+
+TypeScript evaluates an expression strictly from left to right. GDScript reads a variable only when the operator runs, after every call in the expression. It matters when a call changes what the same line reads:
+
+```typescript
+let total = this.n + this.bump(); // bump() changes n: GDScript adds the new n
+this.n += this.bump(); // the same
+list[this.next()] = this.make(); // GDScript calls make() first, then next()
+```
+
+Nothing reports this. Put the call on a line of its own.
+
+### Number keys
+
+In TypeScript `d[1]` and `d['1']` are the same key, in GDScript they are not. The converter follows the dictionary's type: number keys for `Dictionary<int, V>`, string keys for `Record<string, V>`. A plain `Dictionary` takes keys as written. `1` and `1.0` are different keys as well; a `Dictionary<float, V>` turns its keys into floats itself, in a plain one write `1.0`. See [Dictionary keys](/typescript-to-gdscript/reference/transform-rules/#dictionary-keys).
+
+### `this` in a static member
+
+It is the class the member is written in, also when it was called on a subclass. Where a subclass makes that a difference, such as `new this()`, the converter reports an error. Name the class.
 
 ### Dictionary reads return `null`
 

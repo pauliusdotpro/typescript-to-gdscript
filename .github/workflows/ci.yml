@@ -21,54 +21,145 @@ env:
   # Don't install git hooks (husky) in CI.
   HUSKY: 0
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
-  test:
-    name: Build & test
+  static:
+    name: Type-check, lint & format
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      - run: bun install --frozen-lockfile
+
+      # Linting looks at the types, also those of the VS Code extension.
+      - run: bun install --frozen-lockfile
+        working-directory: editors/vscode
+
+      - run: bun run check
+
+      - run: bun run lint
+
+      - run: bun run fmt:check
+
+  test:
+    name: Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
     steps:
       - name: Checkout (with vendor/godot submodule)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           submodules: recursive
 
-      - name: Set up Node 22
-        uses: actions/setup-node@v4
+      - uses: oven-sh/setup-bun@v2
         with:
-          node-version: 22
-          cache: yarn
-          cache-dependency-path: |
-            yarn.lock
-            site/yarn.lock
+          bun-version-file: package.json
+
+      # The CLI tests run `src/` under Node, which strips the types itself.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
 
       - name: Install Godot ${{ env.GODOT_VERSION }} (headless)
         run: |
           set -euo pipefail
-          base="https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}"
-          zip="Godot_v${GODOT_VERSION}_linux.x86_64.zip"
-          echo "Downloading ${base}/${zip}"
-          curl -fSL "${base}/${zip}" -o /tmp/godot.zip
-          unzip -q /tmp/godot.zip -d /tmp/godot
-          install -Dm755 "/tmp/godot/Godot_v${GODOT_VERSION}_linux.x86_64" "$HOME/.local/bin/godot"
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-
-      - name: Verify Godot is on PATH
-        run: godot --headless --version
+          dir="$RUNNER_TEMP/godot"
+          name="Godot_v${GODOT_VERSION}"
+          case "$RUNNER_OS" in
+            Linux) zip="${name}_linux.x86_64.zip" bin="${name}_linux.x86_64" ;;
+            macOS) zip="${name}_macos.arm64.zip" bin="Godot.app/Contents/MacOS/Godot" ;;
+            Windows)
+              dir="$(cygpath -m "$dir")"
+              zip="${name}_win64.exe.zip" bin="${name}_win64_console.exe"
+              ;;
+          esac
+          curl -fSL "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}/${zip}" -o "$dir.zip"
+          unzip -q "$dir.zip" -d "$dir"
+          "$dir/$bin" --headless --version
+          echo "GODOT_PATH=$dir/$bin" >> "$GITHUB_ENV"
 
       - name: Install dependencies
-        run: yarn install --frozen-lockfile
+        run: bun install --frozen-lockfile
 
-      # tests/site imports site modules, which Vite compiles against
-      # site/tsconfig.json, and that extends a config from the site's packages.
+      # tests/site imports site modules, and site/tsconfig.json extends a
+      # config from the site's packages.
       - name: Install site dependencies
-        run: yarn install --frozen-lockfile
+        run: bun install --frozen-lockfile
         working-directory: site
 
-      - name: Type-check & build
-        run: yarn build
-
-      - name: Check formatting
-        run: yarn format:check
-
       - name: Run tests
-        run: yarn test:run
+        run: bun run test
+
+  vscode:
+    name: VS Code extension
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: editors/vscode
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      # Its tests compare it with the sources of the package.
+      - run: bun install --frozen-lockfile
+        working-directory: .
+
+      - run: bun install --frozen-lockfile
+
+      - run: bun run check
+
+      - run: bun run test
+
+      - run: bun run package
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tstogd-vsix
+          path: editors/vscode/tstogd.vsix
+          if-no-files-found: error
+
+  package:
+    name: Package (${{ matrix.os }}, Node ${{ matrix.node }}, project with TypeScript ${{ matrix.typescript }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        # 22.12.0 is the oldest Node in `engines`. `typescript` is what the
+        # project has installed for itself; tstogd brings its own.
+        include:
+          - { os: ubuntu-latest, node: '22.12.0', typescript: '6' }
+          - { os: windows-latest, node: '22.12.0', typescript: 'none' }
+          - { os: ubuntu-latest, node: '26', typescript: '7' }
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+
+      # Builds `dist/` through the `prepare` script.
+      - run: bun install --frozen-lockfile
+
+      - name: Install the package in an empty project and run it
+        run: node scripts/smoke-package.mjs ${{ matrix.typescript }}

@@ -3,6 +3,7 @@
 
 /** A 2D shape that sweeps a region of space to detect {@link CollisionObject2D}s. */
 declare class ShapeCast2D extends Node2D {
+  private __is_ShapeCast2D: true;
   /** If `true`, collisions with {@link Area2D}s will be reported. */
   collide_with_areas: boolean;
   /** If `true`, collisions with {@link PhysicsBody2D}s will be reported. */

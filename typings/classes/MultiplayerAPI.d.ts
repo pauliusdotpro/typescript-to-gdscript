@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** High-level multiplayer API interface. */
-declare class MultiplayerAPI extends RefCounted {
+declare abstract class MultiplayerAPI extends RefCounted {
+  private __is_MultiplayerAPI: true;
   /**
    * The peer object to handle the RPC system (effectively enabling networking when set). Depending on the peer itself, the MultiplayerAPI will become a network server (check with {@link is_server}) and will set root node's network mode to authority, or it will become a regular client peer. All child nodes are set to inherit the network mode by default. Handling of networking-related events (connection, disconnection, new clients) is done by connecting to MultiplayerAPI's signals.
    */

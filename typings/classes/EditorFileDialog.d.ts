@@ -3,6 +3,7 @@
 
 /** A modified version of {@link FileDialog} used by the editor. */
 declare class EditorFileDialog extends FileDialog {
+  private __is_EditorFileDialog: true;
   /** If `true`, the {@link EditorFileDialog} will not warn the user before overwriting files. */
   disable_overwrite_warning: boolean;
   set_disable_overwrite_warning(value: boolean): void;

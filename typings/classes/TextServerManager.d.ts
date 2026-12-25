@@ -20,7 +20,7 @@ declare interface TextServerManager extends GodotObject {
    */
   remove_interface(interface_: TextServer): void;
   /** Sets the primary {@link TextServer} interface. */
-  set_primary_interface(index: TextServer): void;
+  set_primary_interface(index: TextServer | null): void;
 
   /** Emitted when a new interface has been added. */
   interface_added: Signal<[string]>;

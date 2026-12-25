@@ -3,6 +3,7 @@
 
 /** A node that provides a thickened polygon shape (a prism) to a {@link CollisionObject3D} parent. */
 declare class CollisionPolygon3D extends Node3D {
+  private __is_CollisionPolygon3D: true;
   /**
    * The collision shape color that is displayed in the editor, or in the running project if **Debug > Visible Collision Shapes** is checked at the top of the editor.
    * **Note:** The default value is {@link ProjectSettings.debug/shapes/collision/shape_color}. The `Color(0, 0, 0, 0)` value documented here is a placeholder, and not the actual default debug color.
@@ -23,7 +24,8 @@ declare class CollisionPolygon3D extends Node3D {
    */
   margin: float;
   /** Array of vertices which define the 2D polygon in the local XY plane. */
-  polygon: PackedVector2Array;
+  get polygon(): PackedVector2Array;
+  set polygon(value: PackedVector2Array | Array<Vector2>);
   set_debug_color(value: Color): void;
   get_debug_color(): Color;
   set_enable_debug_fill(value: boolean): void;

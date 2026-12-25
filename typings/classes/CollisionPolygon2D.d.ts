@@ -3,6 +3,7 @@
 
 /** A node that provides a polygon shape to a {@link CollisionObject2D} parent. */
 declare class CollisionPolygon2D extends Node2D {
+  private __is_CollisionPolygon2D: true;
   /** Collision build mode. */
   build_mode: CollisionPolygon2D.BuildMode;
   /**
@@ -25,7 +26,8 @@ declare class CollisionPolygon2D extends Node2D {
    * The polygon's list of vertices. Each point will be connected to the next, and the final point will be connected to the first.
    * **Note:** The returned vertices are in the local coordinate space of the given {@link CollisionPolygon2D}.
    */
-  polygon: PackedVector2Array;
+  get polygon(): PackedVector2Array;
+  set polygon(value: PackedVector2Array | Array<Vector2>);
   set_build_mode(value: CollisionPolygon2D.BuildMode): void;
   get_build_mode(): CollisionPolygon2D.BuildMode;
   set_disabled(value: boolean): void;

@@ -3,6 +3,7 @@
 
 /** A native library for GDExtension. */
 declare class GDExtension extends Resource {
+  private __is_GDExtension: true;
   /**
    * Returns the lowest level required for this extension to be properly initialized (see the {@link InitializationLevel} enum).
    */

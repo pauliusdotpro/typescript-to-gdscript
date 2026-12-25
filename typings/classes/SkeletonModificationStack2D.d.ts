@@ -3,6 +3,7 @@
 
 /** A resource that holds a stack of {@link SkeletonModification2D}s. */
 declare class SkeletonModificationStack2D extends Resource {
+  private __is_SkeletonModificationStack2D: true;
   /**
    * If `true`, the modifications in the stack will be called. This is handled automatically through the {@link Skeleton2D} node.
    */
@@ -38,7 +39,7 @@ declare class SkeletonModificationStack2D extends Resource {
   /** Returns the {@link Skeleton2D} node that the SkeletonModificationStack2D is bound to. */
   get_skeleton(): Skeleton2D | null;
   /** Sets the modification at `mod_idx` to the passed-in modification, `modification`. */
-  set_modification(mod_idx: int, modification: SkeletonModification2D): void;
+  set_modification(mod_idx: int, modification: SkeletonModification2D | null): void;
   /**
    * Sets up the modification stack so it can execute. This function should be called by {@link Skeleton2D} and shouldn't be manually called unless you know what you are doing.
    */

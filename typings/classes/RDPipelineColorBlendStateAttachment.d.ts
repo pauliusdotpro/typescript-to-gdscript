@@ -3,6 +3,7 @@
 
 /** Pipeline color blend state attachment (used by {@link RenderingDevice}). */
 declare class RDPipelineColorBlendStateAttachment extends RefCounted {
+  private __is_RDPipelineColorBlendStateAttachment: true;
   /** The blend mode to use for the alpha channel. */
   alpha_blend_op: RenderingDevice.BlendOperation;
   /** The blend mode to use for the red/green/blue color channels. */

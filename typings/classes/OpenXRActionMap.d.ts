@@ -5,6 +5,7 @@
  * Collection of {@link OpenXRActionSet} and {@link OpenXRInteractionProfile} resources for the OpenXR module.
  */
 declare class OpenXRActionMap extends Resource {
+  private __is_OpenXRActionMap: true;
   /** Collection of {@link OpenXRActionSet}s that are part of this action map. */
   action_sets: Array<unknown>;
   /** Collection of {@link OpenXRInteractionProfile}s that are part of this action map. */

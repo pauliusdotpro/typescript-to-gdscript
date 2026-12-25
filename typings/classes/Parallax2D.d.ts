@@ -3,6 +3,7 @@
 
 /** A node used to create a parallax scrolling background. */
 declare class Parallax2D extends Node2D {
+  private __is_Parallax2D: true;
   /** Velocity at which the offset scrolls automatically, in pixels per second. */
   autoscroll: Vector2;
   /**

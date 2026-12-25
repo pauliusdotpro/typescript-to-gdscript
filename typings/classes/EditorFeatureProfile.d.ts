@@ -3,6 +3,7 @@
 
 /** An editor feature profile which can be used to disable specific features. */
 declare class EditorFeatureProfile extends RefCounted {
+  private __is_EditorFeatureProfile: true;
   /** Returns the specified `feature`'s human-readable name. */
   get_feature_name(feature: EditorFeatureProfile.Feature): string;
   /**

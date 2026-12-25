@@ -3,6 +3,7 @@
 
 /** Provides a compressed texture for disk and/or VRAM in a way that is portable. */
 declare class PortableCompressedTexture2D extends Texture2D {
+  private __is_PortableCompressedTexture2D: true;
   /**
    * If `true`, when running in the editor, this texture will keep the source-compressed data in memory, allowing the data to persist after loading. Otherwise, the source-compressed data is lost after loading and the texture can't be re-saved.
    * **Note:** This property must be set before {@link create_from_image} for this to work.

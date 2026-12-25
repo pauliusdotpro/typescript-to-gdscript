@@ -2,10 +2,10 @@ export namespace GodotObjectTypes {
   export class Inner extends GodotObject {}
 }
 
+// TypeScript already owns `Object`, so the typings call Godot's base class
+// `GodotObject`. TS's own `Object` type is the plain-object interface, so
+// every type position has to say `GodotObject`.
 export class GodotObjectTypes extends Node {
-  // TypeScript already owns `Object`, so the typings call Godot's base class
-  // `GodotObject`. TS's own `Object` type is the plain-object interface, so
-  // every type position has to say `GodotObject`.
   got = gd.signal<[o: GodotObject | null]>();
   held: GodotObject = null;
   many: Array<GodotObject> = [];

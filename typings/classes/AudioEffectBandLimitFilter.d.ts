@@ -3,6 +3,7 @@
 
 /** Adds a band-limit filter to an audio bus. */
 declare class AudioEffectBandLimitFilter extends AudioEffectFilter {
+  private __is_AudioEffectBandLimitFilter: true;
 }
 
 declare namespace AudioEffectBandLimitFilter {

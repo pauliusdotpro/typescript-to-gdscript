@@ -3,6 +3,7 @@
 
 /** Point sampler for a {@link Path2D}. */
 declare class PathFollow2D extends Node2D {
+  private __is_PathFollow2D: true;
   /**
    * If `true`, the position between two cached points is interpolated cubically, and linearly otherwise.
    * The points along the {@link Curve2D} of the {@link Path2D} are precomputed before use, for faster calculations. The point at the requested offset is then calculated interpolating between two adjacent cached points. This may present a problem if the curve makes sharp turns, as the cached points may not follow the curve closely enough.

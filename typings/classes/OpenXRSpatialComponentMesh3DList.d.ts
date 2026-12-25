@@ -3,6 +3,7 @@
 
 /** Object for storing the queries mesh3d result data. */
 declare class OpenXRSpatialComponentMesh3DList extends OpenXRSpatialComponentData {
+  private __is_OpenXRSpatialComponentMesh3DList: true;
   /** Returns the mesh for the entity at this `index`. */
   get_mesh(index: int): Mesh | null;
   /** Returns the transform for positioning our mesh for the entity at this `index`. */

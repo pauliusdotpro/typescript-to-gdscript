@@ -3,6 +3,7 @@
 
 /** Texture with 3 dimensions. */
 declare class ImageTexture3D extends Texture3D {
+  private __is_ImageTexture3D: true;
   /**
    * Creates the {@link ImageTexture3D} with specified `format`, `width`, `height`, and `depth`. If `use_mipmaps` is `true`, generates mipmaps for the {@link ImageTexture3D}.
    */

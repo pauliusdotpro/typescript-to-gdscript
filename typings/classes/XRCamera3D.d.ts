@@ -3,6 +3,7 @@
 
 /** A camera node which automatically positions itself based on XR tracking data. */
 declare class XRCamera3D extends Camera3D {
+  private __is_XRCamera3D: true;
   physics_interpolation_mode: Node.PhysicsInterpolationMode;
   process_mode: Node.ProcessMode;
   /**

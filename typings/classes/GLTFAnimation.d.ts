@@ -2,6 +2,7 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 declare class GLTFAnimation extends Resource {
+  private __is_GLTFAnimation: true;
   loop: boolean;
   /** The original name of the animation. */
   original_name: string;

@@ -3,6 +3,7 @@
 
 /** Saves a specific resource type to a file. */
 declare class ResourceFormatSaver extends RefCounted {
+  private __is_ResourceFormatSaver: true;
   /**
    * Returns the list of extensions available for saving the resource object, provided it is recognized (see {@link _recognize}).
    */

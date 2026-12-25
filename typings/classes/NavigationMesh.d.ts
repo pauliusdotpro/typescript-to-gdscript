@@ -3,6 +3,7 @@
 
 /** A navigation mesh that defines traversable areas and obstacles. */
 declare class NavigationMesh extends Resource {
+  private __is_NavigationMesh: true;
   /**
    * The minimum floor to ceiling height that will still allow the floor area to be considered walkable.
    * **Note:** While baking, this value will be rounded up to the nearest multiple of {@link cell_height}.
@@ -92,6 +93,10 @@ declare class NavigationMesh extends Resource {
    * The maximum number of vertices allowed for polygons generated during the contour to polygon conversion process.
    */
   vertices_per_polygon: float;
+  /** An internal property, not documented by Godot. */
+  vertices: PackedVector3Array;
+  /** An internal property, not documented by Godot. */
+  polygons: Array<unknown>;
   set_agent_height(value: float): void;
   get_agent_height(): float;
   set_agent_max_climb(value: float): void;

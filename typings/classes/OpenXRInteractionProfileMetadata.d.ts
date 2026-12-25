@@ -3,6 +3,7 @@
 
 /** Meta class registering supported devices in OpenXR. */
 declare class OpenXRInteractionProfileMetadata extends GodotObject {
+  private __is_OpenXRInteractionProfileMetadata: true;
   /**
    * Registers an interaction profile using its OpenXR designation (e.g. `/interaction_profiles/khr/simple_controller` is the profile for OpenXR's simple controller profile).
    * `display_name` is the description shown to the user. `openxr_path` is the interaction profile path being registered. `openxr_extension_names` optionally restricts this profile to the given extension being enabled/available. If the extension is not available, the profile and all related entries used in an action map are filtered out.

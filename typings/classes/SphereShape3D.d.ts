@@ -3,6 +3,7 @@
 
 /** A 3D sphere shape used for physics collision. */
 declare class SphereShape3D extends Shape3D {
+  private __is_SphereShape3D: true;
   /** The sphere's radius. The shape's diameter is double the radius. */
   radius: float;
   set_radius(value: float): void;

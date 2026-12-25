@@ -3,6 +3,7 @@
 
 /** Represents a glTF light. */
 declare class GLTFLight extends Resource {
+  private __is_GLTFLight: true;
   /**
    * The {@link Color} of the light in linear space. Defaults to white. A black color causes the light to have no effect.
    * This value is linear to match glTF, but will be converted to nonlinear sRGB when creating a Godot {@link Light3D} node upon import, or converted to linear when exporting a Godot {@link Light3D} to glTF.

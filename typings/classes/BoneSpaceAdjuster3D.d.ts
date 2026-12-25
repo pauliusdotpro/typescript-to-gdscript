@@ -3,6 +3,7 @@
 
 /** Inputs a scale and converts it to the position of a child bone. */
 declare class BoneSpaceAdjuster3D extends SkeletonModifier3D {
+  private __is_BoneSpaceAdjuster3D: true;
   /** The number of settings in the modifier. */
   setting_size: int;
   /**

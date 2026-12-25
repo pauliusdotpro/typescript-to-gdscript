@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** Represents the output shader parameters within the visual shader graph. */
-declare class VisualShaderNodeOutput extends VisualShaderNode {
+declare abstract class VisualShaderNodeOutput extends VisualShaderNode {
+  private __is_VisualShaderNodeOutput: true;
 }
 
 declare namespace VisualShaderNodeOutput {

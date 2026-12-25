@@ -3,6 +3,7 @@
 
 /** A Fresnel effect to be used within the visual shader graph. */
 declare class VisualShaderNodeFresnel extends VisualShaderNode {
+  private __is_VisualShaderNodeFresnel: true;
 }
 
 declare namespace VisualShaderNodeFresnel {

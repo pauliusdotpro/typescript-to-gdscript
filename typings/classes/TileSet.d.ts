@@ -3,6 +3,7 @@
 
 /** Tile library for tilemaps. */
 declare class TileSet extends Resource {
+  private __is_TileSet: true;
   /**
    * For all half-offset shapes (Isometric, Hexagonal and Half-Offset square), changes the way tiles are indexed in the {@link TileMapLayer} grid.
    */
@@ -248,7 +249,7 @@ declare class TileSet extends Resource {
   /** Sets the collision priority for bodies in the given TileSet physics layer. */
   set_physics_layer_collision_priority(layer_index: int, priority: float): void;
   /** Sets the physics material for bodies in the given TileSet physics layer. */
-  set_physics_layer_physics_material(layer_index: int, physics_material: PhysicsMaterial): void;
+  set_physics_layer_physics_material(layer_index: int, physics_material: PhysicsMaterial | null): void;
   /** Changes a source's ID. */
   set_source_id(source_id: int, new_source_id: int): void;
   /**

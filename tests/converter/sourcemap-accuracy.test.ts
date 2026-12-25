@@ -1,9 +1,9 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach } from 'bun:test';
 import { convertTsToGd } from '../../src/converter/ts-to-gd/index.ts';
 import { SourceMapReader } from '../../src/sourcemap/index.ts';
 import { writeFileSync, mkdirSync, rmSync } from 'fs';
 import { join } from 'path';
-import ts from 'typescript';
+import * as ts from '../../src/typescript/index.ts';
 import { tmpdir } from 'os';
 
 const TMP_DIR = join(tmpdir(), 'tstogd-smap-' + Math.random().toString(36));
@@ -50,7 +50,7 @@ describe('Source map accuracy', () => {
       '',
     ].join('\n');
 
-    const { filePath, result } = convert(code);
+    const { result } = convert(code);
     const reader = await SourceMapReader.fromJSON(result.sourceMap!);
 
     const gdLines = result.code.split('\n');
@@ -92,7 +92,7 @@ describe('Source map accuracy', () => {
       '',
     ].join('\n');
 
-    const { filePath, result } = convert(code);
+    const { result } = convert(code);
     const reader = await SourceMapReader.fromJSON(result.sourceMap!);
     const gdLines = result.code.split('\n');
 
@@ -135,7 +135,7 @@ describe('Source map accuracy', () => {
       '',
     ].join('\n');
 
-    const { filePath, result } = convert(code);
+    const { result } = convert(code);
     const reader = await SourceMapReader.fromJSON(result.sourceMap!);
     const gdLines = result.code.split('\n');
 
@@ -184,7 +184,7 @@ describe('Source map accuracy', () => {
       '',
     ].join('\n');
 
-    const { filePath, result } = convert(code);
+    const { result } = convert(code);
     const reader = await SourceMapReader.fromJSON(result.sourceMap!);
     const gdLines = result.code.split('\n');
 
@@ -215,7 +215,7 @@ describe('Source map accuracy', () => {
       '',
     ].join('\n');
 
-    const { filePath, result } = convert(code);
+    const { result } = convert(code);
     const reader = await SourceMapReader.fromJSON(result.sourceMap!);
     const allMappings = reader.allMappings();
     const gdLines = result.code.split('\n');
@@ -288,7 +288,7 @@ describe('Source map accuracy', () => {
       '',
     ].join('\n');
 
-    const { filePath, result } = convert(code);
+    const { result } = convert(code);
     const reader = await SourceMapReader.fromJSON(result.sourceMap!);
     const gdLines = result.code.split('\n');
 

@@ -3,6 +3,7 @@
 
 /** A node that may modify Skeleton3D's bone with associating the two bones. */
 declare class BoneConstraint3D extends SkeletonModifier3D {
+  private __is_BoneConstraint3D: true;
   /** Clear all settings. */
   clear_setting(): void;
   /** Returns the apply amount of the setting at `index`. */

@@ -3,6 +3,7 @@
 
 /** Only exists for compatibility. Use {@link VisualShaderNodeFrame} as a replacement. */
 declare class VisualShaderNodeComment extends VisualShaderNodeFrame {
+  private __is_VisualShaderNodeComment: true;
   /**
    * This property only exists to preserve data authored in earlier versions of Godot. It has currently no function.
    */

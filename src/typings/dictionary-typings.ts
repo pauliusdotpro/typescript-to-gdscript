@@ -90,7 +90,7 @@ export function dictionaryTypeDeclarations(
     '> &',
     '  DictionaryTypedMethods<K, V>;',
     'declare const __any_key_dictionary: unique symbol;',
-    'interface UntypedDictionary extends DictionaryKeyMethods {',
+    'interface UntypedDictionary {',
     '  [key: string]: unknown;',
     '  [key: number]: unknown;',
     '  readonly [__any_key_dictionary]?: never;',

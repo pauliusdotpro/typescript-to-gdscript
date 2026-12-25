@@ -3,6 +3,7 @@
 
 /** Provides a high-level interface for implementing undo and redo operations. */
 declare class UndoRedo extends GodotObject {
+  private __is_UndoRedo: true;
   /**
    * The maximum number of steps that can be stored in the undo/redo history. If the number of stored steps exceeds this limit, older steps are removed from history and can no longer be reached by calling {@link undo}. A value of `0` or lower means no limit.
    */

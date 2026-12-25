@@ -3,6 +3,7 @@
 
 /** Creates an idle interval in a {@link Tween} animation. */
 declare class IntervalTweener extends Tweener {
+  private __is_IntervalTweener: true;
 }
 
 declare namespace IntervalTweener {

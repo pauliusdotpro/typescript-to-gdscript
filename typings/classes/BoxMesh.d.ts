@@ -3,6 +3,7 @@
 
 /** Generate an axis-aligned box {@link PrimitiveMesh}. */
 declare class BoxMesh extends PrimitiveMesh {
+  private __is_BoxMesh: true;
   /** The box's width, height and depth. */
   size: Vector3;
   /** Number of extra edge loops inserted along the Z axis. */

@@ -1,7 +1,8 @@
 // AUTO-GENERATED from Godot class documentation.
 // Manual overrides applied from typings-overrides/*.d.ts
 
-declare class WebRTCDataChannel extends PacketPeer {
+declare abstract class WebRTCDataChannel extends PacketPeer {
+  private __is_WebRTCDataChannel: true;
   /** The transfer mode to use when sending outgoing packet. Either text or binary. */
   write_mode: WebRTCDataChannel.WriteMode;
   set_write_mode(value: WebRTCDataChannel.WriteMode): void;

@@ -3,6 +3,7 @@
 
 /** A stream peer that handles UNIX Domain Socket (UDS) connections. */
 declare class StreamPeerUDS extends StreamPeerSocket {
+  private __is_StreamPeerUDS: true;
   /**
    * Opens the UDS socket, and binds it to the specified socket path.
    * This method is generally not needed, and only used to force the subsequent call to {@link connect_to_host} to use the specified `path` as the source address.

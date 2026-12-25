@@ -3,6 +3,7 @@
 
 /** Hit group (used by {@link RenderingDevice}). */
 declare class RDHitGroup extends RefCounted {
+  private __is_RDHitGroup: true;
   /** Any-hit shader for this hit group. Executed for each potential intersection. Can be `null`. */
   any_hit_shader: RDPipelineShader | null;
   /** Closest-hit shader for this hit group. Executed for the closest intersection. Can be `null`. */

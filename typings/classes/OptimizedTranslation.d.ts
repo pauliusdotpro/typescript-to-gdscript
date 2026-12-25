@@ -3,6 +3,7 @@
 
 /** An optimized translation. */
 declare class OptimizedTranslation extends Translation {
+  private __is_OptimizedTranslation: true;
   /**
    * Generates and sets an optimized translation from the given {@link Translation} resource. Returns `true` if successful.
    * **Note:** Messages in `from` should not use context or plural forms.

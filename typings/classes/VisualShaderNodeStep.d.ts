@@ -3,6 +3,7 @@
 
 /** Calculates a Step function within the visual shader graph. */
 declare class VisualShaderNodeStep extends VisualShaderNode {
+  private __is_VisualShaderNodeStep: true;
   /** A type of operands and returned value. */
   op_type: VisualShaderNodeStep.OpType;
   set_op_type(value: VisualShaderNodeStep.OpType): void;

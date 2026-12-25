@@ -3,6 +3,7 @@
 
 /** A CSG Box shape. */
 declare class CSGBox3D extends CSGPrimitive3D {
+  private __is_CSGBox3D: true;
   /** The material used to render the box. */
   material: Material | null;
   /** The box's width, height and depth. */

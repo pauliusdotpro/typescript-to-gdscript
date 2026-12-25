@@ -1,5 +1,19 @@
-import ts from 'typescript';
+import * as ts from '../../typescript/index.ts';
+import { atom, Prec, prefix, type GdExpr } from './precedence.ts';
 import type { TransformerDelegate } from './transformer-types.ts';
+
+/** `=` and every compound assignment. */
+export function isAssignmentOperator(kind: ts.SyntaxKind): boolean {
+  return (
+    kind >= ts.SyntaxKind.FirstAssignment &&
+    kind <= ts.SyntaxKind.LastAssignment
+  );
+}
+
+/** The message for an operator {@link binaryOperator} has no answer for. */
+export function unsupportedOperator(kind: ts.SyntaxKind): string {
+  return `The \`${ts.tokenToString(kind)}\` operator has no GDScript equivalent`;
+}
 
 /**
  * The GDScript spelling of a TS binary operator, or null when GDScript
@@ -84,23 +98,30 @@ export function binaryOperator(kind: ts.SyntaxKind): string | null {
   }
 }
 
+/** The GDScript spelling and level of the prefix operators. */
+const PREFIX_OPERATORS = new Map<ts.PrefixUnaryOperator, [string, number]>([
+  [ts.SyntaxKind.ExclamationToken, ['not ', Prec.Not]],
+  [ts.SyntaxKind.MinusToken, ['-', Prec.Sign]],
+  [ts.SyntaxKind.PlusToken, ['+', Prec.Sign]],
+  [ts.SyntaxKind.TildeToken, ['~', Prec.BitNot]],
+]);
+
 /**
- * The GDScript spelling of a prefix operator. `++` / `--` never get
- * here — they are statements in GDScript, handled by `emitIncrement`.
+ * A prefix operator and its operand. `++` / `--` never get here: they are
+ * statements in GDScript, handled by {@link emitIncrement}.
  */
-export function unaryOperator(op: ts.PrefixUnaryOperator): string {
-  switch (op) {
-    case ts.SyntaxKind.ExclamationToken:
-      return 'not ';
-    case ts.SyntaxKind.MinusToken:
-      return '-';
-    case ts.SyntaxKind.PlusToken:
-      return '+';
-    case ts.SyntaxKind.TildeToken:
-      return '~';
-    default:
-      throw new Error('`++` / `--` are emitted by emitIncrement');
+export function emitPrefixUnary(
+  t: TransformerDelegate,
+  node: ts.PrefixUnaryExpression,
+): GdExpr {
+  const [text, level] = PREFIX_OPERATORS.get(node.operator)!;
+  const operand = t.emitGdExpr(node.operand);
+  // Godot reads a plus in front of one of these as part of the number, and
+  // then fails to read the number: `+0x1f` is 0.
+  if (text === '+' && /^0[xb]/i.test(operand.text)) {
+    return prefix(level, text, atom(`(${operand.text})`));
   }
+  return prefix(level, text, operand);
 }
 
 /** Parentheses, or a wrapper the emitter erases (`!`, `as`, `satisfies`, `<T>`). */
@@ -112,7 +133,7 @@ function isOuterWrapper(node: ts.Node): node is ts.Expression & {
     ts.isNonNullExpression(node) ||
     ts.isAsExpression(node) ||
     ts.isSatisfiesExpression(node) ||
-    ts.isTypeAssertionExpression(node)
+    ts.isTypeAssertion(node)
   );
 }
 
@@ -166,5 +187,5 @@ export function emitIncrement(
     );
     return 'null';
   }
-  return `${t.emitExpression(node.operand)} ${op} 1`;
+  return `${t.emitExpression(withoutOuterWrappers(node.operand))} ${op} 1`;
 }

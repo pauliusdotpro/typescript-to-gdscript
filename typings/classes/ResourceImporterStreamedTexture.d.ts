@@ -3,6 +3,7 @@
 
 /** Imports an image as a streaming-capable texture for dynamic mipmap loading. */
 declare class ResourceImporterStreamedTexture extends ResourceImporter {
+  private __is_ResourceImporterStreamedTexture: true;
   /**
    * Controls how color channels should be used in the imported texture.
    * **sRGB Friendly:** Prevents the R and RG color formats from being used, as they do not support nonlinear sRGB encoding.

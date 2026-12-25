@@ -8,7 +8,7 @@ on:
       - 'typings/**'
       - 'site/**'
       - 'package.json'
-      - 'yarn.lock'
+      - 'bun.lock'
       - '.github/workflows/site.yml'
   pull_request:
     paths:
@@ -16,7 +16,7 @@ on:
       - 'typings/**'
       - 'site/**'
       - 'package.json'
-      - 'yarn.lock'
+      - 'bun.lock'
       - '.github/workflows/site.yml'
   workflow_dispatch:
 
@@ -37,30 +37,31 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: oven-sh/setup-bun@v2
         with:
-          node-version: 22
-          cache: yarn
-          cache-dependency-path: |
-            yarn.lock
-            site/yarn.lock
+          bun-version-file: package.json
+
+      # Astro runs under Node.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
 
       - name: Install converter dependencies
-        run: yarn install --frozen-lockfile
+        run: bun install --frozen-lockfile
 
       - name: Install site dependencies
-        run: yarn install --frozen-lockfile
+        run: bun install --frozen-lockfile
         working-directory: site
 
       - name: Build site
-        run: yarn build
+        run: bun run build
         working-directory: site
 
       - name: Upload Pages artifact
         if: github.event_name != 'pull_request'
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: site/dist
 
@@ -77,4 +78,4 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5

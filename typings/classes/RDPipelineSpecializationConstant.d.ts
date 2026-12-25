@@ -3,6 +3,7 @@
 
 /** Pipeline specialization constant (used by {@link RenderingDevice}). */
 declare class RDPipelineSpecializationConstant extends RefCounted {
+  private __is_RDPipelineSpecializationConstant: true;
   /**
    * The identifier of the specialization constant. This is a value starting from `0` and that increments for every different specialization constant for a given shader.
    */

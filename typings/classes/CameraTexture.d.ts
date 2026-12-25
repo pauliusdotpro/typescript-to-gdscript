@@ -3,6 +3,7 @@
 
 /** Texture provided by a {@link CameraFeed}. */
 declare class CameraTexture extends Texture2D {
+  private __is_CameraTexture: true;
   /** The ID of the {@link CameraFeed} for which we want to display the image. */
   camera_feed_id: int;
   /** Convenience property that gives access to the active property of the {@link CameraFeed}. */

@@ -3,6 +3,7 @@
 
 /** Object for storing the queries marker result data. */
 declare class OpenXRSpatialComponentMarkerList extends OpenXRSpatialComponentData {
+  private __is_OpenXRSpatialComponentMarkerList: true;
   /**
    * Returns either a {@link String} or a {@link PackedByteArray} buffer with data for the marker at this `index`. Only applicable for QR code markers.
    */

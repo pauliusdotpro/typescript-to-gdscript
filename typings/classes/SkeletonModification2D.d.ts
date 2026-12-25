@@ -3,6 +3,7 @@
 
 /** Base class for resources that operate on {@link Bone2D}s in a {@link Skeleton2D}. */
 declare class SkeletonModification2D extends Resource {
+  private __is_SkeletonModification2D: true;
   /**
    * If `true`, the modification's {@link _execute} function will be called by the {@link SkeletonModificationStack2D}.
    */

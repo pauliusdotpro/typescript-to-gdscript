@@ -3,6 +3,7 @@
 
 /** Object for storing the queries plane semantic label result data. */
 declare class OpenXRSpatialComponentPlaneSemanticLabelList extends OpenXRSpatialComponentData {
+  private __is_OpenXRSpatialComponentPlaneSemanticLabelList: true;
   /** Returns the plane semantic label for the parent entity at this `index`. */
   get_plane_semantic_label(index: int): OpenXRSpatialComponentPlaneSemanticLabelList.PlaneSemanticLabel;
 

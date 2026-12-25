@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** Abstract base class for input events. */
-declare class InputEvent extends Resource {
+declare abstract class InputEvent extends Resource {
+  private __is_InputEvent: true;
   /**
    * The event's device ID.
    * **Note:** {@link device} can be negative for special use cases that don't refer to devices physically present on the system. See {@link DEVICE_ID_EMULATION}.

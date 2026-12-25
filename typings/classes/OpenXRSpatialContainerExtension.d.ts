@@ -3,6 +3,7 @@
 
 /** OpenXR extension that handles spatial containers. */
 declare class OpenXRSpatialContainerExtension extends OpenXRExtensionWrapper {
+  private __is_OpenXRSpatialContainerExtension: true;
   /** Retrieves the bounds of the main spatial container. */
   get_spatial_container_bounds(): Vector3;
   /** Retrieves the {@link OpenXRSpatialContainerState} of the main spatial container. */

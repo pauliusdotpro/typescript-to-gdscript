@@ -3,6 +3,7 @@
 
 /** Camera settings in an easy to use format. */
 declare class CameraAttributesPractical extends CameraAttributes {
+  private __is_CameraAttributesPractical: true;
   /**
    * The maximum sensitivity (in ISO) used when calculating auto exposure. When calculating scene average luminance, color values will be clamped to at least this value. This limits the auto-exposure from exposing below a certain brightness, resulting in a cut off point where the scene will remain bright.
    */

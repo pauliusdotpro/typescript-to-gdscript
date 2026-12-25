@@ -3,6 +3,7 @@
 
 /** Class representing a capsule-shaped {@link PrimitiveMesh}. */
 declare class CapsuleMesh extends PrimitiveMesh {
+  private __is_CapsuleMesh: true;
   /**
    * Total height of the capsule mesh (including the hemispherical ends).
    * **Note:** The {@link height} of a capsule must be at least twice its {@link radius}. Otherwise, the capsule becomes a circle. If the {@link height} is less than twice the {@link radius}, the properties adjust to a valid value.

@@ -3,6 +3,7 @@
 
 /** Adds a volume manipulation audio effect to an audio bus. */
 declare class AudioEffectAmplify extends AudioEffect {
+  private __is_AudioEffectAmplify: true;
   /**
    * Amount of amplification in dB. Positive values make the sound louder, negative values make it quieter. Value can range from -80 to 24.
    */

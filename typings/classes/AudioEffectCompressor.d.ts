@@ -6,6 +6,7 @@
  * Allows control of the dynamic range via a volume threshold and timing controls.
  */
 declare class AudioEffectCompressor extends AudioEffect {
+  private __is_AudioEffectCompressor: true;
   /**
    * Compressor's reaction time when the audio exceeds the volume threshold level, in microseconds. Value can range from 20 to 2000.
    */

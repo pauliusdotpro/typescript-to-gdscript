@@ -3,6 +3,7 @@
 
 /** Provides parameters for {@link PhysicsDirectSpaceState2D.intersect_ray}. */
 declare class PhysicsRayQueryParameters2D extends RefCounted {
+  private __is_PhysicsRayQueryParameters2D: true;
   /** If `true`, the query will take {@link Area2D}s into account. */
   collide_with_areas: boolean;
   /** If `true`, the query will take {@link PhysicsBody2D}s into account. */

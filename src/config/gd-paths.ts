@@ -15,7 +15,7 @@ import {
  * - subdir (`gdSubdir` set): `<folder of the .ts>/<gdSubdir>/<name>.gd`
  *
  * Every ts↔gd path computation goes through this module, so the layouts
- * cannot drift between the CLI, watcher, checker, plugin and typings.
+ * cannot drift between the CLI, watcher, checker, language server and typings.
  */
 export interface GdLayout {
   tsDir: string;

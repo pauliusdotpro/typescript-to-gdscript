@@ -3,6 +3,7 @@
 
 /** A 3D shape that sweeps a region of space to detect {@link CollisionObject3D}s. */
 declare class ShapeCast3D extends Node3D {
+  private __is_ShapeCast3D: true;
   /** If `true`, collisions with {@link Area3D}s will be reported. */
   collide_with_areas: boolean;
   /** If `true`, collisions with {@link PhysicsBody3D}s will be reported. */

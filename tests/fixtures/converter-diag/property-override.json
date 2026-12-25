@@ -1,0 +1,7 @@
+[
+  { "message": "no abstract properties. Override a method instead: `weight = gd.getset({ get: this.get_weight", "severity": "error", "line": 7 },
+  { "message": "no abstract properties", "severity": "error", "line": 8 },
+  { "message": "`speed` is already declared in a parent class, and GDScript can't override a property", "severity": "error", "line": 15 },
+  { "message": "`size` is already declared", "severity": "error", "line": 18 },
+  { "message": "`weight` is already declared", "severity": "error", "line": 19 }
+]

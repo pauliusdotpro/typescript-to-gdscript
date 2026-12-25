@@ -3,6 +3,7 @@
 
 /** Describes a Bézier curve in 2D space. */
 declare class Curve2D extends Resource {
+  private __is_Curve2D: true;
   /**
    * The distance in pixels between two adjacent cached points. Changing it forces the cache to be recomputed the next time the {@link get_baked_points} or {@link get_baked_length} function is called. The smaller the distance, the more points in the cache and the more memory it will consume, so use with care.
    */
@@ -13,17 +14,17 @@ declare class Curve2D extends Resource {
    * The position of the control point leading to the vertex at `index`.
    * **Note:** `index` is a value in the `0 .. point_count - 1` range.
    */
-  'point_{index}/in': Vector2;
+  [key: `point_${number}/in`]: Vector2;
   /**
    * The position of the control point leading out of the vertex at `index`.
    * **Note:** `index` is a value in the `0 .. point_count - 1` range.
    */
-  'point_{index}/out': Vector2;
+  [key: `point_${number}/out`]: Vector2;
   /**
    * The position of for the vertex at `index`.
    * **Note:** `index` is a value in the `0 .. point_count - 1` range.
    */
-  'point_{index}/position': Vector2;
+  [key: `point_${number}/position`]: Vector2;
   set_bake_interval(value: float): void;
   get_bake_interval(): float;
   set_point_count(value: int): void;

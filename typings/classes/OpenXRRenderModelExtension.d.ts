@@ -3,6 +3,7 @@
 
 /** This class implements the OpenXR Render Model Extension. */
 declare class OpenXRRenderModelExtension extends OpenXRExtensionWrapper {
+  private __is_OpenXRRenderModelExtension: true;
   /**
    * Returns `true` if OpenXR's render model extension is supported and enabled.
    * **Note:** This only returns a valid value after OpenXR has been initialized.

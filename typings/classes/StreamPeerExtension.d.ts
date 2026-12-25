@@ -2,6 +2,7 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 declare class StreamPeerExtension extends StreamPeer {
+  private __is_StreamPeerExtension: true;
   _get_available_bytes(): int;
   _get_data(r_buffer: int, r_bytes: int, r_received: int): Error;
   _get_partial_data(r_buffer: int, r_bytes: int, r_received: int): Error;

@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** Abstract base class for 3D game objects affected by physics. */
-declare class PhysicsBody3D extends CollisionObject3D {
+declare abstract class PhysicsBody3D extends CollisionObject3D {
+  private __is_PhysicsBody3D: true;
   /** Lock the body's rotation in the X axis. */
   axis_lock_angular_x: boolean;
   /** Lock the body's rotation in the Y axis. */
@@ -47,7 +48,7 @@ declare class PhysicsBody3D extends CollisionObject3D {
    * If `recovery_as_collision` is `true`, any depenetration from the recovery phase is also reported as a collision; this is useful for checking whether the body would *touch* any other bodies.
    * `max_collisions` allows to retrieve more than one collision result.
    */
-  test_move(from_: Transform3D | Projection, motion: Vector3 | Vector3i, collision?: KinematicCollision3D, safe_margin?: float, recovery_as_collision?: boolean, max_collisions?: int): boolean;
+  test_move(from_: Transform3D | Projection, motion: Vector3 | Vector3i, collision?: KinematicCollision3D | null, safe_margin?: float, recovery_as_collision?: boolean, max_collisions?: int): boolean;
 }
 
 declare namespace PhysicsBody3D {

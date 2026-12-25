@@ -134,7 +134,7 @@ declare interface AudioServer extends GodotObject {
   /** If `true`, the effect at index `effect_idx` on the bus at index `bus_idx` is enabled. */
   set_bus_effect_enabled(bus_idx: int, effect_idx: int, enabled: boolean): void;
   /** Overwrites the currently used {@link AudioBusLayout}. */
-  set_bus_layout(bus_layout: AudioBusLayout): void;
+  set_bus_layout(bus_layout: AudioBusLayout | null): void;
   /** If `true`, the bus at index `bus_idx` is muted. */
   set_bus_mute(bus_idx: int, enable: boolean): void;
   /** Sets the name of the bus at index `bus_idx` to `name`. */

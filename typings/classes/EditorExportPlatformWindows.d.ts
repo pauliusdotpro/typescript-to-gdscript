@@ -3,6 +3,7 @@
 
 /** Exporter for Windows. */
 declare class EditorExportPlatformWindows extends EditorExportPlatformPC {
+  private __is_EditorExportPlatformWindows: true;
   /**
    * Company that produced the application. Required. See StringFileInfo (https://learn.microsoft.com/en-us/windows/win32/menurc/stringfileinfo-block).
    */

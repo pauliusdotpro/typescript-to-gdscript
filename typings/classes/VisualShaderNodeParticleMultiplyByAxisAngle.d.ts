@@ -3,6 +3,7 @@
 
 /** A visual shader helper node for multiplying position and rotation of particles. */
 declare class VisualShaderNodeParticleMultiplyByAxisAngle extends VisualShaderNode {
+  private __is_VisualShaderNodeParticleMultiplyByAxisAngle: true;
   /** If `true`, the angle will be interpreted in degrees instead of radians. */
   degrees_mode: boolean;
   set_degrees_mode(value: boolean): void;

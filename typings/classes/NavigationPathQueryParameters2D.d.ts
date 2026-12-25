@@ -3,6 +3,7 @@
 
 /** Provides parameters for 2D navigation path queries. */
 declare class NavigationPathQueryParameters2D extends RefCounted {
+  private __is_NavigationPathQueryParameters2D: true;
   /**
    * The list of region {@link RID}s that will be excluded from the path query. Use {@link NavigationRegion2D.get_rid} to get the {@link RID} associated with a {@link NavigationRegion2D} node.
    * **Note:** The returned array is copied and any changes to it will not update the original property value. To update the value you need to modify the returned array, and then set it to the property again.

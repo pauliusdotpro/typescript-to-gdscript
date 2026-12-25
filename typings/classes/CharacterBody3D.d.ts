@@ -3,6 +3,7 @@
 
 /** A 3D physics body specialized for characters moved by script. */
 declare class CharacterBody3D extends PhysicsBody3D {
+  private __is_CharacterBody3D: true;
   /**
    * If `true`, the body will be able to move on the floor only. This option avoids to be able to walk on walls, it will however allow to slide down along them.
    */

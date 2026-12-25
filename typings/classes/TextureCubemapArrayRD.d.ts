@@ -3,6 +3,7 @@
 
 /** Texture Array for Cubemaps that is bound to a texture created on the {@link RenderingDevice}. */
 declare class TextureCubemapArrayRD extends TextureLayeredRD {
+  private __is_TextureCubemapArrayRD: true;
 }
 
 declare namespace TextureCubemapArrayRD {

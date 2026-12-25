@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** An internal control for a single item inside {@link Tree}. */
-declare class TreeItem extends GodotObject {
+declare abstract class TreeItem extends GodotObject {
+  private __is_TreeItem: true;
   /** If `true`, the TreeItem is collapsed. */
   collapsed: boolean;
   /** The custom minimum height. */
@@ -239,7 +240,7 @@ declare class TreeItem extends GodotObject {
    */
   set_autowrap_trim_flags(column: int, flags: int): void;
   /** Sets the given column's button {@link Texture2D} at index `button_index` to `button`. */
-  set_button(column: int, button_index: int, button: Texture2D): void;
+  set_button(column: int, button_index: int, button: Texture2D | null): void;
   /** Sets the given column's button color at index `button_index` to `color`. */
   set_button_color(column: int, button_index: int, color: Color): void;
   /** Sets the given column's button description at index `button_index` for assistive apps. */
@@ -267,7 +268,7 @@ declare class TreeItem extends GodotObject {
    * Sets the given column's custom draw callback to the `callback` method on `object`.
    * The method named `callback` should accept two arguments: the {@link TreeItem} that is drawn and its position and size as a {@link Rect2}.
    */
-  set_custom_draw(column: int, object: GodotObject, callback: string): void;
+  set_custom_draw(column: int, object: GodotObject | null, callback: string): void;
   /**
    * Sets the given column's custom draw callback. Use an empty {@link Callable} (`Callable()`) to clear the custom callback. The cell has to be in {@link CELL_MODE_CUSTOM} to use this feature.
    * The `callback` should accept two arguments: the {@link TreeItem} that is drawn and its position and size as a {@link Rect2}.
@@ -275,14 +276,14 @@ declare class TreeItem extends GodotObject {
    */
   set_custom_draw_callback(column: int, callback: Callable): void;
   /** Sets custom font used to draw text in the given `column`. */
-  set_custom_font(column: int, font: Font): void;
+  set_custom_font(column: int, font: Font | null): void;
   /** Sets custom font size used to draw text in the given `column`. */
   set_custom_font_size(column: int, font_size: int): void;
   /**
    * Sets the given column's custom {@link StyleBox} used to draw the background.
    * **Note:** If a custom background color is set, the {@link StyleBox} will be drawn in front of it.
    */
-  set_custom_stylebox(column: int, stylebox: StyleBox): void;
+  set_custom_stylebox(column: int, stylebox: StyleBox | null): void;
   /** Sets the given column's description for assistive apps. */
   set_description(column: int, description: string | NodePath): void;
   /**
@@ -297,7 +298,7 @@ declare class TreeItem extends GodotObject {
   /**
    * Sets the given cell's icon {@link Texture2D}. If the cell is in {@link CELL_MODE_ICON} mode, the icon is displayed in the center of the cell. Otherwise, the icon is displayed before the cell's text. {@link CELL_MODE_RANGE} does not display an icon.
    */
-  set_icon(column: int, texture: Texture2D): void;
+  set_icon(column: int, texture: Texture2D | null): void;
   /**
    * Sets the maximum allowed width of the icon in the given `column`. This limit is applied on top of the default size of the icon and on top of . The height is adjusted according to the icon's ratio.
    */
@@ -307,7 +308,7 @@ declare class TreeItem extends GodotObject {
   /**
    * Sets the given cell's icon overlay {@link Texture2D}. The cell has to be in {@link CELL_MODE_ICON} mode, and icon has to be set. Overlay is drawn on top of icon, in the bottom left corner.
    */
-  set_icon_overlay(column: int, texture: Texture2D): void;
+  set_icon_overlay(column: int, texture: Texture2D | null): void;
   /** Sets the given column's icon's texture region. */
   set_icon_region(column: int, region: Rect2 | Rect2i): void;
   /**

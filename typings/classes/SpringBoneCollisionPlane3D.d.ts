@@ -3,6 +3,7 @@
 
 /** An infinite plane collision that interacts with {@link SpringBoneSimulator3D}. */
 declare class SpringBoneCollisionPlane3D extends SpringBoneCollision3D {
+  private __is_SpringBoneCollisionPlane3D: true;
 }
 
 declare namespace SpringBoneCollisionPlane3D {

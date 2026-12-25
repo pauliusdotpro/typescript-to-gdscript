@@ -3,6 +3,7 @@
 
 /** A node that may modify a Skeleton3D's bones. */
 declare class SkeletonModifier3D extends Node3D {
+  private __is_SkeletonModifier3D: true;
   /** If `true`, the {@link SkeletonModifier3D} will be processing. */
   active: boolean;
   /**

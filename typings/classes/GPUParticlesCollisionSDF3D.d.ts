@@ -3,6 +3,7 @@
 
 /** A baked signed distance field 3D particle collision shape affecting {@link GPUParticles3D} nodes. */
 declare class GPUParticlesCollisionSDF3D extends GPUParticlesCollision3D {
+  private __is_GPUParticlesCollisionSDF3D: true;
   /**
    * The visual layers to account for when baking the particle collision SDF. Only {@link MeshInstance3D}s whose {@link VisualInstance3D.layers} match with this {@link bake_mask} will be included in the generated particle collision SDF. By default, all objects are taken into account for the particle collision SDF baking.
    */

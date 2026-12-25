@@ -3,6 +3,7 @@
 
 /** A {@link Transform3D} operator to be used within the visual shader graph. */
 declare class VisualShaderNodeTransformOp extends VisualShaderNode {
+  private __is_VisualShaderNodeTransformOp: true;
   /** The type of the operation to be performed on the transforms. */
   operator: VisualShaderNodeTransformOp.Operator;
   set_operator(value: VisualShaderNodeTransformOp.Operator): void;

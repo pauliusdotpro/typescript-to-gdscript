@@ -3,6 +3,7 @@
 
 /** Physically-based camera settings. */
 declare class CameraAttributesPhysical extends CameraAttributes {
+  private __is_CameraAttributesPhysical: true;
   /**
    * The maximum luminance (in EV100) used when calculating auto exposure. When calculating scene average luminance, color values will be clamped to at least this value. This limits the auto-exposure from exposing below a certain brightness, resulting in a cut off point where the scene will remain bright.
    */

@@ -3,6 +3,7 @@
 
 /** A reusable group of {@link VisualShaderNode}s similar to a function in programming. */
 declare class VisualShaderGroup extends Resource {
+  private __is_VisualShaderGroup: true;
   /**
    * The display name of this group. This name is shown as the caption of the {@link VisualShaderNodeGroup} node in the editor.
    */
@@ -14,9 +15,9 @@ declare class VisualShaderGroup extends Resource {
   /**
    * The name of the input port at `index`. It's used as a parameter name in the generated shader function, so it's converted into a valid identifier and made unique within the group.
    */
-  'input_port_{index}/name': string;
+  [key: `input_port_${number}/name`]: string;
   /** The {@link VisualShaderNode.PortType} of the input port at `index`. */
-  'input_port_{index}/type': int;
+  [key: `input_port_${number}/type`]: int;
   /**
    * The number of output ports defined for this group. Shrinking the array removes the trailing ports along with any connections made to them.
    */
@@ -24,9 +25,9 @@ declare class VisualShaderGroup extends Resource {
   /**
    * The name of the output port at `index`. It's used as a parameter name in the generated shader function, so it's converted into a valid identifier and made unique within the group.
    */
-  'output_port_{index}/name': string;
+  [key: `output_port_${number}/name`]: string;
   /** The {@link VisualShaderNode.PortType} of the output port at `index`. */
-  'output_port_{index}/type': int;
+  [key: `output_port_${number}/type`]: int;
   set_group_name(value: string | NodePath): void;
   get_group_name(): string;
   set_input_port_count(value: int): void;

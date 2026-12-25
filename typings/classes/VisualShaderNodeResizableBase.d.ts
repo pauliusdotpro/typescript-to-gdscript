@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** Base class for resizable nodes in a visual shader graph. */
-declare class VisualShaderNodeResizableBase extends VisualShaderNode {
+declare abstract class VisualShaderNodeResizableBase extends VisualShaderNode {
+  private __is_VisualShaderNodeResizableBase: true;
   /** The size of the node in the visual shader graph. */
   size: Vector2;
   set_size(value: Vector2 | Vector2i): void;

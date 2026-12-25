@@ -3,6 +3,7 @@
 
 /** A control used for video playback. */
 declare class VideoStreamPlayer extends Control {
+  private __is_VideoStreamPlayer: true;
   /** The embedded audio track to play. */
   audio_track: int;
   /** If `true`, playback starts when the scene loads. */

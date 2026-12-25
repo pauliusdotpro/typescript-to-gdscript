@@ -5,6 +5,7 @@
  * A sub-tree of many type {@link AnimationNode}s used for complex animations. Used by {@link AnimationTree}.
  */
 declare class AnimationNodeBlendTree extends AnimationRootNode {
+  private __is_AnimationNodeBlendTree: true;
   /** The global offset of all sub animation nodes. */
   graph_offset: Vector2;
   set_graph_offset(value: Vector2 | Vector2i): void;

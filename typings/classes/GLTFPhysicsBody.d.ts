@@ -3,6 +3,7 @@
 
 /** Represents a glTF physics body. */
 declare class GLTFPhysicsBody extends Resource {
+  private __is_GLTFPhysicsBody: true;
   /**
    * The angular velocity of the physics body, in radians per second. This is only used when the body type is "rigid" or "vehicle".
    */

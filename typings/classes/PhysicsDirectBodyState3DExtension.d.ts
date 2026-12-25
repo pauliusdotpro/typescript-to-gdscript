@@ -5,6 +5,7 @@
  * Provides virtual methods that can be overridden to create custom {@link PhysicsDirectBodyState3D} implementations.
  */
 declare class PhysicsDirectBodyState3DExtension extends PhysicsDirectBodyState3D {
+  private __is_PhysicsDirectBodyState3DExtension: true;
   _add_constant_central_force(force: Vector3 | Vector3i): void;
   _add_constant_force(force: Vector3 | Vector3i, position: Vector3 | Vector3i): void;
   _add_constant_torque(torque: Vector3 | Vector3i): void;
@@ -38,7 +39,7 @@ declare class PhysicsDirectBodyState3DExtension extends PhysicsDirectBodyState3D
   _get_inverse_mass(): float;
   _get_linear_velocity(): Vector3;
   _get_principal_inertia_axes(): Basis;
-  _get_space_state(): PhysicsDirectSpaceState3D | null;
+  _get_space_state(): PhysicsDirectSpaceState3D;
   _get_step(): float;
   _get_total_angular_damp(): float;
   _get_total_gravity(): Vector3;

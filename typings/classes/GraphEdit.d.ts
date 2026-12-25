@@ -3,6 +3,7 @@
 
 /** An editor for graph-like structures, using {@link GraphNode}s. */
 declare class GraphEdit extends Control {
+  private __is_GraphEdit: true;
   clip_contents: boolean;
   /** If `true`, the lines between nodes will use antialiasing. */
   connection_lines_antialiased: boolean;
@@ -232,7 +233,7 @@ declare class GraphEdit extends Control {
    */
   set_connection_activity(from_node: string, from_port: int, to_node: string, to_port: int, amount: float): void;
   /** Sets the specified `node` as the one selected. */
-  set_selected(node: Node): void;
+  set_selected(node: Node | null): void;
 
   /** Emitted at the beginning of a {@link GraphElement}'s movement. */
   begin_node_move: Signal<[]>;

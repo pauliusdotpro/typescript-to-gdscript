@@ -3,6 +3,7 @@
 
 /** A visual shader node that makes particles emitted in a shape defined by a {@link Mesh}. */
 declare class VisualShaderNodeParticleMeshEmitter extends VisualShaderNodeParticleEmitter {
+  private __is_VisualShaderNodeParticleMeshEmitter: true;
   /** The {@link Mesh} that defines emission shape. */
   mesh: Mesh | null;
   /**

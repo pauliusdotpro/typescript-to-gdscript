@@ -48,7 +48,6 @@ export class GetsetTest extends Node {
 
   // The type is what the getter returns, which is the value's only when the
   // getter returns the field itself.
-
   g: unknown = gd.getset<unknown>({
     value: this.e,
     get: () => {

@@ -1,10 +1,12 @@
 import type { Command } from 'commander';
 import { resolve } from 'path';
 import { Watcher } from '../watcher/index.ts';
-import { isGodotAvailable } from '../godot-validate/index.ts';
+import { isGodotAvailable, killRunningGodot } from '../godot-validate/index.ts';
 import { resolveConfig, resolveLintGodotPath } from '../config/index.ts';
+import { trustProject } from '../config/trusted-projects.ts';
 import { isDebugEnabled } from './helpers.ts';
 import { linkExternalPackages } from '../external-packages/index.ts';
+import { closeTypeScript } from '../typescript/index.ts';
 
 export function registerWatchCommand(program: Command): void {
   program
@@ -32,9 +34,14 @@ export function registerWatchCommand(program: Command): void {
       'Emit output files even when conversion errors occur',
       false,
     )
+    .option(
+      '--allow-outside-project',
+      'Allow gdDir, typingsDir and cacheDir outside the project',
+    )
     .option('--no-check', 'Disable the debounced full-project diagnostic check')
     .action(async (opts) => {
       const cfg = resolveConfig({
+        writesGd: true,
         overrides: {
           rootDir: opts.rootDir,
           tsDir: opts.tsDir,
@@ -43,6 +50,8 @@ export function registerWatchCommand(program: Command): void {
           typingsDir: opts.typingsDir,
           tsconfig: opts.tsconfig,
           godotPath: opts.godotPath,
+          projectRoot: opts.projectRoot,
+          allowOutsideProject: opts.allowOutsideProject,
         },
       });
       let godotPath = resolveLintGodotPath(cfg);
@@ -55,6 +64,7 @@ export function registerWatchCommand(program: Command): void {
         );
         godotPath = undefined;
       }
+      if (godotPath) trustProject(cfg, godotPath);
       const projectRoot = opts.projectRoot
         ? resolve(opts.projectRoot)
         : cfg.rootDir;
@@ -70,7 +80,11 @@ export function registerWatchCommand(program: Command): void {
         gdDir: cfg.gdDir,
         gdSubdir: cfg.gdSubdir,
         outputDir: cfg.gdDir,
+        isConfiguredLayout: ![opts.tsDir, opts.gdDir, opts.gdSubdir].some(
+          (option) => option !== undefined,
+        ),
         tsConfigPath: cfg.tsconfig ? resolve(cfg.tsconfig) : undefined,
+        configFile: cfg.configFile,
         sourceMap: true,
         typingsDir: cfg.typingsDir,
         scenesDir: cfg.scenesDir,
@@ -90,8 +104,19 @@ export function registerWatchCommand(program: Command): void {
 
       watcher.start();
 
-      process.on('SIGINT', () => {
-        watcher.stop().finally(() => process.exit(0));
-      });
+      let isStopping = false;
+      const stop = (): void => {
+        if (isStopping) {
+          killRunningGodot();
+          process.exit(130);
+        }
+        isStopping = true;
+        const stopping = watcher.stop();
+        // Nothing asks it any more, and it might not answer.
+        closeTypeScript();
+        void stopping.finally(() => process.exit(0));
+      };
+      process.on('SIGINT', stop);
+      process.on('SIGTERM', stop);
     });
 }

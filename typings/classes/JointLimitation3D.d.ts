@@ -3,6 +3,7 @@
 
 /** A base class of the limitation that interacts with {@link ChainIK3D}. */
 declare class JointLimitation3D extends Resource {
+  private __is_JointLimitation3D: true;
 }
 
 declare namespace JointLimitation3D {

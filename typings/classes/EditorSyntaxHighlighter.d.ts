@@ -3,6 +3,7 @@
 
 /** Base class for {@link SyntaxHighlighter} used by the {@link ScriptEditor}. */
 declare class EditorSyntaxHighlighter extends SyntaxHighlighter {
+  private __is_EditorSyntaxHighlighter: true;
   /** Virtual method which creates a new instance of the syntax highlighter. */
   _create(): EditorSyntaxHighlighter | null;
   /** Virtual method which can be overridden to return the syntax highlighter name. */

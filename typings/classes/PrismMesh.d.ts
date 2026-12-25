@@ -3,6 +3,7 @@
 
 /** Class representing a prism-shaped {@link PrimitiveMesh}. */
 declare class PrismMesh extends PrimitiveMesh {
+  private __is_PrismMesh: true;
   /**
    * Displacement of the upper edge along the X axis. 0.0 positions edge straight above the bottom-left edge.
    */

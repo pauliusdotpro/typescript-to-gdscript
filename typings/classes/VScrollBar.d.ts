@@ -3,6 +3,7 @@
 
 /** A vertical scrollbar that goes from top (min) to bottom (max). */
 declare class VScrollBar extends ScrollBar {
+  private __is_VScrollBar: true;
   size_flags_horizontal: int;
   size_flags_vertical: int;
 }

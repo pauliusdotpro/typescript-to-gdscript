@@ -162,13 +162,12 @@ export function parseSourceMapMappings(rawMap: string): {
   const segments: string[] = (map.mappings ?? '').split(';');
   const mappings: LineMapping[] = [];
 
-  let genCol = 0;
   let srcIdx = 0;
   let origLine = 0;
   let origCol = 0;
 
   for (let lineIdx = 0; lineIdx < segments.length; lineIdx++) {
-    genCol = 0; // Reset column for each generated line
+    let genCol = 0; // Reset column for each generated line
     const seg = segments[lineIdx]!;
     if (!seg) continue;
 
@@ -196,6 +195,25 @@ export function parseSourceMapMappings(rawMap: string): {
 }
 
 /**
+ * The TypeScript position of a GDScript one: the last mapping of the line at
+ * or before `column`, else the first one after it (Godot often reports column
+ * 0, where only the indentation is). `undefined` when nothing on the line
+ * comes from the TypeScript. Lines are 1-based, columns 0-based.
+ */
+export function originalPosition(
+  sourceMapJson: string,
+  line: number,
+  column: number,
+): { line: number; column: number } | undefined {
+  const onLine = parseSourceMapMappings(sourceMapJson).mappings.filter(
+    (m) => m.generatedLine === line,
+  );
+  const best =
+    onLine.filter((m) => m.generatedColumn <= column).at(-1) ?? onLine[0];
+  return best && { line: best.originalLine, column: best.originalColumn };
+}
+
+/**
  * Synchronously remaps a Godot error using a pre-loaded source map JSON string.
  * Falls back to GD position if remapping fails.
  */
@@ -204,28 +222,11 @@ export function remapErrorSync(
   sourceMapJson?: string,
   tsFilePath?: string,
 ): TransformDiagnostic {
+  let position: { line: number; column: number } = error;
   if (sourceMapJson) {
     try {
-      const { mappings } = parseSourceMapMappings(sourceMapJson);
-
-      // Find the first mapping on the error line
-      const lineMapping = mappings.find((m) => m.generatedLine === error.line);
-      // Try exact match first
-      const exactMapping = mappings.find(
-        (m) =>
-          m.generatedLine === error.line && m.generatedColumn <= error.column,
-      );
-      const bestMapping = exactMapping ?? lineMapping;
-
-      if (bestMapping) {
-        return {
-          message: `[Godot ${error.errorType}] ${error.message}`,
-          severity: 'error',
-          file: tsFilePath ?? error.file,
-          line: bestMapping.originalLine,
-          column: bestMapping.originalColumn,
-        };
-      }
+      position =
+        originalPosition(sourceMapJson, error.line, error.column) ?? error;
     } catch {
       // Fall through to GD position
     }
@@ -235,7 +236,7 @@ export function remapErrorSync(
     message: `[Godot ${error.errorType}] ${error.message}`,
     severity: 'error',
     file: tsFilePath ?? error.file,
-    line: error.line,
-    column: error.column,
+    line: position.line,
+    column: position.column,
   };
 }

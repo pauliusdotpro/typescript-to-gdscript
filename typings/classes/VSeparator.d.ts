@@ -3,6 +3,7 @@
 
 /** A vertical line used for separating other controls. */
 declare class VSeparator extends Separator {
+  private __is_VSeparator: true;
 }
 
 declare namespace VSeparator {

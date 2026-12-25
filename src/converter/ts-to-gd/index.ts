@@ -1,5 +1,5 @@
-import ts from 'typescript';
-import { createTsProgram } from '../../parser/typescript/index.ts';
+import * as ts from '../../typescript/index.ts';
+import { withTsProgram } from '../../parser/typescript/index.ts';
 import { resolveRegistry } from '../../config/index.ts';
 import type { TransformResult } from '../common/index.ts';
 import { TsToGdTransformer } from './transformer.ts';
@@ -50,14 +50,21 @@ export interface ConvertOptions {
 }
 
 export function convertTsToGd(options: ConvertOptions): TransformResult {
-  const program =
-    options.program ??
-    createTsProgram({
+  if (options.program) return convertIn(options.program, options);
+  return withTsProgram(
+    {
       rootDir: options.rootDir,
       files: [options.filePath],
       tsConfigPath: options.tsConfigPath,
-    });
+    },
+    (program) => convertIn(program, options),
+  );
+}
 
+function convertIn(
+  program: ts.Program,
+  options: ConvertOptions,
+): TransformResult {
   const sourceFile = program.getSourceFile(options.filePath);
   if (!sourceFile) {
     return {
@@ -74,6 +81,25 @@ export function convertTsToGd(options: ConvertOptions): TransformResult {
     };
   }
 
+  // Some characters count for the compiler and are not in the text it gives, or
+  // the other way round. Every position after them is wrong then.
+  if (sourceFile.text.length !== sourceFile.end) {
+    return {
+      code: '',
+      diagnostics: [
+        {
+          message:
+            'TypeScript misreads this file: it has characters that are not valid UTF-8, or more than one byte order mark at the start. ' +
+            'Save it again as UTF-8 without a byte order mark.',
+          severity: 'error',
+          file: options.filePath,
+          line: 1,
+          column: 1,
+        },
+      ],
+    };
+  }
+
   // Registry is optional — if unavailable, diagnostics fall back to primitive checks only.
   let registry = options.registry;
   if (!registry) {
@@ -85,10 +111,13 @@ export function convertTsToGd(options: ConvertOptions): TransformResult {
   }
   const diagInfo = buildDiagnosticsTypeInfo(registry);
 
+  const checker = ts.getTypeChecker(program);
+  checker.prefetch(sourceFile);
+
   const transformer = new TsToGdTransformer(
     {
       program,
-      checker: program.getTypeChecker(),
+      checker,
       sourceFile,
       filePath: options.filePath,
       diagnostics: [],

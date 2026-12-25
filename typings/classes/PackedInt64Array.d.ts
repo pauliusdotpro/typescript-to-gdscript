@@ -3,6 +3,7 @@
 
 /** A packed array of 64-bit integers. */
 declare interface PackedInt64Array {
+  readonly [__value_type]: 'PackedInt64Array';
   /** Appends an element at the end of the array (alias of {@link push_back}). */
   append(value: int): boolean;
   /** Appends a {@link PackedInt64Array} at the end of this array. */
@@ -77,6 +78,8 @@ declare interface PackedInt64Array {
    * The size of the new array will be `int64_array.size() * 8`.
    */
   to_byte_array(): PackedByteArray;
+
+  [index: number]: int;
 
   // Operator overloads
   [__ops_ne]: { right: PackedInt64Array; ret: boolean };

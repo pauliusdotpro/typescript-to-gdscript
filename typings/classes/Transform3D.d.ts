@@ -3,6 +3,7 @@
 
 /** A 3×4 matrix representing a 3D transformation. */
 declare interface Transform3D {
+  readonly [__value_type]: 'Transform3D';
   /**
    * The {@link Basis} of this transform. It is composed by 3 axes ({@link Basis.x}, {@link Basis.y}, and {@link Basis.z}). Together, these represent the transform's rotation, scale, and shear.
    */

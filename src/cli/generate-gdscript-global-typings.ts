@@ -61,7 +61,7 @@ function detectGodotVersion(docsDirs: string[]): string | null {
  * Resolve the bundled `typings-overrides/` directory at the package root.
  * From `src/cli/<this>.ts` and the built `dist/cli/<this>.js`, `'..', '..'`
  * both resolve to `<package_root>/typings-overrides`, so the same path works
- * for source mode (`tsx`), local builds, and installed-as-dependency layouts.
+ * for source mode (running `src/`), local builds, and installed-as-dependency layouts.
  */
 function getDefaultOverrideDir(): string {
   const thisDir = dirname(fileURLToPath(import.meta.url));
@@ -74,7 +74,7 @@ function getDefaultOverrideDir(): string {
  * a pre-built `classes/`. From `src/cli/<this>.ts` and the built
  * `dist/cli/<this>.js`, both `'..', '..', 'typings'` resolve to
  * `<package_root>/typings`, so the same path works for source mode
- * (`tsx`), local builds, and installed-as-dependency layouts.
+ * (running `src/`), local builds, and installed-as-dependency layouts.
  */
 function getPackageTypingsDir(): string {
   const thisDir = dirname(fileURLToPath(import.meta.url));
@@ -184,7 +184,7 @@ export function registerGenerateGdscriptGlobalTypingsCommand(
       // bundled copies over so `tsc` can resolve `int`, `float`,
       // `gd.signal`, the `noLib` global stubs, etc. Skip the copy
       // when the destination IS this package's own bundled folder
-      // (e.g. `yarn generate:godot-typings` in the source tree) —
+      // (e.g. `bun run generate:godot-typings` in the source tree) —
       // the static files are already there and re-copying them onto
       // themselves would be a no-op at best.
       const pkgTypingsDir = getPackageTypingsDir();

@@ -3,6 +3,7 @@
 
 /** Multiplies a {@link Transform3D} and a {@link Vector3} within the visual shader graph. */
 declare class VisualShaderNodeTransformVecMult extends VisualShaderNode {
+  private __is_VisualShaderNodeTransformVecMult: true;
   /** The multiplication type to be performed. */
   operator: VisualShaderNodeTransformVecMult.Operator;
   set_operator(value: VisualShaderNodeTransformVecMult.Operator): void;

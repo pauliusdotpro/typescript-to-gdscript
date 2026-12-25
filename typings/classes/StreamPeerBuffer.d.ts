@@ -3,8 +3,10 @@
 
 /** A stream peer used to handle binary data streams. */
 declare class StreamPeerBuffer extends StreamPeer {
+  private __is_StreamPeerBuffer: true;
   /** The underlying data buffer. Setting this value resets the cursor. */
-  data_array: PackedByteArray;
+  get data_array(): PackedByteArray;
+  set data_array(value: PackedByteArray | Array<int>);
   set_data_array(value: PackedByteArray | Array<unknown>): void;
   get_data_array(): PackedByteArray;
 

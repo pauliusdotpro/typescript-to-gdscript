@@ -1,4 +1,5 @@
-import ts from 'typescript';
+import * as ts from '../../typescript/index.ts';
+import { effectiveNode } from './effective-parent.ts';
 import type { TransformerDelegate } from './transformer-types.ts';
 
 /**
@@ -26,11 +27,21 @@ export function checkCallbackArity(
   if (ts.isCallExpression(node)) checkReceiver(t, node);
 
   const type = checker.getTypeAtLocation(node);
-  if (!hasCallSignatures(type)) return;
+  if (!hasCallSignatures(type) || isTypeOperand(t, node)) return;
   const expected = checker.getContextualType(node);
   if (!expected) return;
   const passed = passedCount(t, node, expected, takenCount(t, node, type));
   if (passed !== null) report(t, node, type, passed);
+}
+
+/** `Vector2` in `gd.as(x, Vector2)`: a type, though it is called like one. */
+function isTypeOperand(t: TransformerDelegate, node: ts.Expression): boolean {
+  const call = effectiveNode(node).parent;
+  return (
+    ts.isCallExpression(call) &&
+    call.arguments[1] === effectiveNode(node) &&
+    (t.isGdHelperCall(call, 'as') || t.isGdHelperCall(call, 'is'))
+  );
 }
 
 /** Expressions a function value is written as; wrappers are looked through. */
@@ -59,7 +70,7 @@ function checkReceiver(t: TransformerDelegate, call: ts.CallExpression): void {
   const receiver = call.expression.expression;
   const type = checker.getTypeAtLocation(receiver);
   if (!hasCallSignatures(type)) return;
-  const self = checker.getResolvedSignature(call)?.thisParameter;
+  const self = checker.getResolvedSignature(call).getThisParameter();
   if (self) {
     const expected = checker.getTypeOfSymbolAtLocation(self, call);
     const passed = passedCount(
@@ -112,10 +123,10 @@ function takenCount(
   type: ts.Type,
 ): Count {
   const counts = members(type)
-    .filter((m) => m.getCallSignatures().length > 0)
+    .filter((m) => ts.getCallSignatures(m).length > 0)
     .map((m) => {
       if (isAnyArity(m)) return { min: 0, max: 0 };
-      const signatures = m.getCallSignatures();
+      const signatures = ts.getCallSignatures(m);
       // An overloaded function takes what its widest overload does.
       const all = signatures.map((s) => parameterCount(t, node, s, true));
       return {
@@ -143,7 +154,7 @@ function passedCount(
 ): number | null {
   let passed: number | null = null;
   for (const member of members(expected)) {
-    const signatures = member.getCallSignatures();
+    const signatures = ts.getCallSignatures(member);
     if (isAnyArity(member) || acceptsAnyFunction(member)) return null;
     if (signatures.length === 0) continue;
     const max = Math.max(
@@ -157,18 +168,17 @@ function passedCount(
 }
 
 function members(type: ts.Type): readonly ts.Type[] {
-  return type.isUnion() ? type.types : [type];
+  return type.isUnionType() ? type.getTypes() : [type];
 }
 
 function hasCallSignatures(type: ts.Type): boolean {
-  return members(type).some((m) => m.getCallSignatures().length > 0);
+  return members(type).some((m) => ts.getCallSignatures(m).length > 0);
 }
 
 /** `gd.AnyArity`, by the symbol that brands it; aliases don't hide that. */
 function isAnyArity(type: ts.Type): boolean {
   return type.getProperties().some((p) => {
-    const name =
-      p.valueDeclaration && ts.getNameOfDeclaration(p.valueDeclaration);
+    const name = ts.getNameOfDeclaration(ts.getValueDeclaration(p));
     return (
       !!name &&
       ts.isComputedPropertyName(name) &&
@@ -186,7 +196,7 @@ function acceptsAnyFunction(type: ts.Type): boolean {
         ts.TypeFlags.Unknown |
         ts.TypeFlags.NonPrimitive |
         ts.TypeFlags.TypeParameter)) !==
-      0 || type.symbol?.name === 'Function'
+      0 || type.getSymbol()?.name === 'Function'
   );
 }
 
@@ -204,8 +214,8 @@ function parameterCount(
   const openMax = isTaken ? Infinity : 0;
   const count = { min: 0, max: 0 };
   for (const symbol of signature.getParameters()) {
-    const decl = symbol.valueDeclaration;
-    const param = decl && ts.isParameter(decl) ? decl : undefined;
+    const decl = ts.getValueDeclaration(symbol);
+    const param = decl && ts.isParameterDeclaration(decl) ? decl : undefined;
     if (!param?.dotDotDotToken) {
       count.max++;
       if (!param?.questionToken && !param?.initializer) count.min++;
@@ -219,7 +229,7 @@ function parameterCount(
       count.max += openMax;
       continue;
     }
-    const { target } = type as ts.TupleTypeReference;
+    const target = (type as ts.TupleTypeReference).getTarget();
     for (const flags of target.elementFlags) {
       if (flags & ts.ElementFlags.Variable) count.max += openMax;
       else count.max++;

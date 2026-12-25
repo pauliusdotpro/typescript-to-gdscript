@@ -3,6 +3,7 @@
 
 /** A {@link Color} operator to be used within the visual shader graph. */
 declare class VisualShaderNodeColorOp extends VisualShaderNode {
+  private __is_VisualShaderNodeColorOp: true;
   /** An operator to be applied to the inputs. */
   operator: VisualShaderNodeColorOp.Operator;
   set_operator(value: VisualShaderNodeColorOp.Operator): void;

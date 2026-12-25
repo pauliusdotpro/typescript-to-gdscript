@@ -883,7 +883,7 @@ declare interface DisplayServer extends GodotObject {
    * Sets the application icon and icons of all windows with an {@link Image}. To use icons in the operating system's native format, use {@link set_native_icon} instead.
    * **Note:** Requires support for {@link FEATURE_ICON}.
    */
-  set_icon(image: Image): void;
+  set_icon(image: Image | null): void;
   /**
    * Sets the window icon (usually displayed in the top-left corner) in the operating system's *native* format. The file at `filename` must be in `.ico` format on Windows or `.icns` on macOS. By using specially crafted `.ico` or `.icns` icons, {@link set_native_icon} allows specifying different icons depending on the size the icon is displayed at. This size is determined by the operating system and user preferences (including the display scale factor). To use icons in other formats, use {@link set_icon} instead.
    * **Note:** Requires support for {@link FEATURE_NATIVE_ICON}.

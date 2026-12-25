@@ -3,6 +3,7 @@
 
 /** Proxy texture for simple frame-based animations. */
 declare class AnimatedTexture extends Texture2D {
+  private __is_AnimatedTexture: true;
   /**
    * Sets the currently visible frame of the texture. Setting this frame while playing resets the current frame time, so the newly selected frame plays for its whole configured frame duration.
    */
@@ -47,7 +48,7 @@ declare class AnimatedTexture extends Texture2D {
    * Assigns a {@link Texture2D} to the given frame. Frame IDs start at 0, so the first frame has ID 0, and the last frame of the animation has ID {@link frames} - 1.
    * You can define any number of textures up to {@link MAX_FRAMES}, but keep in mind that only frames from 0 to {@link frames} - 1 will be part of the animation.
    */
-  set_frame_texture(frame: int, texture: Texture2D): void;
+  set_frame_texture(frame: int, texture: Texture2D | null): void;
 
   /**
    * The maximum number of frames supported by {@link AnimatedTexture}. If you need more frames in your animation, use {@link AnimationPlayer} or {@link AnimatedSprite2D}.

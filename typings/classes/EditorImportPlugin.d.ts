@@ -5,6 +5,7 @@
  * Registers a custom resource importer in the editor. Use the class to parse any file and import it as a new resource type.
  */
 declare class EditorImportPlugin extends ResourceImporter {
+  private __is_EditorImportPlugin: true;
   /**
    * Tells whether this importer can be run in parallel on threads, or, on the contrary, it's only safe for the editor to call it from the main thread, for one file at a time.
    * If this importer's implementation is thread-safe and can be run in parallel, override this with `true` to optimize for concurrency.

@@ -3,6 +3,7 @@
 
 /** Performs a 2D texture lookup within the visual shader graph. */
 declare class VisualShaderNodeTexture extends VisualShaderNode {
+  private __is_VisualShaderNodeTexture: true;
   /** Determines the source for the lookup. */
   source: VisualShaderNodeTexture.Source;
   /** The source texture, if needed for the selected {@link source}. */

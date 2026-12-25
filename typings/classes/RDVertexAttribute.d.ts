@@ -3,6 +3,7 @@
 
 /** Vertex attribute (used by {@link RenderingDevice}). */
 declare class RDVertexAttribute extends RefCounted {
+  private __is_RDVertexAttribute: true;
   /**
    * The index of the buffer in the vertex buffer array to bind this vertex attribute. When set to `-1`, it defaults to the index of the attribute.
    * **Note:** You cannot mix binding explicitly assigned attributes with implicitly assigned ones (i.e. `-1`). Either all attributes must have their binding set to `-1`, or all must have explicit bindings.

@@ -5,6 +5,7 @@
  * Creates an {@link AudioEffectInstance} which performs frequency analysis and exposes results to be accessed in real-time.
  */
 declare class AudioEffectSpectrumAnalyzer extends AudioEffect {
+  private __is_AudioEffectSpectrumAnalyzer: true;
   /**
    * The length of the buffer to keep, in seconds. Higher values keep data around for longer, but require more memory. Value can range from 0.1 to 4.
    */

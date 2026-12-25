@@ -3,6 +3,7 @@
 
 /** Spherical shape for use with occlusion culling in {@link OccluderInstance3D}. */
 declare class SphereOccluder3D extends Occluder3D {
+  private __is_SphereOccluder3D: true;
   /** The sphere's radius in 3D units. */
   radius: float;
   set_radius(value: float): void;

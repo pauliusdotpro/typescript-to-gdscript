@@ -1,5 +1,12 @@
-import { describe, it, expect, afterEach } from 'vitest';
-import { writeFileSync, readFileSync, mkdirSync, rmSync, existsSync } from 'fs';
+import { describe, it, expect, afterEach } from 'bun:test';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'fs';
 import { join, dirname } from 'path';
 import { tmpdir } from 'os';
 import { randomBytes } from 'crypto';
@@ -488,7 +495,7 @@ describe('corrupted cache.json', () => {
     expect(cache.isTsToGdFresh(ts, gd)).toBe(false);
   });
 
-  it('leaves the file and the mirrors alone (a torn read looks the same)', () => {
+  it('leaves the file alone (a torn read looks the same)', () => {
     tmpDir = makeTmpDir();
     const cacheDir = join(tmpDir, 'cache');
     const ts = writeFile(tmpDir, 'a.ts', 'ts');
@@ -497,7 +504,6 @@ describe('corrupted cache.json', () => {
     const writer = new ProjectCache(cacheDir);
     writer.updateTsToGd(ts, gd, EMPTY_MAP, DIAGS, { gdContent: 'pass\n' });
     writer.save();
-    const mirror = writer.getCachedGdPath(ts)!;
 
     // Stand in for a read that caught another process mid-write. An
     // unparseable manifest must never be treated as licence to destroy:
@@ -507,7 +513,6 @@ describe('corrupted cache.json', () => {
 
     new ProjectCache(cacheDir);
 
-    expect(existsSync(mirror)).toBe(true);
     expect(readFileSync(cacheFile, 'utf-8')).toBe('{"version":"0.1.4","tsTo');
   });
 
@@ -628,34 +633,42 @@ describe('clear', () => {
     expect(Object.keys(data.typings)).toHaveLength(0);
   });
 
-  it('wipes the gd-output mirror', () => {
+  it('wipes the .gd copies of an older version, as an update does', () => {
     tmpDir = makeTmpDir();
     const cacheDir = join(tmpDir, 'cache');
-    const ts = writeFile(tmpDir, 'a.ts', 'ts');
-    const gd = writeFile(tmpDir, 'a.gd', 'gd');
     const cache = new ProjectCache(cacheDir);
-    cache.updateTsToGd(ts, gd, EMPTY_MAP, DIAGS, {
-      gdContent: 'func f():\n\tpass\n',
-    });
-    const mirror = cache.getCachedGdPath(ts)!;
-    expect(existsSync(mirror)).toBe(true);
-
+    const addCopies = (): void => {
+      writeFile(cacheDir, 'gd-output/0123456789abcdef-a.gd', 'pass');
+      writeFile(cacheDir, 'gd-output/.gdignore', '');
+    };
+    addCopies();
     cache.clear();
+    expect(existsSync(join(cacheDir, 'gd-output'))).toBe(false);
 
-    expect(existsSync(mirror)).toBe(false);
+    addCopies();
+    const cacheFile = join(cacheDir, 'cache.json');
+    const { tsToGd, addons, typings } = JSON.parse(
+      readFileSync(cacheFile, 'utf-8'),
+    );
+    writeFileSync(
+      cacheFile,
+      JSON.stringify({ version: '0.2.1', tsToGd, addons, typings }),
+    );
+    new ProjectCache(cacheDir);
     expect(existsSync(join(cacheDir, 'gd-output'))).toBe(false);
   });
 
-  it('sweeps unknown artifacts but never an in-flight tmp file', () => {
+  it('leaves what it did not make alone, and an in-flight tmp file', () => {
     tmpDir = makeTmpDir();
     const cacheDir = join(tmpDir, 'cache');
     const cache = new ProjectCache(cacheDir);
     cache.save();
 
-    // An artifact of some older cache layout — on no allowlist, must go.
-    const legacyDir = join(cacheDir, 'gd-output-v1');
-    mkdirSync(legacyDir, { recursive: true });
-    writeFileSync(join(legacyDir, 'stale.gd'), 'pass');
+    // `cacheDir` may be a folder the user keeps other things in, down to a
+    // `gd-output` of their own.
+    const own = ['notes.txt', 'assets/hero.png', 'gd-output/player.gd'].map(
+      (name) => writeFile(cacheDir, name, 'mine'),
+    );
     // A tmp file is indistinguishable from another process's save caught
     // between its write and its rename. Deleting it would make that rename
     // fail into the non-atomic fallback, which writes the holder's whole
@@ -666,13 +679,13 @@ describe('clear', () => {
 
     cache.clear();
 
-    expect(existsSync(legacyDir)).toBe(false);
+    expect(own.map((file) => existsSync(file))).toEqual([true, true, true]);
     expect(existsSync(inFlight)).toBe(true);
     expect(existsSync(join(cacheDir, '.gdignore'))).toBe(true);
     expect(existsSync(join(cacheDir, 'cache.json'))).toBe(true);
   });
 
-  it('force removes tmp files, and .gdignore comes back with the save', () => {
+  it('force removes tmp files and keeps .gdignore', () => {
     tmpDir = makeTmpDir();
     const cacheDir = join(tmpDir, 'cache');
     const cache = new ProjectCache(cacheDir);
@@ -684,8 +697,6 @@ describe('clear', () => {
     cache.clear({ force: true });
 
     expect(existsSync(orphan)).toBe(false);
-    // Swept along with everything else, then rewritten by `clear()`'s
-    // `save()` — so it is never absent once the call returns.
     expect(existsSync(join(cacheDir, '.gdignore'))).toBe(true);
     expect(existsSync(join(cacheDir, 'cache.json'))).toBe(true);
   });
@@ -701,213 +712,32 @@ describe('clear', () => {
   });
 });
 
-// ─── Cache-folder `.gd` mirror ───────────────────────────────
+// ─── What an entry records ───────────────────────────────────
 
-describe('cache-folder gd-output', () => {
+describe('the contents given to updateTsToGd', () => {
   let tmpDir: string;
   afterEach(() => {
     if (tmpDir) rmSync(tmpDir, { recursive: true, force: true });
   });
 
-  it('stores the .gd in <cacheDir>/gd-output/ when gdContent is provided', () => {
-    tmpDir = makeTmpDir();
-    const cacheDir = join(tmpDir, 'cache');
-    const ts = writeFile(tmpDir, 'src/a.ts', 'ts');
-    const gd = writeFile(tmpDir, 'gd/a.gd', 'ORIG'); // real path content that will NOT be overwritten
-    const cache = new ProjectCache(cacheDir);
-    cache.updateTsToGd(ts, gd, EMPTY_MAP, DIAGS, {
-      gdContent: 'func foo():\n\tpass\n',
-    });
-
-    expect(cache.hasFreshCachedGd(ts)).toBe(true);
-    const cachedPath = cache.getCachedGdPath(ts);
-    expect(cachedPath).toBeDefined();
-    expect(existsSync(cachedPath!)).toBe(true);
-    expect(readFileSync(cachedPath!, 'utf-8')).toBe('func foo():\n\tpass\n');
-    // Real gd path was NOT touched — the mirror is separate storage.
-    expect(readFileSync(gd, 'utf-8')).toBe('ORIG');
-  });
-
-  it('does not create the mirror when gdContent is omitted', () => {
-    tmpDir = makeTmpDir();
-    const cacheDir = join(tmpDir, 'cache');
-    const ts = writeFile(tmpDir, 'a.ts', 'ts');
-    const gd = writeFile(tmpDir, 'a.gd', 'gd');
-    const cache = new ProjectCache(cacheDir);
-    cache.updateTsToGd(ts, gd, EMPTY_MAP, DIAGS);
-
-    expect(cache.hasFreshCachedGd(ts)).toBe(false);
-    expect(cache.getCachedGdPath(ts)).toBeUndefined();
-  });
-
-  it('uses supplied tsContent for hash (supports in-memory buffer conversion)', () => {
+  it('count instead of those on disk, and are stored nowhere', () => {
     tmpDir = makeTmpDir();
     const cacheDir = join(tmpDir, 'cache');
     const ts = writeFile(tmpDir, 'a.ts', 'disk-content');
     const gd = writeFile(tmpDir, 'a.gd', 'gd');
     const cache = new ProjectCache(cacheDir);
-
-    // Plugin converted "buffer-content" (disk still has "disk-content").
     cache.updateTsToGd(ts, gd, EMPTY_MAP, DIAGS, {
-      tsContent: 'buffer-content',
-      gdContent: 'buffer-gd',
+      tsContent: 'converted-content',
+      gdContent: 'converted-gd',
     });
-
-    // Disk hash != buffer hash → CLI sees stale entry, refuses to reuse.
+    cache.save();
     expect(cache.isTsToGdFresh(ts, gd)).toBe(false);
+    expect(readdirSync(cacheDir).sort()).toEqual(['.gdignore', 'cache.json']);
 
-    // After user saves buffer → disk, entry matches.
-    writeFileSync(ts, 'buffer-content');
-    // gd on disk is still "gd", so we need to check cache-folder path.
-    expect(cache.hasFreshCachedGd(ts)).toBe(true);
-  });
-
-  it('hasFreshCachedGd returns false when mirror file was tampered with', () => {
-    tmpDir = makeTmpDir();
-    const cacheDir = join(tmpDir, 'cache');
-    const ts = writeFile(tmpDir, 'a.ts', 'ts');
-    const gd = writeFile(tmpDir, 'a.gd', 'gd');
-    const cache = new ProjectCache(cacheDir);
-    cache.updateTsToGd(ts, gd, EMPTY_MAP, DIAGS, { gdContent: 'good' });
-
-    const mirror = cache.getCachedGdPath(ts)!;
-    writeFileSync(mirror, 'tampered');
-    expect(cache.hasFreshCachedGd(ts)).toBe(false);
-  });
-
-  it('hasFreshCachedGd returns false when the TS source was edited after caching', () => {
-    // Regression: previously `hasFreshCachedGd` only validated the
-    // mirror's own content hash. The watcher's probe order is
-    // `isTsToGdFresh` → `hasFreshCachedGd` → promote. When the user
-    // edits the TS, the first returns false (gdHash mismatch on real
-    // .gd, or real .gd missing). Without also verifying `tsHash`, the
-    // second returns true and the promote path silently writes a
-    // STALE `.gd` (compiled from the old TS) to the real output.
-    tmpDir = makeTmpDir();
-    const cacheDir = join(tmpDir, 'cache');
-    const ts = writeFile(tmpDir, 'a.ts', 'v1-source');
-    const gd = writeFile(tmpDir, 'a.gd', 'gd-v1');
-    const cache = new ProjectCache(cacheDir);
-    cache.updateTsToGd(ts, gd, EMPTY_MAP, DIAGS, { gdContent: 'gd-v1' });
-
-    // Sanity: entry is fresh right after writing.
-    expect(cache.hasFreshCachedGd(ts)).toBe(true);
-
-    // User edits the TS file — mirror still exists untouched, but now
-    // corresponds to the old v1 source.
-    writeFileSync(ts, 'v2-source');
-    expect(cache.hasFreshCachedGd(ts)).toBe(false);
-
-    // And therefore promote is a no-op — nothing stale gets written.
-    expect(cache.promoteCachedGd(ts, gd)).toBe(false);
-  });
-
-  it('promoteCachedGd moves the mirror to the target path and consumes it', () => {
-    tmpDir = makeTmpDir();
-    const cacheDir = join(tmpDir, 'cache');
-    const ts = writeFile(tmpDir, 'a.ts', 'ts');
-    const gdTarget = join(tmpDir, 'real/a.gd');
-    const cache = new ProjectCache(cacheDir);
-    cache.updateTsToGd(ts, gdTarget, EMPTY_MAP, DIAGS, {
-      gdContent: 'func foo():\n\tpass\n',
-    });
-
-    const mirrorBefore = cache.getCachedGdPath(ts)!;
-    expect(existsSync(mirrorBefore)).toBe(true);
-
-    const ok = cache.promoteCachedGd(ts, gdTarget);
-    expect(ok).toBe(true);
-    expect(readFileSync(gdTarget, 'utf-8')).toBe('func foo():\n\tpass\n');
-    // Mirror gone; entry remains fresh because real path now matches.
-    expect(existsSync(mirrorBefore)).toBe(false);
-    expect(cache.isTsToGdFresh(ts, gdTarget)).toBe(true);
-  });
-
-  it('promoteCachedGd returns false when there is no fresh mirror', () => {
-    tmpDir = makeTmpDir();
-    const cacheDir = join(tmpDir, 'cache');
-    const ts = writeFile(tmpDir, 'a.ts', 'ts');
-    const gdTarget = join(tmpDir, 'a.gd');
-    const cache = new ProjectCache(cacheDir);
-
-    expect(cache.promoteCachedGd(ts, gdTarget)).toBe(false);
-  });
-
-  it('cleanStale removes the mirror when the TS entry is evicted', () => {
-    tmpDir = makeTmpDir();
-    const cacheDir = join(tmpDir, 'cache');
-    const ts = writeFile(tmpDir, 'a.ts', 'ts');
-    const gd = writeFile(tmpDir, 'a.gd', 'gd');
-    const cache = new ProjectCache(cacheDir);
-    cache.updateTsToGd(ts, gd, EMPTY_MAP, DIAGS, { gdContent: 'gd' });
-    const mirror = cache.getCachedGdPath(ts)!;
-    expect(existsSync(mirror)).toBe(true);
-
-    // Evict — source no longer exists in currentTsFiles set.
-    cache.cleanStale(new Set());
-    expect(existsSync(mirror)).toBe(false);
-  });
-
-  it('updateTsToGd without gdContent drops the previous mirror (no orphan)', () => {
-    // Regression: a no-gdContent update previously preserved the old
-    // `cachedGdRel`, so if a prior call had cached a mirror for
-    // different bytes, the orphan file stayed on disk forever.
-    tmpDir = makeTmpDir();
-    const cacheDir = join(tmpDir, 'cache');
-    const ts = writeFile(tmpDir, 'a.ts', 'ts');
-    const gd = writeFile(tmpDir, 'a.gd', 'gd-bytes');
-    const cache = new ProjectCache(cacheDir);
-    cache.updateTsToGd(ts, gd, EMPTY_MAP, DIAGS, { gdContent: 'stale-mirror' });
-    const mirror = cache.getCachedGdPath(ts)!;
-    expect(existsSync(mirror)).toBe(true);
-
-    // Second update goes through the "real .gd is source of truth" path.
-    cache.updateTsToGd(ts, gd, EMPTY_MAP, DIAGS);
-    expect(existsSync(mirror)).toBe(false);
-    expect(cache.getCachedGdPath(ts)).toBeUndefined();
-    expect(cache.hasFreshCachedGd(ts)).toBe(false);
-  });
-
-  it('updateTsToGd with new gdContent replaces the mirror bytes in-place', () => {
-    // Same mirror path (tsPath unchanged) → overwrite with new bytes,
-    // no orphan left behind.
-    tmpDir = makeTmpDir();
-    const cacheDir = join(tmpDir, 'cache');
-    const ts = writeFile(tmpDir, 'a.ts', 'ts');
-    const gd = writeFile(tmpDir, 'a.gd', 'gd');
-    const cache = new ProjectCache(cacheDir);
-
-    cache.updateTsToGd(ts, gd, EMPTY_MAP, DIAGS, { gdContent: 'v1' });
-    const mirror = cache.getCachedGdPath(ts)!;
-    expect(readFileSync(mirror, 'utf-8')).toBe('v1');
-
-    cache.updateTsToGd(ts, gd, EMPTY_MAP, DIAGS, { gdContent: 'v2' });
-    // Same path, new bytes.
-    expect(cache.getCachedGdPath(ts)).toBe(mirror);
-    expect(readFileSync(mirror, 'utf-8')).toBe('v2');
-    // Cache folder is tidy: exactly one `.gd` under gd-output/.
-    const mirrorDir = join(cacheDir, 'gd-output');
-    const files = existsSync(mirrorDir)
-      ? require('fs')
-          .readdirSync(mirrorDir)
-          .filter((f: string) => f.endsWith('.gd'))
-      : [];
-    expect(files).toHaveLength(1);
-  });
-
-  it('persists cachedGdRel across save/load', () => {
-    tmpDir = makeTmpDir();
-    const cacheDir = join(tmpDir, 'cache');
-    const ts = writeFile(tmpDir, 'a.ts', 'ts');
-    const gd = writeFile(tmpDir, 'a.gd', 'gd');
-
-    const cache1 = new ProjectCache(cacheDir);
-    cache1.updateTsToGd(ts, gd, EMPTY_MAP, DIAGS, { gdContent: 'content' });
-    cache1.save();
-
-    const cache2 = new ProjectCache(cacheDir);
-    expect(cache2.hasFreshCachedGd(ts)).toBe(true);
-    expect(cache2.getCachedGdPath(ts)).toBe(cache1.getCachedGdPath(ts));
+    writeFileSync(ts, 'converted-content');
+    expect(cache.isTsToGdFresh(ts, gd)).toBe(false);
+    writeFileSync(gd, 'converted-gd');
+    expect(cache.isTsToGdFresh(ts, gd)).toBe(true);
   });
 });
 
@@ -1225,7 +1055,6 @@ describe('ProjectCache watch mode', () => {
     const writer = new ProjectCache(cacheDir);
     writer.updateTsToGd(ts, gd, EMPTY_MAP, DIAGS, { gdContent: 'pass\n' });
     writer.save();
-    const mirror = writer.getCachedGdPath(ts)!;
 
     const holder = new ProjectCache(cacheDir, {
       watch: true,
@@ -1252,7 +1081,6 @@ describe('ProjectCache watch mode', () => {
       expect(readFileSync(cacheFile, 'utf-8')).toBe(
         '{"version":"99.99.99","tsTo',
       );
-      expect(existsSync(mirror)).toBe(true);
     } finally {
       await holder.close();
     }

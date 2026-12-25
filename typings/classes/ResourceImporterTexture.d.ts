@@ -3,6 +3,7 @@
 
 /** Imports an image for use in 2D or 3D rendering. */
 declare class ResourceImporterTexture extends ResourceImporter {
+  private __is_ResourceImporterTexture: true;
   /**
    * Controls how color channels should be used in the imported texture.
    * **sRGB Friendly:** Prevents the R and RG color formats from being used, as they do not support nonlinear sRGB encoding.

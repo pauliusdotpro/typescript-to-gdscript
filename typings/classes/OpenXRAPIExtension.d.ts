@@ -3,6 +3,7 @@
 
 /** Makes the OpenXR API available for GDExtension. */
 declare class OpenXRAPIExtension extends RefCounted {
+  private __is_OpenXRAPIExtension: true;
   /** Returns the corresponding `XrAction` OpenXR handle for the given action RID. */
   action_get_handle(action: RID): int;
   /**

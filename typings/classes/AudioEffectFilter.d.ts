@@ -3,6 +3,7 @@
 
 /** Base class for filters. Use effects that inherit this class instead of using it directly. */
 declare class AudioEffectFilter extends AudioEffect {
+  private __is_AudioEffectFilter: true;
   /** Frequency threshold for the filter, in Hz. Value can range from 1 to 20500. */
   cutoff_hz: float;
   /**

@@ -3,6 +3,7 @@
 
 /** A container that arranges its child controls vertically and wraps them around at the borders. */
 declare class VFlowContainer extends FlowContainer {
+  private __is_VFlowContainer: true;
 }
 
 declare namespace VFlowContainer {

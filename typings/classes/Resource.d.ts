@@ -3,6 +3,7 @@
 
 /** Base class for serializable objects. */
 declare class Resource extends RefCounted {
+  private __is_Resource: true;
   /**
    * If `true`, the resource is duplicated for each instance of all scenes using it. At run-time, the resource can be modified in one scene without affecting other instances (see {@link PackedScene.instantiate}).
    * **Note:** Changing this property at run-time has no effect on already created duplicate resources.

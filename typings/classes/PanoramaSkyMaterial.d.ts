@@ -3,6 +3,7 @@
 
 /** A material that provides a special texture to a {@link Sky}, usually an HDR panorama. */
 declare class PanoramaSkyMaterial extends Material {
+  private __is_PanoramaSkyMaterial: true;
   /** The sky's overall brightness multiplier. Higher values result in a brighter sky. */
   energy_multiplier: float;
   /** A boolean value to determine if the background texture should be filtered or not. */

@@ -3,6 +3,7 @@
 
 /** Manages the game loop via a hierarchy of nodes. */
 declare class SceneTree extends MainLoop {
+  private __is_SceneTree: true;
   /**
    * If `true`, the application automatically accepts quitting requests.
    * For mobile platforms, see {@link quit_on_go_back}.
@@ -234,7 +235,7 @@ declare class SceneTree extends MainLoop {
    * **Note:** No {@link MultiplayerAPI} must be configured for the subpath containing `root_path`, nested custom multiplayers are not allowed. I.e. if one is configured for `"/root/Foo"` setting one for `"/root/Foo/Bar"` will cause an error.
    * **Note:** {@link set_multiplayer} should be called *before* the child nodes are ready at the given `root_path`. If multiplayer nodes like {@link MultiplayerSpawner} or {@link MultiplayerSynchronizer} are added to the tree before the custom multiplayer API is set, they will not work.
    */
-  set_multiplayer(multiplayer: MultiplayerAPI, root_path?: NodePath | string): void;
+  set_multiplayer(multiplayer: MultiplayerAPI | null, root_path?: NodePath | string): void;
   /** If a current scene is loaded, calling this method will unload it. */
   unload_current_scene(): void;
 

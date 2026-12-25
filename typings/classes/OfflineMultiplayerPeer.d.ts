@@ -3,6 +3,7 @@
 
 /** A {@link MultiplayerPeer} which is always connected and acts as a server. */
 declare class OfflineMultiplayerPeer extends MultiplayerPeer {
+  private __is_OfflineMultiplayerPeer: true;
 }
 
 declare namespace OfflineMultiplayerPeer {

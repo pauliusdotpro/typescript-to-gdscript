@@ -3,6 +3,7 @@
 
 /** A plugin that advanced tooltip for its handled resource type. */
 declare class EditorResourceTooltipPlugin extends RefCounted {
+  private __is_EditorResourceTooltipPlugin: true;
   /** Return `true` if the plugin is going to handle the given {@link Resource} `type`. */
   _handles(type_: string | NodePath): boolean;
   /**

@@ -3,6 +3,7 @@
 
 /** Imports an OBJ 3D model as an independent {@link Mesh} or scene. */
 declare class ResourceImporterOBJ extends ResourceImporter {
+  private __is_ResourceImporterOBJ: true;
   /**
    * If `true`, mesh compression will not be used. Consider enabling if you notice blocky artifacts in your mesh normals or UVs, or if you have meshes that are larger than a few thousand meters in each direction.
    */

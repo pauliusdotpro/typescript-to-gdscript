@@ -5,6 +5,7 @@
  * A physics joint that attaches two 3D physics bodies at a single point, allowing them to freely rotate.
  */
 declare class PinJoint3D extends Joint3D {
+  private __is_PinJoint3D: true;
   /**
    * The force with which the pinned objects stay in positional relation to each other. The higher, the stronger.
    */

@@ -3,6 +3,7 @@
 
 /** Defines a 3D environment's background by using a {@link Material}. */
 declare class Sky extends Resource {
+  private __is_Sky: true;
   /**
    * The method for generating the radiance map from the sky. The radiance map is a cubemap with increasingly blurry versions of the sky corresponding to different levels of roughness. Radiance maps can be expensive to calculate.
    */

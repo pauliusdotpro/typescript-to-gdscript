@@ -3,6 +3,7 @@
 
 /** Object for storing the queries plane alignment result data. */
 declare class OpenXRSpatialComponentPlaneAlignmentList extends OpenXRSpatialComponentData {
+  private __is_OpenXRSpatialComponentPlaneAlignmentList: true;
   /** Returns the plane alignment for the parent entity at this `index`. */
   get_plane_alignment(index: int): OpenXRSpatialComponentPlaneAlignmentList.PlaneAlignment;
 

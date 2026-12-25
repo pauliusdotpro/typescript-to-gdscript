@@ -3,6 +3,7 @@
 
 /** A visual shader node for shader parameter (uniform) of type [int]. */
 declare class VisualShaderNodeIntParameter extends VisualShaderNodeParameter {
+  private __is_VisualShaderNodeIntParameter: true;
   /**
    * Default value of this parameter, which will be used if not set externally. {@link default_value_enabled} must be enabled; defaults to `0` otherwise.
    */
@@ -12,7 +13,8 @@ declare class VisualShaderNodeIntParameter extends VisualShaderNodeParameter {
   /**
    * The names used for the enum select in the editor. {@link hint} must be {@link HINT_ENUM} for this to take effect.
    */
-  enum_names: PackedStringArray;
+  get enum_names(): PackedStringArray;
+  set enum_names(value: PackedStringArray | Array<string>);
   /** Range hint of this node. Use it to customize valid parameter range. */
   hint: VisualShaderNodeIntParameter.Hint;
   /**

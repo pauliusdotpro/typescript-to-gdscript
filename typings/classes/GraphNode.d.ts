@@ -3,6 +3,7 @@
 
 /** A container with connection ports, representing a node in a {@link GraphEdit}. */
 declare class GraphNode extends GraphElement {
+  private __is_GraphNode: true;
   focus_mode: Control.FocusMode;
   /**
    * If `true`, you can connect ports with different types, even if the connection was not explicitly allowed in the parent {@link GraphEdit}.
@@ -87,7 +88,7 @@ declare class GraphNode extends GraphElement {
    * Individual properties can also be set using one of the `set_slot_*` methods.
    * **Note:** This method only sets properties of the slot. To create the slot itself, add a {@link Control}-derived child to the GraphNode.
    */
-  set_slot(slot_index: int, enable_left_port: boolean, type_left: int, color_left: Color, enable_right_port: boolean, type_right: int, color_right: Color, custom_icon_left?: Texture2D, custom_icon_right?: Texture2D, draw_stylebox?: boolean): void;
+  set_slot(slot_index: int, enable_left_port: boolean, type_left: int, color_left: Color, enable_right_port: boolean, type_right: int, color_right: Color, custom_icon_left?: Texture2D | null, custom_icon_right?: Texture2D | null, draw_stylebox?: boolean): void;
   /** Sets the {@link Color} of the left (input) side of the slot with the given `slot_index` to `color`. */
   set_slot_color_left(slot_index: int, color: Color): void;
   /**
@@ -97,11 +98,11 @@ declare class GraphNode extends GraphElement {
   /**
    * Sets the custom {@link Texture2D} of the left (input) side of the slot with the given `slot_index` to `custom_icon`.
    */
-  set_slot_custom_icon_left(slot_index: int, custom_icon: Texture2D): void;
+  set_slot_custom_icon_left(slot_index: int, custom_icon: Texture2D | null): void;
   /**
    * Sets the custom {@link Texture2D} of the right (output) side of the slot with the given `slot_index` to `custom_icon`.
    */
-  set_slot_custom_icon_right(slot_index: int, custom_icon: Texture2D): void;
+  set_slot_custom_icon_right(slot_index: int, custom_icon: Texture2D | null): void;
   /** Toggles the background {@link StyleBox} of the slot with the given `slot_index`. */
   set_slot_draw_stylebox(slot_index: int, enable: boolean): void;
   /**

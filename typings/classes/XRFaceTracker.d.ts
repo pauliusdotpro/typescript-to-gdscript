@@ -3,10 +3,12 @@
 
 /** A tracked face. */
 declare class XRFaceTracker extends XRTracker {
+  private __is_XRFaceTracker: true;
   /**
    * The array of face blend shape weights with indices corresponding to the {@link BlendShapeEntry} enum.
    */
-  blend_shapes: PackedFloat32Array;
+  get blend_shapes(): PackedFloat32Array;
+  set blend_shapes(value: PackedFloat32Array | Array<float>);
   type: XRServer.TrackerType;
   set_blend_shapes(value: PackedFloat32Array | Array<unknown>): void;
   get_blend_shapes(): PackedFloat32Array;

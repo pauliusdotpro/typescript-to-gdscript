@@ -3,6 +3,7 @@
 
 /** Manages the SceneTree selection in the editor. */
 declare class EditorSelection extends GodotObject {
+  private __is_EditorSelection: true;
   /**
    * Adds a node to the selection.
    * **Note:** The newly selected node will not be automatically edited in the inspector. If you want to edit a node, use {@link EditorInterface.edit_node}.

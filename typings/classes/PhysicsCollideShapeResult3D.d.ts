@@ -3,6 +3,7 @@
 
 /** Stores the collision points of a shape collision query. */
 declare class PhysicsCollideShapeResult3D extends RefCounted {
+  private __is_PhysicsCollideShapeResult3D: true;
   /** The maximum number of collisions this object can store. */
   max_collisions: int;
   set_max_collisions(value: int): void;

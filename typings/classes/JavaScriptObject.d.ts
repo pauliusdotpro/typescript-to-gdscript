@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** A wrapper class for web native JavaScript objects. */
-declare class JavaScriptObject extends RefCounted {
+declare abstract class JavaScriptObject extends RefCounted {
+  private __is_JavaScriptObject: true;
 }
 
 declare namespace JavaScriptObject {

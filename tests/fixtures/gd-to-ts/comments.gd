@@ -36,3 +36,12 @@ func _ready():
 		comment inside function
 		"""
 		print("dead")
+
+#region Folded
+func folded():
+	#region Inside
+	print(1)
+	#endregion
+	print(2)
+
+#endregion

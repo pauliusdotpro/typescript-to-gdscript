@@ -5,6 +5,7 @@
  * Wraps the XR_KHR_android_thread_settings (https://registry.khronos.org/OpenXR/specs/1.1/html/xrspec.html#XR_KHR_android_thread_settings) extension.
  */
 declare class OpenXRAndroidThreadSettingsExtension extends OpenXRExtensionWrapper {
+  private __is_OpenXRAndroidThreadSettingsExtension: true;
   /**
    * Sets the thread type of the given thread, so that the XR runtime can adjust its scheduling priority accordingly.
    * `thread_id` refers to the OS thread id (ie from `gettid()`). When `thread_id` is `0`, it will set the thread type of the current thread.

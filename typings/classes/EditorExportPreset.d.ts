@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** Export preset configuration. */
-declare class EditorExportPreset extends RefCounted {
+declare abstract class EditorExportPreset extends RefCounted {
+  private __is_EditorExportPreset: true;
   /** Returns `true` if the "Advanced" toggle is enabled in the export dialog. */
   are_advanced_options_enabled(): boolean;
   /**

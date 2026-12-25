@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** A node used to generate previews of resources or files. */
-declare class EditorResourcePreview extends Node {
+declare abstract class EditorResourcePreview extends Node {
+  private __is_EditorResourcePreview: true;
   /** Create an own, custom preview generator. */
   add_preview_generator(generator: EditorResourcePreviewGenerator): void;
   /** Check if the resource changed, if so, it will be invalidated and the corresponding signal emitted. */

@@ -3,8 +3,10 @@
 
 /** A 3D convex polyhedron shape used for physics collision. */
 declare class ConvexPolygonShape3D extends Shape3D {
+  private __is_ConvexPolygonShape3D: true;
   /** The list of 3D points forming the convex polygon shape. */
-  points: PackedVector3Array;
+  get points(): PackedVector3Array;
+  set points(value: PackedVector3Array | Array<Vector3>);
   set_points(value: PackedVector3Array | Array<unknown>): void;
   get_points(): PackedVector3Array;
 }

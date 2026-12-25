@@ -3,6 +3,7 @@
 
 /** A {@link Transform3D} parameter for use within the visual shader graph. */
 declare class VisualShaderNodeTransformParameter extends VisualShaderNodeParameter {
+  private __is_VisualShaderNodeTransformParameter: true;
   /** A default value to be assigned within the shader. */
   default_value: Transform3D;
   /** Enables usage of the {@link default_value}. */

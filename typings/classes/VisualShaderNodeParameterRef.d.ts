@@ -3,8 +3,11 @@
 
 /** A reference to an existing {@link VisualShaderNodeParameter}. */
 declare class VisualShaderNodeParameterRef extends VisualShaderNode {
+  private __is_VisualShaderNodeParameterRef: true;
   /** The name of the parameter which this reference points to. */
   parameter_name: string;
+  /** An internal property, not documented by Godot. */
+  param_type: int;
   set_parameter_name(value: string | NodePath): void;
   get_parameter_name(): string;
 }

@@ -3,6 +3,7 @@
 
 /** A region of 2D space that detects other {@link CollisionObject2D}s entering or exiting it. */
 declare class Area2D extends CollisionObject2D {
+  private __is_Area2D: true;
   /**
    * The rate at which objects stop spinning in this area. Represents the angular velocity lost per second.
    * See {@link ProjectSettings.physics/2d/default_angular_damp} for more details about damping.

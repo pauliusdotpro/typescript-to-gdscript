@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** Provides methods for file reading and writing operations. */
-declare class FileAccess extends RefCounted {
+declare abstract class FileAccess extends RefCounted {
+  private __is_FileAccess: true;
   /**
    * If `true`, the file is read with big-endian endianness (https://en.wikipedia.org/wiki/Endianness). If `false`, the file is read with little-endian endianness. If in doubt, leave this to `false` as most files are written with little-endian endianness.
    * **Note:** This is always reset to system endianness, which is little-endian on all supported platforms, whenever you open the file. Therefore, you must set {@link big_endian} *after* opening the file, not before.

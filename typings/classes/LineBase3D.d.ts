@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** A base class to draw a 3D line in space. */
-declare class LineBase3D extends GeometryInstance3D {
+declare abstract class LineBase3D extends GeometryInstance3D {
+  private __is_LineBase3D: true;
 
   // enum MeshAlignment
   /** Align the line normal to the local Y axis of the line node. */

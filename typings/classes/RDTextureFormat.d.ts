@@ -3,6 +3,7 @@
 
 /** Texture format (used by {@link RenderingDevice}). */
 declare class RDTextureFormat extends RefCounted {
+  private __is_RDTextureFormat: true;
   /** The number of layers in the texture. Only relevant for 2D texture arrays. */
   array_layers: int;
   /** The texture's depth (in pixels). This is always `1` for 2D textures. */

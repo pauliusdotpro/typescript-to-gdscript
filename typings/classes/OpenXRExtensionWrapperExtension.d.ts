@@ -3,6 +3,7 @@
 
 /** Allows implementing OpenXR extensions with GDExtension. */
 declare class OpenXRExtensionWrapperExtension extends OpenXRExtensionWrapper {
+  private __is_OpenXRExtensionWrapperExtension: true;
 }
 
 declare namespace OpenXRExtensionWrapperExtension {

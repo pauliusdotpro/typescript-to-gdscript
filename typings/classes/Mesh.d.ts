@@ -3,6 +3,7 @@
 
 /** A {@link Resource} that contains vertex array-based geometry. */
 declare class Mesh extends Resource {
+  private __is_Mesh: true;
   /** Sets a hint to be used for lightmap resolution. */
   lightmap_size_hint: Vector2i;
   set_lightmap_size_hint(value: Vector2i | Vector2): void;

@@ -3,6 +3,7 @@
 
 /** A mathematical curve. */
 declare class Curve extends Resource {
+  private __is_Curve: true;
   /** The number of points to include in the baked (i.e. cached) curve data. */
   bake_resolution: int;
   /** The maximum domain (x-coordinate) that points can have. */
@@ -23,27 +24,27 @@ declare class Curve extends Resource {
    * The left {@link TangentMode} for the point at `index`.
    * **Note:** `index` is a value in the `0 .. point_count - 1` range.
    */
-  'point_{index}/left_mode': int;
+  [key: `point_${number}/left_mode`]: int;
   /**
    * The left tangent angle (in degrees) for the point at `index`.
    * **Note:** `index` is a value in the `0 .. point_count - 1` range.
    */
-  'point_{index}/left_tangent': float;
+  [key: `point_${number}/left_tangent`]: float;
   /**
    * The position of the point at `index`.
    * **Note:** `index` is a value in the `0 .. point_count - 1` range.
    */
-  'point_{index}/position': Vector2;
+  [key: `point_${number}/position`]: Vector2;
   /**
    * The right {@link TangentMode} for the point at `index`.
    * **Note:** `index` is a value in the `0 .. point_count - 1` range.
    */
-  'point_{index}/right_mode': int;
+  [key: `point_${number}/right_mode`]: int;
   /**
    * The right tangent angle (in degrees) for the point at `index`.
    * **Note:** `index` is a value in the `0 .. point_count - 1` range.
    */
-  'point_{index}/right_tangent': float;
+  [key: `point_${number}/right_tangent`]: float;
   set_bake_resolution(value: int): void;
   get_bake_resolution(): int;
   set_max_domain(value: float): void;

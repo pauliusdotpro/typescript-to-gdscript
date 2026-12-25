@@ -3,6 +3,7 @@
 
 /** Node that instances a {@link MultiMesh} in 2D. */
 declare class MultiMeshInstance2D extends Node2D {
+  private __is_MultiMeshInstance2D: true;
   /** The {@link MultiMesh} that will be drawn by the {@link MultiMeshInstance2D}. */
   multimesh: MultiMesh | null;
   /**

@@ -3,6 +3,7 @@
 
 /** A 3D world boundary (half-space) shape used for physics collision. */
 declare class WorldBoundaryShape3D extends Shape3D {
+  private __is_WorldBoundaryShape3D: true;
   /** The {@link Plane} used by the {@link WorldBoundaryShape3D} for collision. */
   plane: Plane;
   set_plane(value: Plane): void;

@@ -3,6 +3,7 @@
 
 /** A time-scaling animation node used in {@link AnimationTree}. */
 declare class AnimationNodeTimeScale extends AnimationNode {
+  private __is_AnimationNodeTimeScale: true;
 }
 
 declare namespace AnimationNodeTimeScale {

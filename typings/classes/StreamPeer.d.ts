@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** Abstract base class for interacting with streams. */
-declare class StreamPeer extends RefCounted {
+declare abstract class StreamPeer extends RefCounted {
+  private __is_StreamPeer: true;
   /** If `true`, this {@link StreamPeer} will using big-endian format for encoding and decoding. */
   big_endian: boolean;
   set_big_endian(value: boolean): void;

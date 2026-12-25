@@ -3,6 +3,7 @@
 
 /** A {@link Color} parameter to be used within the visual shader graph. */
 declare class VisualShaderNodeColorParameter extends VisualShaderNodeParameter {
+  private __is_VisualShaderNodeColorParameter: true;
   /** A default value to be assigned within the shader. */
   default_value: Color;
   /** Enables usage of the {@link default_value}. */

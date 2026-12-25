@@ -3,6 +3,14 @@
 
 /** Container for parsed source geometry data used in navigation mesh baking. */
 declare class NavigationMeshSourceGeometryData2D extends Resource {
+  private __is_NavigationMeshSourceGeometryData2D: true;
+  /** An internal property, not documented by Godot. */
+  traversable_outlines: Array<unknown>;
+  /** An internal property, not documented by Godot. */
+  obstruction_outlines: Array<unknown>;
+  /** An internal property, not documented by Godot. */
+  projected_obstructions: Array<unknown>;
+
   /** Adds the outline points of a shape as obstructed area. */
   add_obstruction_outline(shape_outline: PackedVector2Array | Array<unknown>): void;
   /**

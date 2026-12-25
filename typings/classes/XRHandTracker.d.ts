@@ -3,6 +3,7 @@
 
 /** A tracked hand in XR. */
 declare class XRHandTracker extends XRPositionalTracker {
+  private __is_XRHandTracker: true;
   hand: XRPositionalTracker.TrackerHand;
   /** The source of the hand tracking data. */
   hand_tracking_source: XRHandTracker.HandTrackingSource;

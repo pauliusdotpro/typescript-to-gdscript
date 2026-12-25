@@ -3,6 +3,7 @@
 
 /** Contains the results of a {@link RegEx} search. */
 declare class RegExMatch extends RefCounted {
+  private __is_RegExMatch: true;
   /**
    * A dictionary of named groups and its corresponding group number. Only groups that were matched are included. If multiple groups have the same name, that name would refer to the first matching one.
    */

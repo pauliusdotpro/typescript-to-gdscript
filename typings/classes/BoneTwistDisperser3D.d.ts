@@ -3,6 +3,7 @@
 
 /** A node that propagates and disperses the child bone's twist to the parent bones. */
 declare class BoneTwistDisperser3D extends SkeletonModifier3D {
+  private __is_BoneTwistDisperser3D: true;
   /**
    * If `true`, the solver retrieves the bone axis from the bone pose every frame.
    * If `false`, the solver retrieves the bone axis from the bone rest and caches it.
@@ -68,7 +69,7 @@ declare class BoneTwistDisperser3D extends SkeletonModifier3D {
    */
   is_twist_from_rest(index: int): boolean;
   /** Sets the damping curve when {@link get_disperse_mode} is {@link DISPERSE_MODE_CUSTOM}. */
-  set_damping_curve(index: int, curve: Curve): void;
+  set_damping_curve(index: int, curve: Curve | null): void;
   /** Sets whether to use automatic amount assignment or to allow manual assignment. */
   set_disperse_mode(index: int, disperse_mode: BoneTwistDisperser3D.DisperseMode): void;
   /** Sets the end bone index of the bone chain. */

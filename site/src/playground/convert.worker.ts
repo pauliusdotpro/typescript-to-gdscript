@@ -2,6 +2,7 @@ import {
   createBrowserConverter,
   type BrowserConverter,
 } from '../../../src/browser/index.ts';
+import { useWasmTypeScript } from '../../../src/typescript/wasm.ts';
 import type { WorkerRequest, WorkerResponse } from './protocol.ts';
 
 let converter: BrowserConverter | undefined;
@@ -14,6 +15,7 @@ self.onmessage = (event: MessageEvent<WorkerRequest>) => {
   const msg = event.data;
   if (msg.type === 'init') {
     try {
+      useWasmTypeScript(msg.compiler);
       converter = createBrowserConverter(msg.bundle);
       converter.convert(''); // builds the program over the typings once, up front
       post({ type: 'ready' });

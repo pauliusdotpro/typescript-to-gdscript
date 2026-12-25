@@ -153,7 +153,9 @@ declare interface Object {
   /** Returns `true` if the dictionary's values are typed. */
   is_typed_value<T>(this: T & _NotGodotObject): boolean;
   /** Returns the list of keys in the dictionary. */
-  keys<T>(this: T & _NotGodotObject): Array<keyof T>;
+  keys<T>(
+  this: T & _NotGodotObject,
+  ): Array<typeof __any_key_dictionary extends keyof T ? unknown : keyof T>;
   /**
    * Makes the dictionary read-only, i.e. disables modification of the dictionary's contents. Does not apply to nested content, e.g. content of nested dictionaries.
    */
@@ -237,7 +239,7 @@ type DictionaryKeyMethods<K = unknown, V = unknown> = Omit<
 > &
   DictionaryTypedMethods<K, V>;
 declare const __any_key_dictionary: unique symbol;
-interface UntypedDictionary extends DictionaryKeyMethods {
+interface UntypedDictionary {
   [key: string]: unknown;
   [key: number]: unknown;
   readonly [__any_key_dictionary]?: never;

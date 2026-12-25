@@ -1,0 +1,6 @@
+[
+  { "message": "Rename `source_code`: every script has a member of that name in Godot", "severity": "error", "line": 2 },
+  { "message": "Rename `duplicate`", "severity": "error", "line": 5 },
+  { "message": "Rename `resource_name`", "severity": "error", "line": 8 },
+  { "message": "Rename `is_abstract`", "severity": "error", "line": 9 }
+]

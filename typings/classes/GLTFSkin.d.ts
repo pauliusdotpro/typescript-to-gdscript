@@ -2,13 +2,24 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 declare class GLTFSkin extends Resource {
+  private __is_GLTFSkin: true;
   godot_skin: Skin | null;
-  joints: PackedInt32Array;
-  joints_original: PackedInt32Array;
-  non_joints: PackedInt32Array;
-  roots: PackedInt32Array;
+  get joints(): PackedInt32Array;
+  set joints(value: PackedInt32Array | Array<int>);
+  get joints_original(): PackedInt32Array;
+  set joints_original(value: PackedInt32Array | Array<int>);
+  get non_joints(): PackedInt32Array;
+  set non_joints(value: PackedInt32Array | Array<int>);
+  get roots(): PackedInt32Array;
+  set roots(value: PackedInt32Array | Array<int>);
   skeleton: int;
   skin_root: int;
+  /** An internal property, not documented by Godot. */
+  inverse_binds: Array<unknown>;
+  /** An internal property, not documented by Godot. */
+  joint_i_to_bone_i: Dictionary;
+  /** An internal property, not documented by Godot. */
+  joint_i_to_name: Dictionary;
   set_godot_skin(value: Skin | null): void;
   get_godot_skin(): Skin | null;
   set_joints(value: PackedInt32Array | Array<unknown>): void;

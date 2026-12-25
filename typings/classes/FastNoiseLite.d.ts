@@ -3,6 +3,7 @@
 
 /** Generates noise using the FastNoiseLite library. */
 declare class FastNoiseLite extends Noise {
+  private __is_FastNoiseLite: true;
   /** Determines how the distance to the nearest/second-nearest point is computed. */
   cellular_distance_function: FastNoiseLite.CellularDistanceFunction;
   /** Maximum distance a point can move off of its grid position. Set to `0` for an even grid. */

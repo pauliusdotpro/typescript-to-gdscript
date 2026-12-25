@@ -3,6 +3,7 @@
 
 /** Post-processes scenes after import. */
 declare class EditorScenePostImport extends RefCounted {
+  private __is_EditorScenePostImport: true;
   /** Called after the scene was imported. This method must return the modified version of the scene. */
   _post_import(scene: Node): GodotObject | null;
   /** Returns the source file path which got imported (e.g. `res://scene.dae`). */

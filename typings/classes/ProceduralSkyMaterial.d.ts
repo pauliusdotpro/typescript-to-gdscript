@@ -3,6 +3,7 @@
 
 /** A material that defines a simple sky for a {@link Sky} resource. */
 declare class ProceduralSkyMaterial extends Material {
+  private __is_ProceduralSkyMaterial: true;
   /** The sky's overall brightness multiplier. Higher values result in a brighter sky. */
   energy_multiplier: float;
   /** Color of the ground at the bottom. Blends with {@link ground_horizon_color}. */

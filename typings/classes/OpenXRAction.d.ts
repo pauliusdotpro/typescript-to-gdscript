@@ -3,12 +3,14 @@
 
 /** An OpenXR action. */
 declare class OpenXRAction extends Resource {
+  private __is_OpenXRAction: true;
   /** The type of action. */
   action_type: OpenXRAction.ActionType;
   /** The localized description of this action. */
   localized_name: string;
   /** A collections of toplevel paths to which this action can be bound. */
-  toplevel_paths: PackedStringArray;
+  get toplevel_paths(): PackedStringArray;
+  set toplevel_paths(value: PackedStringArray | Array<string>);
   set_action_type(value: OpenXRAction.ActionType): void;
   get_action_type(): OpenXRAction.ActionType;
   set_localized_name(value: string | NodePath): void;

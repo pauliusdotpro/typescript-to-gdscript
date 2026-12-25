@@ -3,6 +3,7 @@
 
 /** Cuboid shape for use with occlusion culling in {@link OccluderInstance3D}. */
 declare class BoxOccluder3D extends Occluder3D {
+  private __is_BoxOccluder3D: true;
   /** The box's size in 3D units. */
   size: Vector3;
   set_size(value: Vector3 | Vector3i): void;

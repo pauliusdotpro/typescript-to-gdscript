@@ -3,6 +3,7 @@
 
 /** Contains a {@link Curve2D} path for {@link PathFollow2D} nodes to follow. */
 declare class Path2D extends Node2D {
+  private __is_Path2D: true;
   /** A {@link Curve2D} describing the path. */
   curve: Curve2D | null;
   set_curve(value: Curve2D | null): void;

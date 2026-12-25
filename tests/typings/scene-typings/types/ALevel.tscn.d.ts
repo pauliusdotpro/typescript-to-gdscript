@@ -8,7 +8,7 @@ type _ALevelTscn_ExtraNode = {
 };
 
 type _ALevelTscn_Tree = {
-  [__node_extends]: GodotSceneTrees["res://Level.tscn"];
+  [__node_extends]: _GDSceneTree<"res://Level.tscn">;
   [__node_root]: "ALevel";
   [__node_type]: _GDGetInterfaceNode<GodotScripts, "res://ALevel.gd">;
   [__node_parent]: null;

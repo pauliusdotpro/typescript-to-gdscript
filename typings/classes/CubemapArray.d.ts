@@ -3,6 +3,7 @@
 
 /** An array of {@link Cubemap}s, stored together and with a single reference. */
 declare class CubemapArray extends ImageTextureLayered {
+  private __is_CubemapArray: true;
   /** Creates a placeholder version of this resource ({@link PlaceholderCubemapArray}). */
   create_placeholder(): Resource;
 }

@@ -3,6 +3,7 @@
 
 /** A {@link Cubemap} sampling node to be used within the visual shader graph. */
 declare class VisualShaderNodeCubemap extends VisualShaderNode {
+  private __is_VisualShaderNodeCubemap: true;
   /** The {@link Cubemap} texture to sample when using {@link SOURCE_TEXTURE} as {@link source}. */
   cube_map: TextureLayered | null;
   /** Defines which source should be used for the sampling. */

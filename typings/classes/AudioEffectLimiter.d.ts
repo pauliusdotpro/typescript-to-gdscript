@@ -3,6 +3,7 @@
 
 /** Adds a soft-clip limiter audio effect to an audio bus. */
 declare class AudioEffectLimiter extends AudioEffect {
+  private __is_AudioEffectLimiter: true;
   /** The waveform's maximum allowed value, in dB. Value can range from -20 to -0.1. */
   ceiling_db: float;
   /** Modifies the volume of the limited waves, in dB. Value can range from 0 to 6. */

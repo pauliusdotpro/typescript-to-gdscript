@@ -3,6 +3,7 @@
 
 /** Pipeline depth/stencil state (used by {@link RenderingDevice}). */
 declare class RDPipelineDepthStencilState extends RefCounted {
+  private __is_RDPipelineDepthStencilState: true;
   /** The method used for comparing the previous back stencil value and {@link back_op_reference}. */
   back_op_compare: RenderingDevice.CompareOperator;
   /** Selects which bits from the back stencil value will be compared. */

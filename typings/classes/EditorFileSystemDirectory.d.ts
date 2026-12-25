@@ -3,6 +3,7 @@
 
 /** A directory for the resource filesystem. */
 declare class EditorFileSystemDirectory extends GodotObject {
+  private __is_EditorFileSystemDirectory: true;
   /** Returns the index of the directory with name `name` or `-1` if not found. */
   find_dir_index(name: string | NodePath): int;
   /** Returns the index of the file with name `name` or `-1` if not found. */

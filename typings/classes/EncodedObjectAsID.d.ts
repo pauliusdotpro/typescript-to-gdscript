@@ -3,6 +3,7 @@
 
 /** Holds a reference to an {@link Object}'s instance ID. */
 declare class EncodedObjectAsID extends RefCounted {
+  private __is_EncodedObjectAsID: true;
   /**
    * The {@link Object} identifier stored in this {@link EncodedObjectAsID} instance. The object instance can be retrieved with {@link @GlobalScope.instance_from_id}.
    */

@@ -3,6 +3,7 @@
 
 /** Imports an Ogg Vorbis audio file for playback. */
 declare class ResourceImporterOggVorbis extends ResourceImporter {
+  private __is_ResourceImporterOggVorbis: true;
   /**
    * The number of beats within a single bar in the audio track. This is only relevant for music that wishes to make use of interactive music functionality, not sound effects.
    * A more convenient editor for {@link bar_beats} is provided in the **Advanced Import Settings** dialog, as it lets you preview your changes without having to reimport the audio.

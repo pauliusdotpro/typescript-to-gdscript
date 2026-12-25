@@ -1,0 +1,53 @@
+[test]
+root = "tests"
+preload = ["./tests/setup.ts"]
+
+[lint]
+# Generated typings, test data and hand-formatted demo scripts: TypeScript that
+# follows GDScript's rules, not this project's.
+ignorePatterns = [
+  "/vendor/",
+  "/typings/",
+  "/typings-overrides/",
+  "/src/parser/gdscript/types.ts",
+  "/src/parser/godot-resource/types.ts",
+  "/tests/fixtures/",
+  "/tests/typings/scene-typings/",
+  "/tests/typings/type-checks/",
+  "/site/src/playground/examples/",
+]
+maxWarnings = 0
+
+# On top of the defaults (ESLint's and typescript-eslint's recommended rules).
+# These two need types, so linting runs the type checker as well.
+[lint.rules]
+"@typescript-eslint/no-floating-promises" = "error"
+"@typescript-eslint/no-misused-promises" = "error"
+
+[[lint.overrides]]
+files = ["tests/**"]
+rules = { "@typescript-eslint/no-explicit-any" = "off" }
+
+# The same options as Prettier's, whose output this matches. `bun fmt` also
+# skips what `.gitignore` lists.
+[fmt]
+singleQuote = true
+trailingComma = "all"
+ignorePatterns = [
+  "/vendor/",
+  # No leading slash, so this covers `src/typings/` and `tests/typings/` too:
+  # those were never formatted.
+  "typings/",
+  # Generated: `bun run generate:ast-types`, `scripts/trim-extension-api.mjs`,
+  # `bun run changelog`.
+  "/src/parser/gdscript/types.ts",
+  "/src/parser/godot-resource/types.ts",
+  "/typings-overrides/extension-api.json",
+  "/CHANGELOG.md",
+  # Fixtures are exact-match expected outputs — never reformat.
+  "**/fixtures/**",
+  # Hand-formatted demo scripts.
+  "/site/src/playground/examples/",
+  "/.idea/",
+  "/.claude/",
+]

@@ -1,0 +1,7 @@
+[
+  { "message": "gd.eval in the middle of an expression takes one line", "severity": "error", "line": 4, "column": 11 },
+  { "message": "gd.eval with template expressions is not supported", "severity": "error", "line": 6, "column": 11 },
+  { "message": "gd.eval with template expressions is not supported", "severity": "error", "line": 7, "column": 5 },
+  { "message": "gd.eval argument must be a string literal", "severity": "error", "line": 8, "column": 5 },
+  { "message": "gd.eval in the middle of an expression takes one line", "severity": "error", "line": 9, "column": 11 }
+]

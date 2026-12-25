@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** 2D sprite node in 3D environment. */
-declare class SpriteBase3D extends GeometryInstance3D {
+declare abstract class SpriteBase3D extends GeometryInstance3D {
+  private __is_SpriteBase3D: true;
   /** Threshold at which antialiasing will be applied on the alpha channel. */
   alpha_antialiasing_edge: float;
   /** The type of alpha antialiasing to apply. */

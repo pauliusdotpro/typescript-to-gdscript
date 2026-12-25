@@ -4,7 +4,7 @@ import type {
 } from '../../../src/browser/index.ts';
 
 export type WorkerRequest =
-  | { type: 'init'; bundle: TypingsBundle }
+  | { type: 'init'; bundle: TypingsBundle; compiler: WebAssembly.Module }
   | { type: 'convert'; id: number; source: string };
 
 export type ConvertOutcome =

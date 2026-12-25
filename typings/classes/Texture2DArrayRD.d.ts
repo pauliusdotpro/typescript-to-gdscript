@@ -3,6 +3,7 @@
 
 /** Texture Array for 2D that is bound to a texture created on the {@link RenderingDevice}. */
 declare class Texture2DArrayRD extends TextureLayeredRD {
+  private __is_Texture2DArrayRD: true;
 }
 
 declare namespace Texture2DArrayRD {

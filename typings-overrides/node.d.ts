@@ -5,5 +5,6 @@ declare class Node extends GodotObject {
   is_in_group(group: string): boolean;
   remove_from_group(group: GodotGroupNames): void;
   remove_from_group(group: string): void;
+  duplicate(flags?: int): this;
   get_parent<N extends Node = Node>(): N | null;
 }

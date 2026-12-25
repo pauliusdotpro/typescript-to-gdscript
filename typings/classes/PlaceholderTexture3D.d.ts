@@ -3,6 +3,7 @@
 
 /** Placeholder class for a 3-dimensional texture. */
 declare class PlaceholderTexture3D extends Texture3D {
+  private __is_PlaceholderTexture3D: true;
   /** The texture's size (in pixels). */
   size: Vector3i;
   set_size(value: Vector3i | Vector3): void;

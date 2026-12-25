@@ -3,6 +3,7 @@
 
 /** A node that copies a region of the screen to a buffer for access in shader code. */
 declare class BackBufferCopy extends Node2D {
+  private __is_BackBufferCopy: true;
   /** Buffer mode. */
   copy_mode: BackBufferCopy.CopyMode;
   /**

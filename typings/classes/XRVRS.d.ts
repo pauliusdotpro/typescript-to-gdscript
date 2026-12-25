@@ -3,6 +3,7 @@
 
 /** Helper class for XR interfaces that generates VRS images. */
 declare class XRVRS extends GodotObject {
+  private __is_XRVRS: true;
   /**
    * The minimum radius around the focal point where full quality is guaranteed if VRS is used as a percentage of screen size.
    */

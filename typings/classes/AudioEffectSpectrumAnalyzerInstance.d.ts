@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** Queryable instance of an {@link AudioEffectSpectrumAnalyzer}. */
-declare class AudioEffectSpectrumAnalyzerInstance extends AudioEffectInstance {
+declare abstract class AudioEffectSpectrumAnalyzerInstance extends AudioEffectInstance {
+  private __is_AudioEffectSpectrumAnalyzerInstance: true;
   /**
    * Returns the magnitude of the frequencies from `from_hz` to `to_hz` in linear energy as a Vector2. The `x` component of the return value represents the left stereo channel, and `y` represents the right channel.
    * `mode` determines how the frequency range will be processed.

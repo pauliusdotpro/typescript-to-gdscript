@@ -3,6 +3,7 @@
 
 /** Pipeline shader (used by {@link RenderingDevice}). */
 declare class RDPipelineShader extends RefCounted {
+  private __is_RDPipelineShader: true;
   /** Shader resource. The required stage is selected by the pipeline. */
   shader: RID;
   /** Specialization constants applied to the selected shader stage at pipeline creation time. */

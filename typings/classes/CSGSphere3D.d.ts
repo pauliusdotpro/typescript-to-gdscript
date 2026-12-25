@@ -3,6 +3,7 @@
 
 /** A CSG Sphere shape. */
 declare class CSGSphere3D extends CSGPrimitive3D {
+  private __is_CSGSphere3D: true;
   /** The material used to render the sphere. */
   material: Material | null;
   /** Number of vertical slices for the sphere. */

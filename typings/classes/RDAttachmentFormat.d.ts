@@ -3,6 +3,7 @@
 
 /** Attachment format (used by {@link RenderingDevice}). */
 declare class RDAttachmentFormat extends RefCounted {
+  private __is_RDAttachmentFormat: true;
   /** The attachment's data format. */
   format: RenderingDevice.DataFormat;
   /** The number of samples used when sampling the attachment. */

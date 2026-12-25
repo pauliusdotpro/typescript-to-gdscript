@@ -3,6 +3,7 @@
 
 /** A scalar integer constant to be used within the visual shader graph. */
 declare class VisualShaderNodeIntConstant extends VisualShaderNodeConstant {
+  private __is_VisualShaderNodeIntConstant: true;
   /** An integer constant which represents a state of this node. */
   constant: int;
   set_constant(value: int): void;

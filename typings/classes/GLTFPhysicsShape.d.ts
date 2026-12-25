@@ -3,6 +3,7 @@
 
 /** Represents a glTF physics shape. */
 declare class GLTFPhysicsShape extends Resource {
+  private __is_GLTFPhysicsShape: true;
   /**
    * The height of the shape, in meters. This is only used when the shape type is `"capsule"` or `"cylinder"`. This value should not be negative, and for `"capsule"` it should be at least twice the radius.
    */

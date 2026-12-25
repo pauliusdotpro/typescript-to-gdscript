@@ -3,6 +3,7 @@
 
 /** A boolean comparison operator to be used within the visual shader graph. */
 declare class VisualShaderNodeIs extends VisualShaderNode {
+  private __is_VisualShaderNodeIs: true;
   /** The comparison function. */
   function: VisualShaderNodeIs.Function;
   set_function(value: VisualShaderNodeIs.Function): void;

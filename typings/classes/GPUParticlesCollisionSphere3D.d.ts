@@ -3,6 +3,7 @@
 
 /** A sphere-shaped 3D particle collision shape affecting {@link GPUParticles3D} nodes. */
 declare class GPUParticlesCollisionSphere3D extends GPUParticlesCollision3D {
+  private __is_GPUParticlesCollisionSphere3D: true;
   /** The collision sphere's radius in 3D units. */
   radius: float;
   set_radius(value: float): void;

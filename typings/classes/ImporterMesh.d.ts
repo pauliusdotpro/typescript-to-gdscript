@@ -3,6 +3,7 @@
 
 /** A {@link Resource} that contains vertex array-based geometry during the import process. */
 declare class ImporterMesh extends Resource {
+  private __is_ImporterMesh: true;
   /**
    * Adds name for a blend shape that will be added with {@link add_surface}. Must be called before surface is added.
    */
@@ -16,7 +17,7 @@ declare class ImporterMesh extends Resource {
    * The `flags` argument is the bitwise OR of, as required: One value of {@link Mesh.ArrayCustomFormat} left shifted by `ARRAY_FORMAT_CUSTOMn_SHIFT` for each custom channel in use, {@link Mesh.ARRAY_FLAG_USE_DYNAMIC_UPDATE}, {@link Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS}, or {@link Mesh.ARRAY_FLAG_USES_EMPTY_VERTEX_ARRAY}.
    * **Note:** When using indices, it is recommended to only use points, lines, or triangles.
    */
-  add_surface(primitive: Mesh.PrimitiveType, arrays: Array<unknown> | PackedByteArray | PackedColorArray | PackedFloat32Array | PackedFloat64Array | PackedInt32Array | PackedInt64Array | PackedStringArray | PackedVector2Array | PackedVector3Array | PackedVector4Array, blend_shapes?: Array<Array<unknown>>, lods?: Dictionary, material?: Material, name?: string | NodePath, flags?: int): void;
+  add_surface(primitive: Mesh.PrimitiveType, arrays: Array<unknown> | PackedByteArray | PackedColorArray | PackedFloat32Array | PackedFloat64Array | PackedInt32Array | PackedInt64Array | PackedStringArray | PackedVector2Array | PackedVector3Array | PackedVector4Array, blend_shapes?: Array<Array<unknown>>, lods?: Dictionary, material?: Material | null, name?: string | NodePath, flags?: int): void;
   /** Removes all surfaces and blend shapes from this {@link ImporterMesh}. */
   clear(): void;
   /**
@@ -44,7 +45,7 @@ declare class ImporterMesh extends Resource {
    * This method caches the returned mesh, and subsequent calls will return the cached data until {@link clear} is called.
    * If not yet cached and `base_mesh` is provided, `base_mesh` will be used and mutated.
    */
-  get_mesh(base_mesh?: ArrayMesh): ArrayMesh | null;
+  get_mesh(base_mesh?: ArrayMesh | null): ArrayMesh | null;
   /**
    * Returns the arrays for the vertices, normals, UVs, etc. that make up the requested surface. See {@link add_surface}.
    */
@@ -78,7 +79,7 @@ declare class ImporterMesh extends Resource {
   /** Sets the size hint of this mesh for lightmap-unwrapping in UV-space. */
   set_lightmap_size_hint(size: Vector2i | Vector2): void;
   /** Sets a {@link Material} for a given surface. Surface will be rendered using this material. */
-  set_surface_material(surface_idx: int, material: Material): void;
+  set_surface_material(surface_idx: int, material: Material | null): void;
   /** Sets a name for a given surface. */
   set_surface_name(surface_idx: int, name: string | NodePath): void;
 }

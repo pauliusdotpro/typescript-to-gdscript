@@ -3,6 +3,7 @@
 
 /** A capsule shape collision that interacts with {@link SpringBoneSimulator3D}. */
 declare class SpringBoneCollisionCapsule3D extends SpringBoneCollision3D {
+  private __is_SpringBoneCollisionCapsule3D: true;
   /**
    * The capsule's full height, including the hemispheres.
    * **Note:** The {@link height} of a capsule must be at least twice its {@link radius}. Otherwise, the capsule becomes a sphere. If the {@link height} is less than twice the {@link radius}, the properties adjust to a valid value.

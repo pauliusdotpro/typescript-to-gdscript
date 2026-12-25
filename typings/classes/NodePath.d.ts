@@ -3,6 +3,7 @@
 
 /** A pre-parsed scene tree path. */
 declare interface NodePath {
+  readonly [__value_type]: 'NodePath';
   /**
    * Returns a copy of this node path with a colon character (`:`) prefixed, transforming it to a pure property path with no node names (relative to the current node).
    */

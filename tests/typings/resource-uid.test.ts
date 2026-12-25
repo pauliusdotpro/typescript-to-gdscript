@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'bun:test';
 import { mkdtempSync, writeFileSync, rmSync } from 'fs';
 import { join } from 'path';
 import { tmpdir } from 'os';
@@ -30,6 +30,10 @@ describe('resolveResourceUid', () => {
       writeFileSync(join(dir, 'bare.tres'), '[gd_resource type="Resource" format=3]\n');
       expect(resolveResourceUid(join(dir, 'bare.tres'))).toBeUndefined();
       expect(resolveResourceUid(join(dir, 'missing.tscn'))).toBeUndefined();
+
+      // a binary file without sidecar, which only the extension tells apart
+      writeFileSync(join(dir, 'new.png'), '[gd_resource format=3 uid="uid://no"]\n');
+      expect(resolveResourceUid(join(dir, 'new.png'))).toBeUndefined();
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

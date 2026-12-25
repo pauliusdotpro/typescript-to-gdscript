@@ -3,6 +3,7 @@
 
 /** A node used for animation playback. */
 declare class AnimationPlayer extends AnimationMixer {
+  private __is_AnimationPlayer: true;
   /**
    * If playing, the current animation's key, otherwise, the animation last played. When set, this changes the animation, but will not play it unless already playing. See also {@link current_animation}.
    */

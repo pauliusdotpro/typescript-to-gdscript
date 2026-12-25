@@ -3,6 +3,7 @@
 
 /** Represents a MIDI message from a MIDI device, such as a musical keyboard. */
 declare class InputEventMIDI extends InputEvent {
+  private __is_InputEventMIDI: true;
   /**
    * The MIDI channel of this message, ranging from `0` to `15`. MIDI channel `9` is reserved for percussion instruments.
    */

@@ -3,6 +3,7 @@
 
 /** Represents a gamepad button being pressed or released. */
 declare class InputEventJoypadButton extends InputEvent {
+  private __is_InputEventJoypadButton: true;
   /** Button identifier. One of the {@link JoyButton} button constants. */
   button_index: JoyButton;
   /** If `true`, the button's state is pressed. If `false`, the button's state is released. */

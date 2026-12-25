@@ -1,15 +1,14 @@
 import { existsSync } from 'fs';
 import { join, relative } from 'path';
-import type { ParseSceneResult, SceneConnection } from './scene-parser.ts';
+import type { ParseSceneResult } from './scene-parser.ts';
 import type { TreeNodeInfo } from './scene-tree.ts';
 import type { AutoloadEntry } from './scene-utils.ts';
-import { buildNodeTree, collectDescendantPaths } from './scene-tree.ts';
+import { buildNodeTree, collectDescendantPaths, nodeTypeNames } from './scene-tree.ts';
 import {
   sceneResPathToAlias,
   sceneResPathToTreeName,
   sceneResPathToParentsInterfaceName,
   scriptResPathToTreesInterfaceName,
-  nodePathToTypeName,
 } from './scene-utils.ts';
 
 // ─── Helpers ────────────────────────────────────────────────
@@ -44,6 +43,8 @@ export function generateSceneTypingContent(
   const parentsInterface = sceneResPathToParentsInterfaceName(sceneResPath);
 
   const root = buildNodeTree(sceneData);
+  const uniqueNodesTypeName = `${alias}_UniqueNodes`;
+  const typeNameOf = nodeTypeNames(root, alias, [treeName, uniqueNodesTypeName]);
 
   // Every instanced child gets a scene-local type that extends the instanced
   // scene's tree (`__node_extends`) and names its parent in THIS scene. The
@@ -63,7 +64,7 @@ export function generateSceneTypingContent(
   // Build unique name entries and emit shared type (available from every subtree via intersection)
   const uniqueEntries: Array<{ name: string; typeName: string }> = [];
   {
-    const allRootDescendants = collectDescendantPaths(root, alias);
+    const allRootDescendants = collectDescendantPaths(root, typeNameOf);
     for (const uniqueName of uniqueNameNodes) {
       const match = allRootDescendants.find(p => {
         const parts = p.relativePath.split('/');
@@ -74,7 +75,6 @@ export function generateSceneTypingContent(
       }
     }
   }
-  const uniqueNodesTypeName = `${alias}_UniqueNodes`;
   const hasUniqueNodes = uniqueEntries.length > 0;
   if (hasUniqueNodes) {
     lines.push(`type ${uniqueNodesTypeName} = {`);
@@ -87,23 +87,24 @@ export function generateSceneTypingContent(
   const uniqueProp = hasUniqueNodes ? `  [__node_unique]: ${uniqueNodesTypeName};` : '';
 
   for (const node of emittableNodes) {
-    const typeName = nodePathToTypeName(alias, node.fullPath);
+    const typeName = typeNameOf(node.fullPath);
     const parentTypeName = node.parentPath === '.'
       ? treeName
-      : nodePathToTypeName(alias, node.parentPath!);
-    const childTupleEntries = node.children.map(c => nodePathToTypeName(alias, c.fullPath));
-    const descendantPaths = collectDescendantPaths(node, alias);
+      : typeNameOf(node.parentPath!);
+    const childTupleEntries = node.children.map(c => typeNameOf(c.fullPath));
+    const descendantPaths = collectDescendantPaths(node, typeNameOf);
 
     if (node.instanceSceneResPath) {
       const baseResPath = node.instanceSceneResPath;
       lines.push(`type ${typeName} = {`);
-      lines.push(`  [__node_extends]: GodotSceneTrees["${baseResPath}"];`);
+      const baseTree = `_GDSceneTree<"${baseResPath}">`;
+      lines.push(`  [__node_extends]: ${baseTree};`);
       lines.push(`  [__node_root]: "${node.name}";`);
-      lines.push(`  [__node_type]: _GDTreeGetType<GodotSceneTrees["${baseResPath}"]>;`);
+      lines.push(`  [__node_type]: _GDTreeGetType<${baseTree}>;`);
       lines.push(`  [__node_parent]: ${parentTypeName};`);
       lines.push(`  [__node_children]: [${childTupleEntries.join(', ')}];`);
       if (hasUniqueNodes) {
-        lines.push(`  [__node_unique]: _GDInstanceUnique<GodotSceneTrees["${baseResPath}"], ${uniqueNodesTypeName}>;`);
+        lines.push(`  [__node_unique]: _GDInstanceUnique<${baseTree}, ${uniqueNodesTypeName}>;`);
       }
     } else {
       const nodeTypeExpr = node.scriptResPath
@@ -127,16 +128,16 @@ export function generateSceneTypingContent(
   const rootNodeType = rootScriptResPath
     ? `_GDGetInterfaceNode<GodotScripts, "${rootScriptResPath}">`
     : inheritedSceneResPath
-      ? `_GDTreeGetType<GodotSceneTrees["${inheritedSceneResPath}"]>`
+      ? `_GDTreeGetType<_GDSceneTree<"${inheritedSceneResPath}">>`
       : (sceneData.nodeTypes.get('.') ?? 'Node');
 
-  const rootChildTupleEntries = root.children.map(c => nodePathToTypeName(alias, c.fullPath));
+  const rootChildTupleEntries = root.children.map(c => typeNameOf(c.fullPath));
 
-  const rootDescendantPaths = collectDescendantPaths(root, alias);
+  const rootDescendantPaths = collectDescendantPaths(root, typeNameOf);
 
   lines.push(`type ${treeName} = {`);
   if (inheritedSceneResPath) {
-    lines.push(`  [__node_extends]: GodotSceneTrees["${inheritedSceneResPath}"];`);
+    lines.push(`  [__node_extends]: _GDSceneTree<"${inheritedSceneResPath}">;`);
   }
   lines.push(`  [__node_root]: "${sceneData.rootNodeName}";`);
   lines.push(`  [__node_type]: ${rootNodeType};`);
@@ -167,7 +168,7 @@ export function generateSceneTypingContent(
   for (const node of emittableNodes) {
     if (!node.scriptResPath) continue;
     const treesInterface = scriptResPathToTreesInterfaceName(node.scriptResPath);
-    const subTypeName = nodePathToTypeName(alias, node.fullPath);
+    const subTypeName = typeNameOf(node.fullPath);
     lines.push(`  interface ${treesInterface} {`);
     lines.push(`    "${sceneResPath}": ${subTypeName};`);
     lines.push(`  }\n`);
@@ -230,14 +231,15 @@ export function generateSceneTypingContent(
           // The instanced scene's own tree, not the per-instance local type:
           // every instance of one scene collapses into one union member, so
           // a group of many placed instances stays a small union.
-          treeExprs.push(`GodotSceneTrees["${node.instanceSceneResPath}"]`);
+          treeExprs.push(`_GDSceneTree<"${node.instanceSceneResPath}">`);
         } else {
-          treeExprs.push(nodePathToTypeName(alias, node.nodePath));
+          treeExprs.push(typeNameOf(node.nodePath));
         }
       }
       if (treeExprs.length > 0) {
         const uniqueExprs = [...new Set(treeExprs)];
-        const interfaceName = `__GodotGroup_${groupName.replace(/[^a-zA-Z0-9_]/g, '_')}`;
+        const suffix = groupName.replace(/\W/g, (char) => `$${char.charCodeAt(0).toString(16)}`);
+        const interfaceName = `__GodotGroup_${suffix}`;
         lines.push(`  interface ${interfaceName} {`);
         lines.push(`    "${sceneResPath}": ${uniqueExprs.join(' | ')}`);
         lines.push(`  }`);
@@ -247,7 +249,9 @@ export function generateSceneTypingContent(
     if (groupEntries.length > 0) {
       lines.push(`  interface GodotGroups {`);
       for (const { groupName, interfaceName } of groupEntries) {
-        lines.push(`    ${groupName}: ${interfaceName};`);
+        // Any text can be a group: `hidden during recording`.
+        const key = /^[a-z_]\w*$/i.test(groupName) ? groupName : JSON.stringify(groupName);
+        lines.push(`    ${key}: ${interfaceName};`);
       }
       lines.push(`  }`);
     }
@@ -270,23 +274,6 @@ export function generateSceneTypingContent(
   lines.push(`}\n`);
   lines.push(`export {}`);
 
-  return lines.join('\n');
-}
-
-/**
- * Generate .d.ts file content for a resource or asset file.
- */
-export function generateResourceTypingContent(
-  resPath: string,
-  godotType: string,
-): string {
-  const lines: string[] = [];
-  lines.push(`declare global {`);
-  lines.push(`  interface GodotResources {`);
-  lines.push(`    "${resPath}": ${godotType};`);
-  lines.push(`  }`);
-  lines.push(`}\n`);
-  lines.push(`export {}`);
   return lines.join('\n');
 }
 

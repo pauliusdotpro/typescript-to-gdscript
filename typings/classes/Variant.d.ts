@@ -3,4 +3,5 @@
 
 /** The most important data type in Godot. */
 declare class Variant {
+  private __is_Variant: true;
 }

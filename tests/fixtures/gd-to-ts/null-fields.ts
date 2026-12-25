@@ -1,9 +1,8 @@
+// An untyped GD `var` is a Variant. Started at `null`, it still takes
+// anything later; started at an empty `[]` / `{}`, it is an Array / Dictionary.
 export class NullFields extends Node {
-  // An untyped GD `var` is a Variant. Started at `null`, it still takes
-  // anything later; started at an empty `[]` / `{}`, it is an Array / Dictionary.
   target: unknown = null;
-  note: unknown = null;
-  // set later
+  note: unknown = null; // set later
   static shared: unknown = null;
   typed: Node = null;
 
@@ -21,6 +20,7 @@ export class NullFields extends Node {
   lookup: Dictionary = {};
   static registry: Dictionary = {};
   static pool: Array<any> = [];
+  // filled in _ready
   spaced: Array<any> = [];
   seeded = [1];
 

@@ -26,7 +26,7 @@ declare function bool(from?: int | float | String | boolean): boolean;
 declare function String(from?: unknown): string;
 
 /** Global helper for StringName */
-declare function StringName(value: string): string;
+declare function StringName(from?: string): string;
 
 // ─── Node Tree Symbols ───────────────────────────────────────
 // Used by scene typings to encode parent-child relationships in Node<Tree> generics.
@@ -41,6 +41,8 @@ declare const __node_instancers: unique symbol;
 declare const __node_unique: unique symbol;
 /** Symbol for scene tree inheritance: extended scene references its base scene's tree */
 declare const __node_extends: unique symbol;
+/** Symbol that tells the handlers of two trees apart */
+declare const __node_tree: unique symbol;
 
 // ─── Operator Symbols ─────────────────────────────────────────
 // Unique symbols used as branded keys for operator overload dispatch.
@@ -63,6 +65,11 @@ declare const __ops_minus: unique symbol;
 // ─── Primitive Convert Symbols ───────────────────────────────────
 
 declare const __variant_converts: unique symbol;
+
+// ─── Value Type Symbol ───────────────────────────────────────────
+
+/** Names the value type, so that two with the same members stay apart. */
+declare const __value_type: unique symbol;
 
 // ─── Callable arity ──────────────────────────────────────────────
 
@@ -89,6 +96,33 @@ type _ExtractRet<U, R> = U extends { right: infer RightT; ret: infer Ret }
   : never;
 type OpResult<S extends symbol, L, R> = _ExtractRet<OpEntries<S, L>, R>;
 
+/**
+ * The result an operator has when nothing asks for a certain one. Only
+ * differs from `OpResult` where Godot tells an int from a float
+ * (`Vector2i * 2` is a `Vector2i`, `Vector2i * 2.5` a `Vector2`), which are
+ * both `number` here: such an entry carries `num`. A literal decides it, a
+ * `number` could be either and leaves the union. `2.0` counts as an int,
+ * since TypeScript does not keep the `.0`; a written type overrules that
+ * (`const v: Vector2 = gd.ops.mul(cell, 2.0)`), see `Ret` in `gd.ops`.
+ */
+type OpDefault<S extends symbol, L, R> = _ExtractDefaultRet<
+  OpEntries<S, L>,
+  R,
+  _NumKind<R extends number ? R : L>
+>;
+type _ExtractDefaultRet<U, R, Kind> = U extends { right: infer RightT; ret: infer Ret }
+  ? R extends RightT
+    ? U extends { num: infer N } ? (N extends Kind ? Ret : never) : Ret
+    : never
+  : never;
+type _NumKind<N> = N extends number
+  ? number extends N
+    ? 'int' | 'float'
+    : `${N}` extends `${string}.${string}` | `${string}e-${string}`
+      ? 'float'
+      : 'int'
+  : never;
+
 /** Extract unary operator return type */
 type _ExtractUnaryRet<U> = U extends { ret: infer Ret } ? Ret : never;
 type UnaryOpResult<S extends symbol, L> = _ExtractUnaryRet<OpEntries<S, L>>;
@@ -103,6 +137,11 @@ declare namespace gd {
     readonly [__any_arity]?: never;
   };
 }
+
+/** `Vector2`, `Color`: called without `new`, so a class doesn't fit. */
+type _GDValueConstructor = ((...args: any[]) => unknown) & {
+  readonly [Symbol.hasInstance]?: never;
+};
 
 declare const gd: {
   /**
@@ -149,8 +188,14 @@ declare const gd: {
    * select the second signature; a call without them keeps the first.)
    */
   readonly dict: {
-    <D = Dictionary>(entries: NoInfer<GdDictEntry<NonNullable<D>>>[]): D;
-    <K, V>(entries: [NoInfer<K>, NoInfer<V>][]): Dictionary<K, V>;
+    <D = Dictionary>(
+      entries: NoInfer<GdDictEntry<NonNullable<D>>>[],
+    ): NonNullable<D>;
+    // `never` and `NoInfer`: without type arguments nothing may pick this one,
+    // which an `any` in the entries used to do.
+    <K = never, V = never>(
+      entries: [NoInfer<K>, NoInfer<V>][],
+    ): Dictionary<NoInfer<K>, NoInfer<V>>;
   };
 
   /**
@@ -236,6 +281,15 @@ declare const gd: {
   as(value: unknown, type: typeof String): string;
   as(value: unknown, type: typeof StringName): StringName;
   /**
+   * Cast a value of unknown type to a value type: `gd.as(data['pos'], Vector2)`.
+   * Godot converts what it can and stops the script otherwise. A value whose
+   * type is known takes the overloads above, which know what converts.
+   */
+  as<V, U extends { readonly prototype: unknown }>(
+    value: unknown extends V ? V : never,
+    type: U & _GDValueConstructor,
+  ): U['prototype'];
+  /**
    * Cast to a class. `abstract new` rather than `new` so the target may
    * be an abstract class — `gd.as(node, SomeAbstractBase)` is an
    * ordinary GDScript cast, and a concrete constructor satisfies
@@ -292,49 +346,84 @@ declare const gd: {
    */
   readonly eval: <T = void>(expression: string) => T;
 
+  /**
+   * `Ret` is taken from where the result goes, within what the operator can
+   * return: `const v: Vector2i = gd.ops.mul(cell, n)`, where `n: int` is a
+   * plain `number` to TypeScript.
+   */
   readonly ops: {
     /** Transforms to `[] + []` in GDScript */
     add<A, B>(a: Array<A>, b: Array<B>): Array<A | B>;
     /** Transforms to `a + b` in GDScript */
     add<
-      L extends Record<typeof __ops_add, any>,
-      R extends OpRight<typeof __ops_add, L>,
+      const L extends Record<typeof __ops_add, any>,
+      const R extends OpRight<typeof __ops_add, L>,
+      Ret extends OpResult<typeof __ops_add, L, R> = OpDefault<
+        typeof __ops_add,
+        L,
+        R
+      >,
     >(
       a: L,
       b: R,
-    ): OpResult<typeof __ops_add, L, R>;
+    ): Ret;
     /** Transforms to `a - b` in GDScript */
     sub<
-      L extends Record<typeof __ops_sub, any>,
-      R extends OpRight<typeof __ops_sub, L>,
+      const L extends Record<typeof __ops_sub, any>,
+      const R extends OpRight<typeof __ops_sub, L>,
+      Ret extends OpResult<typeof __ops_sub, L, R> = OpDefault<
+        typeof __ops_sub,
+        L,
+        R
+      >,
     >(
       a: L,
       b: R,
-    ): OpResult<typeof __ops_sub, L, R>;
+    ): Ret;
     /** Transforms to `a * b` in GDScript */
     mul<
-      L extends Record<typeof __ops_mul, any>,
-      R extends OpRight<typeof __ops_mul, L>,
+      const L extends Record<typeof __ops_mul, any>,
+      const R extends OpRight<typeof __ops_mul, L>,
+      Ret extends OpResult<typeof __ops_mul, L, R> = OpDefault<
+        typeof __ops_mul,
+        L,
+        R
+      >,
     >(
       a: L,
       b: R,
-    ): OpResult<typeof __ops_mul, L, R>;
+    ): Ret;
     /** Transforms to `a / b` in GDScript */
     div<
-      L extends Record<typeof __ops_div, any>,
-      R extends OpRight<typeof __ops_div, L>,
+      const L extends Record<typeof __ops_div, any>,
+      const R extends OpRight<typeof __ops_div, L>,
+      Ret extends OpResult<typeof __ops_div, L, R> = OpDefault<
+        typeof __ops_div,
+        L,
+        R
+      >,
     >(
       a: L,
       b: R,
-    ): OpResult<typeof __ops_div, L, R>;
+    ): Ret;
     /** Transforms to `a % b` in GDScript (remainder/modulo) */
     rem<
-      L extends Record<typeof __ops_rem, any>,
-      R extends OpRight<typeof __ops_rem, L>,
+      const L extends Record<typeof __ops_rem, any>,
+      const R extends OpRight<typeof __ops_rem, L>,
+      Ret extends OpResult<typeof __ops_rem, L, R> = OpDefault<
+        typeof __ops_rem,
+        L,
+        R
+      >,
     >(
       a: L,
       b: R,
-    ): OpResult<typeof __ops_rem, L, R>;
+    ): Ret;
+    /** Transforms to `a == b` in GDScript. Any value compares with an `unknown` one. */
+    eq<A, B>(
+      a: A,
+      b: unknown extends A ? B : unknown extends B ? B : never,
+    ): boolean;
     /** Transforms to `a == b` in GDScript */
     eq<
       L extends Record<typeof __ops_eq, any>,
@@ -343,6 +432,11 @@ declare const gd: {
       a: L,
       b: R,
     ): OpResult<typeof __ops_eq, L, R>;
+    /** Transforms to `a != b` in GDScript. Any value compares with an `unknown` one. */
+    ne<A, B>(
+      a: A,
+      b: unknown extends A ? B : unknown extends B ? B : never,
+    ): boolean;
     /** Transforms to `a != b` in GDScript */
     ne<
       L extends Record<typeof __ops_ne, any>,

@@ -1,15 +1,16 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'bun:test';
 import { join } from 'path';
 import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync, readdirSync } from 'fs';
 import { tmpdir } from 'os';
-import ts from 'typescript';
+import * as ts from '../../src/typescript/index.ts';
+import { programDiagnostics } from '../program-diagnostics.ts';
 import { generateGodotDocsTypings } from '../../src/typings/godot-docs.js';
 import {
   gdDocToPlain,
   godotSourceDocDirs,
 } from '../../src/typings/xml-parser.js';
 
-// The same class reference `yarn generate:godot-typings` reads.
+// The same class reference `bun run generate:godot-typings` reads.
 const GODOT_DOC_DIRS = godotSourceDocDirs(join(__dirname, '../../vendor/godot'));
 const OVERRIDE_DIR = join(__dirname, '../../typings-overrides');
 const VERSION_CLASSES_DIR = join(__dirname, '../../typings/classes');
@@ -125,11 +126,11 @@ describe('Godot Docs: typings generation', () => {
         const expectedLines = expected.split('\n');
 
         const maxLen = Math.max(generatedLines.length, expectedLines.length);
-        for (var i = 0; i < maxLen; i++) {
+        for (let i = 0; i < maxLen; i++) {
           const gen = generatedLines[i] ?? '<EOF>';
           const exp = expectedLines[i] ?? '<EOF>';
           if (gen !== exp) {
-            expect.fail(
+            throw new Error(
               `${file} line ${i + 1} mismatch:\n` +
                 `  Expected: ${JSON.stringify(exp)}\n` +
                 `  Got:      ${JSON.stringify(gen)}`,
@@ -187,8 +188,10 @@ describe('Godot Docs: typings generation', () => {
         [
           'interface Array<T> {}',
           'interface Boolean {}',
+          'interface CallableFunction {}',
           'interface Function {}',
           'interface IArguments {}',
+          'interface NewableFunction {}',
           'interface Number {}',
           'interface Object {}',
           'interface RegExp {}',
@@ -203,8 +206,8 @@ describe('Godot Docs: typings generation', () => {
         [globalsPath, join(outDir, 'classes', 'int.d.ts'), join(outDir, 'classes', 'Probe.d.ts')],
         { target: ts.ScriptTarget.ES2022, noLib: true, skipLibCheck: false, noEmit: true, types: [] },
       );
-      const diags = ts.getPreEmitDiagnostics(program).map((d) =>
-        ts.flattenDiagnosticMessageText(d.messageText, ' '),
+      const diags = programDiagnostics(program).map((d) =>
+        ts.flattenDiagnosticMessage(d, ' '),
       );
       expect(diags).toEqual([]);
     } finally {

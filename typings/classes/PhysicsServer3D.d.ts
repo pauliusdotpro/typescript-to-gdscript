@@ -269,7 +269,7 @@ declare interface PhysicsServer3D extends GodotObject {
   /**
    * Returns `true` if a collision would result from moving along a motion vector from a given point in space. {@link PhysicsTestMotionParameters3D} is passed to set motion parameters. {@link PhysicsTestMotionResult3D} can be passed to return additional information.
    */
-  body_test_motion(body: RID, parameters: PhysicsTestMotionParameters3D, result?: PhysicsTestMotionResult3D): boolean;
+  body_test_motion(body: RID, parameters: PhysicsTestMotionParameters3D, result?: PhysicsTestMotionResult3D | null): boolean;
   /**
    * Creates a 3D box shape in the physics server, and returns the {@link RID} that identifies it. Use {@link shape_set_data} to set the box's half-extents.
    */

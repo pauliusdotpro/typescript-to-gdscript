@@ -3,6 +3,7 @@
 
 /** Positional tracker for our spatial entity anchor extension. */
 declare class OpenXRAnchorTracker extends OpenXRSpatialEntityTracker {
+  private __is_OpenXRAnchorTracker: true;
   /** The UUID provided for persistent anchors. */
   uuid: string;
   set_uuid(value: string | NodePath): void;

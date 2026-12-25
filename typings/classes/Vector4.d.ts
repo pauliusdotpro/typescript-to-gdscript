@@ -3,6 +3,7 @@
 
 /** A 4D vector using floating-point coordinates. */
 declare interface Vector4 {
+  readonly [__value_type]: 'Vector4';
   /** The vector's W component. Also accessible by using the index position `[3]`. */
   w: float;
   /** The vector's X component. Also accessible by using the index position `[0]`. */
@@ -134,6 +135,8 @@ declare interface Vector4 {
    * Returns a new vector with each component snapped to the nearest multiple of `step`. This can also be used to round the components to an arbitrary number of decimals.
    */
   snappedf(step: float): Vector4;
+
+  [index: number]: float;
 
   // Operator overloads
   [__ops_ne]: { right: Vector4; ret: boolean };

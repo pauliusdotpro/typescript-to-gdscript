@@ -1,4 +1,4 @@
-import ts from 'typescript';
+import * as ts from '../../typescript/index.ts';
 import type { GodotClassRegistry } from '../../typings/godot-registry.ts';
 import type { DiagnosticsTypeInfo } from '../common/index.ts';
 
@@ -27,7 +27,7 @@ export function isArrayLikeType(
   type: ts.Type,
   checker: ts.TypeChecker,
 ): boolean {
-  const name = (type.getSymbol() ?? type.aliasSymbol)?.getName();
+  const name = (type.getSymbol() ?? type.getAliasSymbol())?.name;
   if (name && ARRAY_TYPE_NAMES.has(name)) return true;
   return !!(checker.isArrayType?.(type) || checker.isTupleType?.(type));
 }
@@ -82,8 +82,8 @@ export function classifyInRhsType(
   diagInfo: DiagnosticsTypeInfo,
 ): string | null {
   // Check symbol name first for allowed/banned types
-  const symbol = type.getSymbol() ?? type.aliasSymbol;
-  const name = symbol?.getName();
+  const symbol = type.getSymbol() ?? type.getAliasSymbol();
+  const name = symbol?.name;
   if (name) {
     // Array, Dictionary support `in` -- allow them
     if (GD_IN_ALLOWED_CONTAINER_TYPES.has(name)) return null;

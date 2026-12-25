@@ -3,6 +3,7 @@
 
 /** A control that displays a texture by keeping its corners intact, but tiling its edges and center. */
 declare class NinePatchRect extends Control {
+  private __is_NinePatchRect: true;
   /** The stretch mode to use for horizontal stretching/tiling. */
   axis_stretch_horizontal: NinePatchRect.AxisStretchMode;
   /** The stretch mode to use for vertical stretching/tiling. */

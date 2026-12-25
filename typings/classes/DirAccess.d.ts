@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** Provides methods for managing directories and their content. */
-declare class DirAccess extends RefCounted {
+declare abstract class DirAccess extends RefCounted {
+  private __is_DirAccess: true;
   /**
    * If `true`, hidden files are included when navigating the directory.
    * Affects {@link list_dir_begin}, {@link get_directories} and {@link get_files}.

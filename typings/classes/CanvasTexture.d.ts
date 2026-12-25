@@ -3,6 +3,7 @@
 
 /** Texture with optional normal and specular maps for use in 2D rendering. */
 declare class CanvasTexture extends Texture2D {
+  private __is_CanvasTexture: true;
   /** The diffuse (color) texture to use. This is the main texture you want to set in most cases. */
   diffuse_texture: Texture2D | null;
   /**

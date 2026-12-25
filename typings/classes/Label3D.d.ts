@@ -3,6 +3,7 @@
 
 /** A node for displaying plain text in 3D space. */
 declare class Label3D extends GeometryInstance3D {
+  private __is_Label3D: true;
   /** Threshold at which antialiasing will be applied on the alpha channel. */
   alpha_antialiasing_edge: float;
   /** The type of alpha antialiasing to apply. */

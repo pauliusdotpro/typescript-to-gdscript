@@ -3,6 +3,7 @@
 
 /** A 3D capsule shape used for physics collision. */
 declare class CapsuleShape3D extends Shape3D {
+  private __is_CapsuleShape3D: true;
   /**
    * The capsule's full height, including the hemispheres.
    * **Note:** The {@link height} of a capsule must be at least twice its {@link radius}. Otherwise, the capsule becomes a sphere. If the {@link height} is less than twice the {@link radius}, the properties adjust to a valid value.

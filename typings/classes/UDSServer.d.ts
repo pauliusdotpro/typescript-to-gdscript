@@ -3,6 +3,7 @@
 
 /** A Unix Domain Socket (UDS) server. */
 declare class UDSServer extends SocketServer {
+  private __is_UDSServer: true;
   /**
    * Listens on the socket at `path`. The socket file will be created at the specified path.
    * **Note:** The socket file must not already exist at the specified path. You may need to remove any existing socket file before calling this method.

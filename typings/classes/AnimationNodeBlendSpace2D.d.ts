@@ -5,6 +5,7 @@
  * A set of {@link AnimationRootNode}s placed on 2D coordinates, crossfading between the three adjacent ones. Used by {@link AnimationTree}.
  */
 declare class AnimationNodeBlendSpace2D extends AnimationRootNode {
+  private __is_AnimationNodeBlendSpace2D: true;
   /**
    * If `true`, the blend space is triangulated automatically. The mesh updates every time you add or remove points with {@link add_blend_point} and {@link remove_blend_point}.
    */
@@ -90,7 +91,7 @@ declare class AnimationNodeBlendSpace2D extends AnimationRootNode {
    */
   set_blend_point_name(point: int, name: string): void;
   /** Changes the {@link AnimationNode} referenced by the point at index `point`. */
-  set_blend_point_node(point: int, node: AnimationRootNode): void;
+  set_blend_point_node(point: int, node: AnimationRootNode | null): void;
   /** Updates the position of the point at index `point` in the blend space. */
   set_blend_point_position(point: int, pos: Vector2 | Vector2i): void;
 

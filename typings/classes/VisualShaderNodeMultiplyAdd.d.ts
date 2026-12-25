@@ -3,6 +3,7 @@
 
 /** Performs a fused multiply-add operation within the visual shader graph. */
 declare class VisualShaderNodeMultiplyAdd extends VisualShaderNode {
+  private __is_VisualShaderNodeMultiplyAdd: true;
   /** A type of operands and returned value. */
   op_type: VisualShaderNodeMultiplyAdd.OpType;
   set_op_type(value: VisualShaderNodeMultiplyAdd.OpType): void;

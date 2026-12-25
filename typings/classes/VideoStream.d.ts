@@ -3,6 +3,7 @@
 
 /** Base resource for video streams. */
 declare class VideoStream extends Resource {
+  private __is_VideoStream: true;
   /**
    * The video file path or URI that this {@link VideoStream} resource handles.
    * For {@link VideoStreamTheora}, this filename should be an Ogg Theora video file with the `.ogv` extension.

@@ -3,6 +3,7 @@
 
 /** A ray in 3D space, used to find the first collision object it intersects. */
 declare class RayCast3D extends Node3D {
+  private __is_RayCast3D: true;
   /** If `true`, collisions with {@link Area3D}s will be reported. */
   collide_with_areas: boolean;
   /** If `true`, collisions with {@link PhysicsBody3D}s will be reported. */

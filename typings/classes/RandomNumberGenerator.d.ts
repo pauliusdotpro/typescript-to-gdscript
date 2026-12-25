@@ -3,6 +3,7 @@
 
 /** Provides methods for generating pseudo-random numbers. */
 declare class RandomNumberGenerator extends RefCounted {
+  private __is_RandomNumberGenerator: true;
   /**
    * Initializes the random number generator state based on the given seed value. A given seed will give a reproducible sequence of pseudo-random numbers.
    * **Note:** The RNG does not have an avalanche effect, and can output similar random streams given similar seeds. Consider using a hash function to improve your seed quality if they're sourced externally.

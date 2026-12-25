@@ -3,6 +3,7 @@
 
 /** Imports an image for use in scripting, with no rendering capabilities. */
 declare class ResourceImporterImage extends ResourceImporter {
+  private __is_ResourceImporterImage: true;
 }
 
 declare namespace ResourceImporterImage {

@@ -20,7 +20,7 @@
  * dependency surface visible.
  */
 
-import ts from 'typescript';
+import * as ts from '../../typescript/index.ts';
 import { gdHeritageText, renamedAwayBaseError } from '../common/gd-names.ts';
 import { isAnonymousClassName } from '../common/index.ts';
 import type { ImportEntry } from './imports.ts';
@@ -34,8 +34,13 @@ import {
   visitAccessorPair,
   visitConstructor,
   visitMethodDeclaration,
-  getDecorators,
 } from './class-members.ts';
+import { emitAnnotations } from './annotations.ts';
+import {
+  emitDeclarationComments,
+  emitTrailingComments,
+} from './member-comments.ts';
+import { isStaticMember } from './own-class-ref.ts';
 
 /**
  * Context values `emitClassHeader` needs from the transformer.
@@ -66,9 +71,7 @@ export function emitClassHeader(
   // as GDScript class-level annotations BEFORE `extends` / `class_name`.
   // Mirror of the GD→TS direction, where root-level annotations above
   // the header are pulled into TS class-decorator position.
-  for (const dec of getDecorators(node, t)) {
-    t.emitter.writeLine(dec, pos.line, pos.col);
-  }
+  emitAnnotations([node], t);
 
   // abstract class -> @abstract annotation before extends/class_name
   const isAbstract = node.modifiers?.some(
@@ -94,7 +97,7 @@ export function emitClassHeader(
   // GD has `class_name G_Foo`). Treating it as a normal identifier
   // keeps the round-trip predictable: whatever TS shows is what the
   // user reads in the .gd file too.
-  const className = node.name?.getText(t.ctx.sourceFile) ?? '';
+  const className = node.name?.getText() ?? '';
   if (className && !isAnonymousClassName(className)) {
     t.emitter.writeLine(`class_name ${className}`, pos.line, pos.col);
   }
@@ -117,7 +120,7 @@ export function emitClassHeader(
       ) {
         hasExtends = true;
         const baseType = clause.types[0]!;
-        const expr = baseType.expression;
+        const expr = ts.getHeritageBase(baseType) as ts.Expression;
         // `extends preload("res://some.gd")` → `extends "res://some.gd"`.
         // GDScript supports a string-literal extends form for extending
         // a script by file path (used for anonymous scripts that don't
@@ -128,18 +131,14 @@ export function emitClassHeader(
           ts.isIdentifier(expr.expression) &&
           expr.expression.text === 'preload' &&
           expr.arguments.length >= 1 &&
-          ts.isStringLiteralLike(expr.arguments[0]!)
+          ts.isStringLiteralLikeNode(expr.arguments[0]!)
         ) {
-          const path = (expr.arguments[0] as ts.StringLiteralLike).text;
+          const path = (expr.arguments[0] as ts.StringLiteralLikeNode).text;
           extendsClause = `extends "${path}"`;
         } else {
           const renamedAway = renamedAwayBaseError(t.ctx.checker, expr);
           if (renamedAway) t.addDiagnostic(expr, 'error', renamedAway);
-          const baseText = gdHeritageText(
-            t.ctx.checker,
-            expr,
-            t.ctx.sourceFile,
-          );
+          const baseText = gdHeritageText(t.ctx.checker, expr);
           const importedAnon = ctx.importMap.get(baseText);
           extendsClause =
             importedAnon && importedAnon.isAnonymous
@@ -193,7 +192,7 @@ export function emitClassHeader(
         t.addDiagnostic(
           member.name,
           'error',
-          `Field/method name "${name}" conflicts with a file-scope declaration that lifts into this class. Rename the field or the file-scope declaration.`,
+          `Field/method name "${name}" conflicts with a file-scope declaration of that name. What the namespace of the class exports becomes a member of the same script. Rename one of them.`,
         );
       }
     }
@@ -238,6 +237,30 @@ export interface EmitClassMembersOpts {
   hasPriorContent?: boolean;
 }
 
+/** A bodyless signature whose implementation is in the class too. */
+function isOverloadSignature(
+  member: ts.ClassElement,
+  cls: ts.ClassDeclaration,
+): boolean {
+  if (ts.isConstructorDeclaration(member)) {
+    return (
+      !member.body &&
+      cls.members.some((m) => ts.isConstructorDeclaration(m) && !!m.body)
+    );
+  }
+  return (
+    ts.isMethodDeclaration(member) &&
+    !member.body &&
+    cls.members.some(
+      (m) =>
+        ts.isMethodDeclaration(m) &&
+        !!m.body &&
+        m.name.getText() === member.name.getText() &&
+        isStaticMember(m) === isStaticMember(member),
+    )
+  );
+}
+
 export function emitClassMembers(
   node: ts.ClassDeclaration,
   t: TransformerDelegate,
@@ -256,8 +279,16 @@ export function emitClassMembers(
     | { kind: 'signal'; node: ts.PropertyDeclaration }
     | { kind: 'enum'; node: ts.PropertyDeclaration }
     | { kind: 'property'; node: ts.PropertyDeclaration }
-    | { kind: 'method'; node: ts.MethodDeclaration }
-    | { kind: 'constructor'; node: ts.ConstructorDeclaration }
+    | {
+        kind: 'method';
+        node: ts.MethodDeclaration;
+        overloads: readonly ts.Node[];
+      }
+    | {
+        kind: 'constructor';
+        node: ts.ConstructorDeclaration;
+        overloads: readonly ts.Node[];
+      }
     | { kind: 'innerClass'; node: ts.PropertyDeclaration }
     | {
         kind: 'accessor';
@@ -268,7 +299,15 @@ export function emitClassMembers(
       };
   const orderedMembers: OrderedMember[] = [];
 
+  // Overload signatures seen since the last implementation. They are types:
+  // the function is the implementation that follows, with its own signature.
+  let overloads: ts.Node[] = [];
+
   for (const member of node.members) {
+    if (isOverloadSignature(member, node)) {
+      overloads.push(member);
+      continue;
+    }
     if (ts.isPropertyDeclaration(member)) {
       if (isSignalProperty(member, t)) {
         orderedMembers.push({ kind: 'signal', node: member });
@@ -283,9 +322,11 @@ export function emitClassMembers(
         orderedMembers.push({ kind: 'property', node: member });
       }
     } else if (ts.isMethodDeclaration(member)) {
-      orderedMembers.push({ kind: 'method', node: member });
+      orderedMembers.push({ kind: 'method', node: member, overloads });
+      overloads = [];
     } else if (ts.isConstructorDeclaration(member)) {
-      orderedMembers.push({ kind: 'constructor', node: member });
+      orderedMembers.push({ kind: 'constructor', node: member, overloads });
+      overloads = [];
     } else if (
       ts.isGetAccessorDeclaration(member) ||
       ts.isSetAccessorDeclaration(member)
@@ -306,7 +347,10 @@ export function emitClassMembers(
         continue;
       }
       const existing = orderedMembers.find(
-        (e) => e.kind === 'accessor' && e.name === name,
+        (e) =>
+          e.kind === 'accessor' &&
+          e.name === name &&
+          isStaticMember(e.node) === isStaticMember(member),
       ) as
         | {
             kind: 'accessor';
@@ -380,54 +424,39 @@ export function emitClassMembers(
 
     lastEmittedTrailingBlank = false;
 
+    if (entry.kind === 'method' || entry.kind === 'constructor') {
+      for (const node of entry.overloads) emitDeclarationComments(t, node);
+    }
+    emitDeclarationComments(t, entry.node, { first: i === 0 });
     switch (entry.kind) {
       case 'signal':
-        t.emitLeadingComments(entry.node);
         visitSignalDeclaration(entry.node, t);
         break;
       case 'enum':
-        t.emitLeadingComments(entry.node);
         visitEnumDeclaration(entry.node, t);
         break;
       case 'property':
-        t.emitLeadingComments(entry.node);
+      case 'innerClass':
         visitPropertyDeclaration(entry.node, t);
-        if (isGdGetsetProp && !isLast) {
-          t.emitter.writeEmptyLine();
-          lastEmittedTrailingBlank = true;
-        }
         break;
       case 'method':
-        t.emitLeadingComments(entry.node);
         visitMethodDeclaration(entry.node, t);
-        if (!isLast) {
-          t.emitter.writeEmptyLine();
-          lastEmittedTrailingBlank = true;
-        }
         break;
       case 'constructor':
-        t.emitLeadingComments(entry.node);
         visitConstructor(entry.node, t);
-        if (!isLast) {
-          t.emitter.writeEmptyLine();
-          lastEmittedTrailingBlank = true;
-        }
-        break;
-      case 'innerClass':
-        t.emitLeadingComments(entry.node);
-        visitPropertyDeclaration(entry.node, t);
-        if (!isLast) {
-          t.emitter.writeEmptyLine();
-          lastEmittedTrailingBlank = true;
-        }
         break;
       case 'accessor':
         visitAccessorPair(entry.name, entry.get, entry.set, t);
-        if (!isLast) {
-          t.emitter.writeEmptyLine();
-          lastEmittedTrailingBlank = true;
-        }
         break;
+    }
+    for (const node of entry.kind === 'accessor'
+      ? [entry.get, entry.set]
+      : [entry.node]) {
+      if (node) emitTrailingComments(t, node, { ownLine: isFunc });
+    }
+    if ((isFunc || entry.kind === 'innerClass') && !isLast) {
+      t.emitter.writeEmptyLine();
+      lastEmittedTrailingBlank = true;
     }
 
     lastWasFunc = isFunc;

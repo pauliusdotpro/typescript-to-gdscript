@@ -3,6 +3,7 @@
 
 /** Represents a key on a keyboard being pressed or released. */
 declare class InputEventKey extends InputEventWithModifiers {
+  private __is_InputEventKey: true;
   /**
    * If `true`, the key was already pressed before this event. An echo event is a repeated key event sent when the user is holding down the key.
    * **Note:** The rate at which echo events are sent is typically around 20 events per second (after holding down the key for roughly half a second). However, the key repeat delay/speed can be changed by the user or disabled entirely in the operating system settings. To ensure your project works correctly on all configurations, do not assume the user has a specific key repeat configuration in your project's behavior.

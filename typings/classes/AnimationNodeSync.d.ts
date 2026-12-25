@@ -3,6 +3,7 @@
 
 /** Base class for {@link AnimationNode}s with multiple input ports that must be synchronized. */
 declare class AnimationNodeSync extends AnimationNode {
+  private __is_AnimationNodeSync: true;
   /**
    * If `false`, the blended animations' frame are stopped when the blend value is `0`.
    * If `true`, forcing the blended animations to advance frame.

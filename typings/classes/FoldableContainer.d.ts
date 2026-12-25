@@ -3,6 +3,7 @@
 
 /** A container that can be expanded/collapsed. */
 declare class FoldableContainer extends Container {
+  private __is_FoldableContainer: true;
   focus_mode: Control.FocusMode;
   /**
    * The {@link FoldableGroup} associated with the container. When multiple {@link FoldableContainer} nodes share the same group, only one of them is allowed to be unfolded.

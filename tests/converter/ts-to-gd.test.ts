@@ -1,7 +1,7 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'bun:test';
 import { convertTsToGd } from '../../src/converter/ts-to-gd/index.js';
 import { createTsProgram } from '../../src/parser/typescript/index.js';
-import ts from 'typescript';
+import * as ts from '../../src/typescript/index.ts';
 import {
   NOISE_CODES,
   collectTsDiagnostics,
@@ -42,9 +42,7 @@ const program = createTsProgram({
 // broken relative path would silently put the suite back in the
 // half-tested state this harness exists to end — with every fixture
 // still green. Fail loudly instead.
-if (
-  !program.getSourceFiles().some((f) => f.fileName.endsWith('/Vector2.d.ts'))
-) {
+if (!program.getSourceFileNames().some((f) => f.endsWith('/Vector2.d.ts'))) {
   throw new Error(
     'Godot typings did not load into the fixture program — check the ' +
       '`include` path in tests/fixtures/ts-to-gd/tsconfig.json. Without ' +
@@ -97,22 +95,22 @@ describe('TS to GD: the fixture program type-checks', () => {
   // files, which the project checker skips — so they are checked here.
   it('type-checks the *.gd.d.ts mirrors', () => {
     const mirrors = program
-      .getSourceFiles()
+      .getSourceFileNames()
       .filter(
-        (sf) =>
-          sf.fileName.endsWith('.gd.d.ts') &&
-          resolve(sf.fileName).startsWith(resolve(FIXTURES_DIR)),
+        (name) =>
+          name.endsWith('.gd.d.ts') &&
+          resolve(name).startsWith(resolve(FIXTURES_DIR)),
       );
     expect(mirrors.length).toBeGreaterThan(0);
-    const errors = mirrors.flatMap((sf) =>
+    const errors = mirrors.flatMap((name) =>
       [
-        ...program.getSyntacticDiagnostics(sf),
-        ...program.getSemanticDiagnostics(sf),
+        ...program.getSyntacticDiagnostics(name),
+        ...program.getSemanticDiagnostics(name),
       ]
         .filter((d) => !NOISE_CODES.has(d.code))
         .map(
           (d) =>
-            `${basename(sf.fileName)}: TS${d.code} ${ts.flattenDiagnosticMessageText(d.messageText, ' ')}`,
+            `${basename(name)}: TS${d.code} ${ts.flattenDiagnosticMessage(d, ' ')}`,
         ),
     );
     expect(errors.join('\n'), 'errors in the mirrors').toBe('');
@@ -187,7 +185,7 @@ describe('TS to GD: Fixture-based tests', () => {
                 `  ${j + contextStart === i ? '>' : ' '} ${j + contextStart + 1}| ${l}`,
             )
             .join('\n');
-          expect.fail(
+          throw new Error(
             `Line ${i + 1} mismatch in ${fixtureName}:\n` +
               `  Expected: ${JSON.stringify(expected)}\n` +
               `  Actual:   ${JSON.stringify(actual)}\n\n` +

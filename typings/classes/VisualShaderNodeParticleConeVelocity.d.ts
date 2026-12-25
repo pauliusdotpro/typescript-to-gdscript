@@ -3,6 +3,7 @@
 
 /** A visual shader node that makes particles move in a cone shape. */
 declare class VisualShaderNodeParticleConeVelocity extends VisualShaderNode {
+  private __is_VisualShaderNodeParticleConeVelocity: true;
 }
 
 declare namespace VisualShaderNodeParticleConeVelocity {

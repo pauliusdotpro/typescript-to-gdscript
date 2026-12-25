@@ -6,6 +6,7 @@
  * @typeParam T - The type of the root node/script. Inferred from `GodotResources` when using `load()`/`preload()`.
  */
 declare class PackedScene<T extends Node = Node> extends Resource {
+  private __is_PackedScene: true;
   /** Returns `true` if the scene file has nodes. */
   can_instantiate(): boolean;
   /** Returns the {@link SceneState} representing the scene file contents. */

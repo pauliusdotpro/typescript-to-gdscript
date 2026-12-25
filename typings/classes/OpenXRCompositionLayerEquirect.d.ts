@@ -3,6 +3,7 @@
 
 /** An OpenXR composition layer that is rendered as an internal slice of a sphere. */
 declare class OpenXRCompositionLayerEquirect extends OpenXRCompositionLayer {
+  private __is_OpenXRCompositionLayerEquirect: true;
   /** The central horizontal angle of the sphere. Used to set the width. */
   central_horizontal_angle: float;
   /** The number of segments to use in the fallback mesh. */

@@ -3,6 +3,7 @@
 
 /** A visual shader node that forces to emit a particle from a sub-emitter. */
 declare class VisualShaderNodeParticleEmit extends VisualShaderNode {
+  private __is_VisualShaderNodeParticleEmit: true;
   /** Flags used to override the properties defined in the sub-emitter's process material. */
   flags: VisualShaderNodeParticleEmit.EmitFlags;
   set_flags(value: VisualShaderNodeParticleEmit.EmitFlags): void;

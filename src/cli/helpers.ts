@@ -10,6 +10,8 @@ import { generateAddonTypings } from '../typings/addons.ts';
 import type { ProjectCache } from '../cache/index.ts';
 import { TSTOGD_MODULES_DIR } from '../external-packages/index.ts';
 import type { TransformDiagnostic } from '../converter/common/index.ts';
+import { DiskCase } from '../output/path-case.ts';
+import { pathKey } from '../utils/path-key.ts';
 
 /**
  * CLI-scoped debug flag. Set once at CLI startup by the `preAction` hook in
@@ -132,9 +134,18 @@ function findGdFilesRecursive(
   return results;
 }
 
+/** An existing file by its name, or whatever the glob pattern matches. */
+function expandPattern(pattern: string): string[] {
+  // A file called `[id].ts` is meant before the pattern it also is.
+  if (existsSync(pattern)) return [resolve(pattern)];
+  return globSync(pattern, { cwd: process.cwd() }).map((m) => resolve(m));
+}
+
 /**
  * Resolve file arguments: if patterns are provided, expand them via glob;
  * otherwise return all files of the given extension in the source directory.
+ * Throws for an argument that names nothing: a typo must not pass for a
+ * conversion that worked.
  */
 export function resolveFiles(
   patterns: string[] | undefined,
@@ -143,25 +154,34 @@ export function resolveFiles(
   rootDir: string,
   ignore: string[],
 ): string[] {
-  if (patterns && patterns.length > 0) {
-    const files: string[] = [];
-    for (const pattern of patterns) {
-      const matches = globSync(pattern, {
-        cwd: process.cwd(),
-      }).map((m: string) => resolve(m));
-      for (const match of matches) {
-        const m = match.replace(/\\/g, '/');
-        if (ext === '.ts' && m.endsWith('.d.ts')) continue;
-        if (m.endsWith(ext) && !shouldIgnore(resolve(m), rootDir, ignore)) {
-          files.push(resolve(m));
-        }
-      }
-    }
-    return files;
+  if (!patterns || patterns.length === 0) {
+    return ext === '.ts'
+      ? findTsFiles(sourceDir, rootDir, ignore)
+      : findGdFiles(sourceDir, rootDir, ignore);
   }
-  return ext === '.ts'
-    ? findTsFiles(sourceDir, rootDir, ignore)
-    : findGdFiles(sourceDir, rootDir, ignore);
+  // As spelled on disk, since the name of the output follows from it.
+  const diskCase = new DiskCase();
+  const files = new Map<string, string>();
+  for (const pattern of patterns) {
+    const found = expandPattern(pattern);
+    if (found.length === 0) throw new Error(`No file matches "${pattern}".`);
+    const usable = found.filter(
+      (file) =>
+        file.endsWith(ext) &&
+        !(ext === '.ts' && file.endsWith('.d.ts')) &&
+        !shouldIgnore(file, rootDir, ignore),
+    );
+    if (usable.length === 0) {
+      throw new Error(
+        `"${pattern}" is no ${ext} file this command works on: ` +
+          'it has another extension, or "exclude" in tstogd.json leaves it out.',
+      );
+    }
+    for (const file of usable) {
+      files.set(pathKey(file), diskCase.spell(file, rootDir));
+    }
+  }
+  return [...files.values()];
 }
 
 /** Generate class typings (globals.d.ts) and scene typings (scene-typings.d.ts) */

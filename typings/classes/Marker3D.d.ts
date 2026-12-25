@@ -3,6 +3,7 @@
 
 /** Generic 3D position hint for editing. */
 declare class Marker3D extends Node3D {
+  private __is_Marker3D: true;
   /** Size of the gizmo cross that appears in the editor. */
   gizmo_extents: float;
   set_gizmo_extents(value: float): void;

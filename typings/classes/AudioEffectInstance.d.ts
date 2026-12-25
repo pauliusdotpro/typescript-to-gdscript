@@ -3,6 +3,7 @@
 
 /** Manipulates the audio it receives for a given effect. */
 declare class AudioEffectInstance extends RefCounted {
+  private __is_AudioEffectInstance: true;
   /**
    * Called by the {@link AudioServer} to process this effect. When {@link _process_silence} is not overridden or it returns `false`, this method is called only when the bus is active.
    * **Note:** It is not useful to override this method in GDScript or C#. Only GDExtension can take advantage of it.

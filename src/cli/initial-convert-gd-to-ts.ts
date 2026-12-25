@@ -94,6 +94,8 @@ export function registerInitialConvertGdToTsCommand(program: Command): void {
       const convertedFiles: Array<{ tsPath: string; gdPath: string }> = [];
 
       let hasErrors = false;
+      // Files left out because of a conversion error, listed at the end.
+      const unconvertedFiles: string[] = [];
       // Tracks `.ts` outputs we skipped because they already exist on
       // disk and the user did NOT pass `--force`. Reported as errors at
       // the end of the run so the initial-migration command can never
@@ -130,6 +132,8 @@ export function registerInitialConvertGdToTsCommand(program: Command): void {
           projectSources,
           signalHandlers,
           unsafeUseAny: !!opts.unsafeUseAny,
+          markInferredTypes: true,
+          rootDir: cfg.rootDir,
         });
 
         // Collect diagnostics for summary at end
@@ -147,7 +151,10 @@ export function registerInitialConvertGdToTsCommand(program: Command): void {
 
         if (result.diagnostics.some((d) => d.severity === 'error')) {
           hasErrors = true;
-          if (!opts.emitOnError) continue;
+          if (!opts.emitOnError) {
+            unconvertedFiles.push(filePath);
+            continue;
+          }
         }
 
         mkdirSync(dirname(outputPath), { recursive: true });
@@ -185,6 +192,11 @@ export function registerInitialConvertGdToTsCommand(program: Command): void {
           registry,
           unsafeUseAny: !!opts.unsafeUseAny,
         });
+        for (const d of helperResult.diagnostics) {
+          collectedErrors.push(
+            `[WARN] ${d.file}:${d.line}:${d.column} - ${d.message}`,
+          );
+        }
         if (helperResult.fixedFiles.length > 0) {
           debugLog(
             `TS helpers: patched ${helperResult.fixedFiles.length} file(s)`,
@@ -198,6 +210,18 @@ export function registerInitialConvertGdToTsCommand(program: Command): void {
         for (const msg of collectedErrors) {
           console.error(msg);
         }
+      }
+
+      if (unconvertedFiles.length > 0) {
+        console.error('');
+        console.error(
+          `[ERROR] Not converted, because of the errors above: ${unconvertedFiles.length} file(s)`,
+        );
+        for (const f of unconvertedFiles)
+          console.error(`  ${relative(process.cwd(), f)}`);
+        console.error(
+          'Pass --emit-on-error to write them anyway, with the errors as comments in place.',
+        );
       }
 
       // Surface skipped-existing files as a single block at the end so

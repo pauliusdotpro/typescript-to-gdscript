@@ -1,11 +1,20 @@
 import type { TransformDiagnostic } from '../common/index.ts';
 import type { GodotClassRegistry } from '../../typings/godot-registry.ts';
+import { pathKey } from '../../utils/path-key.ts';
+import type { ClassScope } from './class-scope.ts';
+import type { CommentTracker } from './comments.ts';
 
 /** Lightweight class info extracted from a GD source file */
 export interface UserClassInfo {
   name: string;
   extends: string;
   members: Set<string>;
+  /** The {@link members} that belong to the class: reached as `Name.member`. */
+  staticMembers: Set<string>;
+  /** The enums among {@link staticMembers}. */
+  enumNames: Set<string>;
+  /** Enums of its inner classes, by their dotted name (`Inner.Mode`). */
+  nestedEnums: Set<string>;
   /** Known types of member variables (for gd.ops detection across inheritance) */
   memberTypes: Map<string, string>;
   /**
@@ -63,6 +72,16 @@ export interface GdToTsContext {
    * while still widening reference-typed inner-class parameters.
    */
   classEnumNames: Set<string>;
+  /** The class being emitted, with the ones around it; null outside any. */
+  scope: ClassScope | null;
+  /** True while emitting the paired `namespace`, where lifted names are bare. */
+  inNamespace: boolean;
+  /** Every `#` comment of the file, and whether it has been emitted. */
+  comments: CommentTracker;
+  /** The project folder, `res://`; needed to resolve relative paths. */
+  rootDir: string | undefined;
+  /** Leave a marker on a `:=` whose type the emitter can't tell. */
+  markInferredTypes: boolean;
   /** Use `any` instead of `unknown` as the fallback for unresolvable types */
   unsafeUseAny: boolean;
   /**
@@ -90,19 +109,6 @@ export function buildGlobalEnumMap(
 }
 
 /**
- * Check if a name is a global function/constructor/class (not a class member).
- * In GDScript, bare identifiers that are not local, not global, and not class names
- * must be class members (self properties/methods).
- */
-export function isGlobalName(name: string, ctx: GdToTsContext): boolean {
-  return (
-    ctx.registry.isGlobal(name) ||
-    ctx.registry.hasClass(name) ||
-    ctx.userClasses.has(name)
-  );
-}
-
-/**
  * The class a GDScript class extends: its `extends`, or `RefCounted`, the
  * base Godot gives a class that names none. Both the emitted TS `extends`
  * and the inherited-member lookup use it, so a bare `get_reference_count()`
@@ -121,30 +127,51 @@ export function resolveAllInheritedMembers(
   registry: GodotClassRegistry,
 ): Set<string> {
   const allMembers = new Set<string>();
-  let current: string | null = extendsClass;
-  const visited = new Set<string>();
-
-  while (current && !visited.has(current)) {
-    visited.add(current);
-
-    // Check Godot registry first
-    if (registry.hasClass(current)) {
-      const inherited = registry.getAllMembers(current);
-      for (const name of inherited) allMembers.add(name);
-      break; // Registry already walks the full Godot chain
-    }
-
-    // Check user classes
-    const userClass = userClasses.get(current);
-    if (userClass) {
-      for (const name of userClass.members) allMembers.add(name);
-      current = implicitBase(userClass.extends);
-    } else {
-      break;
-    }
+  let engineBase = extendsClass;
+  for (const cls of scriptAncestors(extendsClass, userClasses)) {
+    for (const name of cls.members) allMembers.add(name);
+    engineBase = implicitBase(cls.extends);
   }
-
+  // The registry walks the rest of the chain itself.
+  if (registry.hasClass(engineBase)) {
+    for (const name of registry.getAllMembers(engineBase)) allMembers.add(name);
+  }
   return allMembers;
+}
+
+/** A script class by its name, or by its path (`extends "res://a.gd"`). */
+function findScriptClass(
+  target: string,
+  userClasses: Map<string, UserClassInfo>,
+): UserClassInfo | undefined {
+  const [, scheme, path] = /^["'](res:\/)?(.*)["']$/.exec(target) ?? [];
+  if (!path) return userClasses.get(target);
+  // The project folder isn't known here, so `res://a/b.gd` is any `…/a/b.gd`.
+  const key = scheme ? path : pathKey(path);
+  for (const cls of userClasses.values()) {
+    if (!cls.filePath) continue;
+    const file = scheme
+      ? cls.filePath.replace(/\\/g, '/')
+      : pathKey(cls.filePath);
+    if (scheme ? file.endsWith(key) : file === key) return cls;
+  }
+  return undefined;
+}
+
+/** The script classes from `className` upwards, the nearest first. */
+export function* scriptAncestors(
+  className: string,
+  userClasses: Map<string, UserClassInfo>,
+): Generator<UserClassInfo> {
+  const visited = new Set<string>();
+  let current = className;
+  while (!visited.has(current)) {
+    visited.add(current);
+    const cls = findScriptClass(current, userClasses);
+    if (!cls) return;
+    yield cls;
+    current = implicitBase(cls.extends);
+  }
 }
 
 /**
@@ -156,16 +183,9 @@ export function resolveInheritedMemberTypes(
   userClasses: Map<string, UserClassInfo>,
   target: Map<string, string>,
 ): void {
-  let current: string | null = extendsClass;
-  const visited = new Set<string>();
-
-  while (current && !visited.has(current)) {
-    visited.add(current);
-    const userClass = userClasses.get(current);
-    if (!userClass) break;
-    for (const [name, type] of userClass.memberTypes) {
+  for (const cls of scriptAncestors(extendsClass, userClasses)) {
+    for (const [name, type] of cls.memberTypes) {
       if (!target.has(name)) target.set(name, type);
     }
-    current = userClass.extends || null;
   }
 }

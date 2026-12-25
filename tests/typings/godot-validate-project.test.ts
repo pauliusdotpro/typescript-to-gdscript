@@ -7,7 +7,7 @@
  * Windows shows even in `--headless` mode.
  */
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'fs';
 import { basename, join, normalize, resolve } from 'path';
 import { tmpdir } from 'os';

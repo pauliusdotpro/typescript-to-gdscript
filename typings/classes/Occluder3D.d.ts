@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** Occluder shape resource for use with occlusion culling in {@link OccluderInstance3D}. */
-declare class Occluder3D extends Resource {
+declare abstract class Occluder3D extends Resource {
+  private __is_Occluder3D: true;
   /** Returns the occluder shape's vertex indices. */
   get_indices(): PackedInt32Array;
   /** Returns the occluder shape's vertex positions. */

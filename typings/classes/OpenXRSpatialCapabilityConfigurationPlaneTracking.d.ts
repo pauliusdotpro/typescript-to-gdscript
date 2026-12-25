@@ -3,6 +3,7 @@
 
 /** Configuration header for plane tracking. */
 declare class OpenXRSpatialCapabilityConfigurationPlaneTracking extends OpenXRSpatialCapabilityConfigurationBaseHeader {
+  private __is_OpenXRSpatialCapabilityConfigurationPlaneTracking: true;
   /**
    * Returns the components enabled by this configuration.
    * **Note:** Only valid after this configuration was used to create a spatial context.

@@ -3,6 +3,7 @@
 
 /** Helper class to implement a UDP server. */
 declare class UDPServer extends RefCounted {
+  private __is_UDPServer: true;
   /**
    * Define the maximum number of pending connections, during {@link poll}, any new pending connection exceeding that value will be automatically dropped. Setting this value to `0` effectively prevents any new pending connection to be accepted (e.g. when all your players have connected).
    */

@@ -3,6 +3,7 @@
 
 /** Holds collision data from the movement of a {@link PhysicsBody3D}. */
 declare class KinematicCollision3D extends RefCounted {
+  private __is_KinematicCollision3D: true;
   /**
    * Returns the collision angle according to `up_direction`, which is {@link Vector3.UP} by default. This value is always positive.
    */

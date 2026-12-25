@@ -3,6 +3,7 @@
 
 /** A resource used for styling/skinning {@link Control}s and {@link Window}s. */
 declare class Theme extends Resource {
+  private __is_Theme: true;
   /**
    * The default base scale factor of this theme resource. Used by some controls to scale their visual properties based on the global scale factor. If this value is set to `0.0`, the global scale factor is used (see {@link ThemeDB.fallback_base_scale}).
    * Use {@link has_default_base_scale} to check if this value is valid.
@@ -318,7 +319,7 @@ declare class Theme extends Resource {
   /**
    * Creates or changes the value of the {@link Font} property defined by `name` and `theme_type`. Use {@link clear_font} to remove the property.
    */
-  set_font(name: string, theme_type: string, font: Font): void;
+  set_font(name: string, theme_type: string, font: Font | null): void;
   /**
    * Creates or changes the value of the font size property defined by `name` and `theme_type`. Use {@link clear_font_size} to remove the property.
    */
@@ -326,15 +327,15 @@ declare class Theme extends Resource {
   /**
    * Creates or changes the value of the icon property defined by `name` and `theme_type`. Use {@link clear_icon} to remove the property.
    */
-  set_icon(name: string, theme_type: string, texture: Texture2D): void;
+  set_icon(name: string, theme_type: string, texture: Texture2D | null): void;
   /**
    * Creates or changes the value of the sound property defined by `name` and `theme_type`. Use {@link clear_sound} to remove the property.
    */
-  set_sound(name: string, theme_type: string, sound: AudioStream): void;
+  set_sound(name: string, theme_type: string, sound: AudioStream | null): void;
   /**
    * Creates or changes the value of the {@link StyleBox} property defined by `name` and `theme_type`. Use {@link clear_stylebox} to remove the property.
    */
-  set_stylebox(name: string, theme_type: string, texture: StyleBox): void;
+  set_stylebox(name: string, theme_type: string, texture: StyleBox | null): void;
   /**
    * Creates or changes the value of the theme property of `data_type` defined by `name` and `theme_type`. Use {@link clear_theme_item} to remove the property.
    * Fails if the `value` type is not accepted by `data_type`.

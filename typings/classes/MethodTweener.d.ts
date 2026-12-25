@@ -3,6 +3,7 @@
 
 /** Interpolates an abstract value and supplies it to a method called over time. */
 declare class MethodTweener extends Tweener {
+  private __is_MethodTweener: true;
   /**
    * Sets the time in seconds after which the {@link MethodTweener} will start interpolating. By default there's no delay.
    */

@@ -3,6 +3,7 @@
 
 /** A 2D texture that creates a pattern with colors obtained from a {@link Gradient}. */
 declare class GradientTexture2D extends Texture2D {
+  private __is_GradientTexture2D: true;
   /** The gradient's fill type. */
   fill: GradientTexture2D.Fill;
   /** The initial offset used to fill the texture specified in UV coordinates. */

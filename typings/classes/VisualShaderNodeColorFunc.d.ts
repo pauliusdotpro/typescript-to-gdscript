@@ -3,6 +3,7 @@
 
 /** A {@link Color} function to be used within the visual shader graph. */
 declare class VisualShaderNodeColorFunc extends VisualShaderNode {
+  private __is_VisualShaderNodeColorFunc: true;
   /** A function to be applied to the input color. */
   function: VisualShaderNodeColorFunc.Function;
   set_function(value: VisualShaderNodeColorFunc.Function): void;

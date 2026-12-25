@@ -3,6 +3,7 @@
 
 /** A 2D polygon. */
 declare class Polygon2D extends Node2D {
+  private __is_Polygon2D: true;
   /** If `true`, polygon edges will be anti-aliased. */
   antialiased: boolean;
   /**
@@ -22,7 +23,8 @@ declare class Polygon2D extends Node2D {
   /** The offset applied to each vertex. */
   offset: Vector2;
   /** The polygon's list of vertices. The final point will be connected to the first. */
-  polygon: PackedVector2Array;
+  get polygon(): PackedVector2Array;
+  set polygon(value: PackedVector2Array | Array<Vector2>);
   /**
    * The list of polygons, in case more than one is being represented. Every individual polygon is stored as a {@link PackedInt32Array} where each [int] is an index to a point in {@link polygon}. If empty, this property will be ignored, and the resulting single polygon will be composed of all points in {@link polygon}, using the order they are stored in.
    */
@@ -46,11 +48,15 @@ declare class Polygon2D extends Node2D {
   /**
    * Texture coordinates for each vertex of the polygon. There should be one UV value per polygon vertex. If there are fewer, undefined vertices will use `Vector2(0, 0)`.
    */
-  uv: PackedVector2Array;
+  get uv(): PackedVector2Array;
+  set uv(value: PackedVector2Array | Array<Vector2>);
   /**
    * Color for each vertex. Colors are interpolated between vertices, resulting in smooth gradients. There should be one per polygon vertex. If there are fewer, undefined vertices will use {@link color}.
    */
-  vertex_colors: PackedColorArray;
+  get vertex_colors(): PackedColorArray;
+  set vertex_colors(value: PackedColorArray | Array<Color>);
+  /** An internal property, not documented by Godot. */
+  bones: Array<unknown>;
   set_antialiased(value: boolean): void;
   get_antialiased(): boolean;
   set_color(value: Color): void;

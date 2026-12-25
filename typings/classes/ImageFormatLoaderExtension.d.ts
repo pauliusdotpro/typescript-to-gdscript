@@ -5,6 +5,7 @@
  * Base class for creating {@link ImageFormatLoader} extensions (adding support for extra image formats).
  */
 declare class ImageFormatLoaderExtension extends ImageFormatLoader {
+  private __is_ImageFormatLoaderExtension: true;
   /**
    * Returns the list of file extensions for this image format. Files with the given extensions will be treated as image file and loaded using this class.
    */

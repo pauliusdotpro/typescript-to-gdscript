@@ -3,6 +3,7 @@
 
 /** Array of 2-dimensional textures, optionally compressed. */
 declare class CompressedTexture2DArray extends CompressedTextureLayered {
+  private __is_CompressedTexture2DArray: true;
 }
 
 declare namespace CompressedTexture2DArray {

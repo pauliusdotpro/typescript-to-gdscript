@@ -1,4 +1,4 @@
-import ts from 'typescript';
+import * as ts from '../../typescript/index.ts';
 
 import type { GodotClassRegistry } from '../../typings/godot-registry.ts';
 import type { ResolvedExternalPackage } from '../../external-packages/index.ts';
@@ -151,7 +151,7 @@ export function escapeUnderscoreClassName(gdClassName: string): string {
  * - `error` — conversion failure (invalid/unsupported syntax). Blocks .gd
  *   output (unless `--emit-on-error`). Blocks Godot validation.
  * - `type-error` — semantic/type issue, but GD emission produced valid output.
- *   .gd IS written. Counted as an error by `convert`/`watch` and the ts-plugin.
+ *   .gd IS written. Counted as an error by `convert`/`watch` and the language server.
  *   Godot validation still runs.
  * - `warning` — non-blocking advisory. Shown as WARN everywhere.
  * - `info` — debug-level; filtered out in most consumers.
@@ -169,19 +169,10 @@ export interface TransformDiagnostic {
    * index (TypeScript `getLineAndCharacterOfPosition`, tree-sitter
    * `startPosition.column`) MUST add `+1` before storing here.
    * Consumers that need a 0-based offset (e.g. TypeScript
-   * `getPositionOfLineAndCharacter` in the ts-plugin) subtract `1`
+   * `getPositionOfLineAndCharacter`) subtract `1`
    * on the way out.
    */
   column: number;
-}
-
-/**
- * True for severities that should surface as lint / ts-plugin errors (exit code 1 for CLI lint, red squiggle in the IDE).
- * Both `error` and `type-error` are user-facing errors; only `error` blocks
- * emission/Godot validation. Use {@link isConversionErrorSeverity} for that.
- */
-export function isReportableErrorSeverity(sev: DiagnosticSeverity): boolean {
-  return sev === 'error' || sev === 'type-error';
 }
 
 /**
@@ -205,17 +196,17 @@ export interface TransformResult {
 /**
  * Checks if a TypeScript type is the `int` alias.
  */
-export function isIntType(type: ts.Type, checker: ts.TypeChecker): boolean {
-  const symbol = type.getSymbol() ?? type.aliasSymbol;
-  return symbol?.getName() === 'int';
+export function isIntType(type: ts.Type, _checker: ts.TypeChecker): boolean {
+  const symbol = type.getSymbol() ?? type.getAliasSymbol();
+  return symbol?.name === 'int';
 }
 
 /**
  * Checks if a TypeScript type is the `float` alias.
  */
-export function isFloatType(type: ts.Type, checker: ts.TypeChecker): boolean {
-  const symbol = type.getSymbol() ?? type.aliasSymbol;
-  return symbol?.getName() === 'float';
+export function isFloatType(type: ts.Type, _checker: ts.TypeChecker): boolean {
+  const symbol = type.getSymbol() ?? type.getAliasSymbol();
+  return symbol?.name === 'float';
 }
 
 /**
@@ -238,23 +229,23 @@ export function tsTypeToGdType(
   if (isFloatType(type, checker)) return 'float';
 
   // number -> float
-  if (type.getFlags() & ts.TypeFlags.Number) return 'float';
+  if (type.flags & ts.TypeFlags.Number) return 'float';
 
   // string
-  if (type.getFlags() & ts.TypeFlags.String) return 'String';
+  if (type.flags & ts.TypeFlags.String) return 'String';
 
   // boolean
-  if (type.getFlags() & ts.TypeFlags.Boolean) return 'bool';
+  if (type.flags & ts.TypeFlags.Boolean) return 'bool';
 
   // void
-  if (type.getFlags() & ts.TypeFlags.Void) return 'void';
+  if (type.flags & ts.TypeFlags.Void) return 'void';
 
   // null
-  if (type.getFlags() & ts.TypeFlags.Null) return 'null';
+  if (type.flags & ts.TypeFlags.Null) return 'null';
 
   // Array<T> -> Array[T]
   if (checker.isArrayType(type)) {
-    const typeArgs = (type as ts.TypeReference).typeArguments;
+    const typeArgs = checker.getTypeArguments(type as ts.TypeReference);
     if (typeArgs && typeArgs.length > 0) {
       const elementType = tsTypeToGdType(typeArgs[0]!, checker);
       return elementType ? `Array[${elementType}]` : 'Array';
@@ -264,17 +255,17 @@ export function tsTypeToGdType(
 
   // Function/callable types
   if (
-    type.getCallSignatures().length > 0 &&
-    !type.getConstructSignatures().length
+    ts.getCallSignatures(type).length > 0 &&
+    !ts.getConstructSignatures(type).length
   ) {
     const symbol = type.getSymbol();
-    if (!symbol || symbol.getName() === '__type') return 'Callable';
+    if (!symbol || symbol.name === '__type') return 'Callable';
   }
 
   // Class types
   const symbol = type.getSymbol();
   if (symbol) {
-    const name = symbol.getName();
+    const name = symbol.name;
     // Skip TSOnly wrapped types
     if (name === 'TSOnly') return null;
     // Dictionary
@@ -283,7 +274,7 @@ export function tsTypeToGdType(
   }
 
   // Union/intersection types -> omit (unsupported in GDScript)
-  if (type.isUnion() || type.isIntersection()) return null;
+  if (type.isUnionType() || type.isIntersectionType()) return null;
 
   return null;
 }
@@ -294,7 +285,6 @@ export function tsTypeToGdType(
 export function tsTypeNodeToGdType(
   typeNode: ts.TypeNode | undefined,
   checker: ts.TypeChecker,
-  sourceFile: ts.SourceFile,
   className?: string,
   registry?: GodotClassRegistry,
 ): string | null {
@@ -302,7 +292,7 @@ export function tsTypeNodeToGdType(
 
   // Check for literal type names like `int` and `float`
   if (ts.isTypeReferenceNode(typeNode)) {
-    let name = typeNode.typeName.getText(sourceFile);
+    let name = typeNode.typeName.getText();
     // Strip own class name prefix: `MyClass.State` → `State`. Same for
     // anonymous classes (`_FilenameClass.State` → `State`).
     if (className && name.startsWith(className + '.')) {
@@ -314,12 +304,11 @@ export function tsTypeNodeToGdType(
     if (name === 'gd.AnyArity') return 'Callable';
     // `Promise<T>` is a TS-only async wrapper. GDScript's `await` resumes with
     // the raw value, so for type purposes `Promise<T>` ≡ `T`. Unwrap and recurse.
-    // `Promise` (no arg) and `Promise<void>` degrade to no return type.
+    // A coroutine may return `void` as well; a bare `Promise` says nothing.
     if (name === 'Promise') {
       const arg = typeNode.typeArguments?.[0];
       if (!arg) return null;
-      if (arg.kind === ts.SyntaxKind.VoidKeyword) return null;
-      return tsTypeNodeToGdType(arg, checker, sourceFile, className, registry);
+      return tsTypeNodeToGdType(arg, checker, className, registry);
     }
     const gdType =
       classifyTypeReferenceName(typeNode, name, checker, registry) ??
@@ -327,14 +316,14 @@ export function tsTypeNodeToGdType(
     // `Array<T>` is the type `T[]` spells, so both take the typed-array
     // path. Checked on the classified name, so a user's own `Array` keeps
     // whatever the classifier said.
-    if (gdType === 'Array' && typeNode.typeArguments?.length === 1) {
-      return typedArrayGdType(
-        typeNode.typeArguments[0]!,
-        checker,
-        sourceFile,
-        className,
-        registry,
-      );
+    const args = typeNode.typeArguments?.map((arg) =>
+      tsTypeNodeToGdType(arg, checker, className, registry),
+    );
+    if (gdType === 'Array' && args?.length === 1) {
+      return typedArrayGdType(args[0]!);
+    }
+    if (gdType === 'Dictionary' && args?.length === 2) {
+      return typedDictionaryGdType(args[0]!, args[1]!);
     }
     return gdType;
   }
@@ -353,11 +342,7 @@ export function tsTypeNodeToGdType(
   // Array type: T[] -> Array[T]
   if (ts.isArrayTypeNode(typeNode)) {
     return typedArrayGdType(
-      typeNode.elementType,
-      checker,
-      sourceFile,
-      className,
-      registry,
+      tsTypeNodeToGdType(typeNode.elementType, checker, className, registry),
     );
   }
 
@@ -380,13 +365,7 @@ export function tsTypeNodeToGdType(
     if (base) return base;
     const nonNull = typeNode.types.filter((t) => !isNullLiteralTypeNode(t));
     if (nonNull.length === 1 && nonNull.length !== typeNode.types.length) {
-      return nullableGdType(
-        nonNull[0],
-        checker,
-        sourceFile,
-        className,
-        registry,
-      );
+      return nullableGdType(nonNull[0], checker, className, registry);
     }
     return null;
   }
@@ -409,18 +388,11 @@ export function tsTypeNodeToGdType(
 export function nullableGdType(
   typeNode: ts.TypeNode | undefined,
   checker: ts.TypeChecker,
-  sourceFile: ts.SourceFile,
   className?: string,
   registry?: GodotClassRegistry,
 ): string | null {
   if (!typeNode) return null;
-  const gdType = tsTypeNodeToGdType(
-    typeNode,
-    checker,
-    sourceFile,
-    className,
-    registry,
-  );
+  const gdType = tsTypeNodeToGdType(typeNode, checker, className, registry);
   if (!gdType || !registry) return null;
   // A parameter may already spell `T | null` when its default is null.
   // Inspect T itself so a qualified inner class keeps its class symbol.
@@ -430,32 +402,32 @@ export function nullableGdType(
   if (type.flags & ts.TypeFlags.EnumLike) return null;
   // A dotted name is an inner class or an enum, which only the checker tells.
   const isReference = gdType.includes('.')
-    ? !!((type.symbol?.flags ?? 0) & ts.SymbolFlags.Class)
+    ? !!((type.getSymbol()?.flags ?? 0) & ts.SymbolFlags.Class)
     : isReferenceType(gdType, registry);
   return isReference ? gdType : null;
 }
 
-/**
- * `Array[T]` for an element type GDScript can name, else a plain `Array`.
- * GDScript has no nested typed collections, so an array of arrays stops at
- * `Array[Array]`.
- */
-function typedArrayGdType(
-  element: ts.TypeNode,
-  checker: ts.TypeChecker,
-  sourceFile: ts.SourceFile,
-  className?: string,
-  registry?: GodotClassRegistry,
+/** `Array[T]` for an element type GDScript can name, else a plain `Array`. */
+export function typedArrayGdType(element: string | null): string {
+  return element ? `Array[${collectionElement(element)}]` : 'Array';
+}
+
+/** `Dictionary[K, V]` when GDScript can name both, else a plain `Dictionary`. */
+export function typedDictionaryGdType(
+  key: string | null,
+  value: string | null,
 ): string {
-  const elementType = tsTypeNodeToGdType(
-    element,
-    checker,
-    sourceFile,
-    className,
-    registry,
-  );
-  if (!elementType) return 'Array';
-  return `Array[${elementType.startsWith('Array[') ? 'Array' : elementType}]`;
+  return key && value
+    ? `Dictionary[${collectionElement(key)}, ${collectionElement(value)}]`
+    : 'Dictionary';
+}
+
+/**
+ * The type of a collection's elements. GDScript has no nested typed
+ * collections, so an array of arrays stops at `Array[Array]`.
+ */
+function collectionElement(type: string): string {
+  return type.replace(/^(Array|Dictionary)\[.*/, '$1');
 }
 
 /**
@@ -466,7 +438,7 @@ function typedArrayGdType(
  * float, and a string enum is an enum, not a String.
  */
 function literalBaseGdType(type: ts.Type): 'String' | 'bool' | null {
-  const parts = type.isUnion() ? type.types : [type];
+  const parts = type.isUnionType() ? type.getTypes() : [type];
   const all = (flag: ts.TypeFlags) =>
     parts.every((t) => t.flags & flag && !(t.flags & ts.TypeFlags.EnumLike));
   if (all(ts.TypeFlags.StringLike)) return 'String';

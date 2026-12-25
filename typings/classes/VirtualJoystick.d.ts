@@ -3,6 +3,7 @@
 
 /** A virtual joystick control for touchscreen devices. */
 declare class VirtualJoystick extends Control {
+  private __is_VirtualJoystick: true;
   /** The action to trigger when the joystick is moved down. */
   action_down: string;
   /** The action to trigger when the joystick is moved left. */

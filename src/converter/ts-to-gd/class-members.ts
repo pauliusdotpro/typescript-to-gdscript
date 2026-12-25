@@ -1,13 +1,22 @@
 /**
  * Class member visitors for TS→GD conversion.
  * Handles signals, enums, properties, accessor pairs, gd.getset(),
- * inner classes, constructors, methods, and decorators.
+ * inner classes, constructors, and methods.
  */
-import ts from 'typescript';
+import * as ts from '../../typescript/index.ts';
 import { nullableGdType, tsTypeNodeToGdType } from '../common/index.ts';
+import { isRenamedAwayClassName } from '../common/gd-names.ts';
 import type { TransformerDelegate } from './transformer-types.ts';
 import { visitGdGetsetProperty } from './gd-getset.ts';
 import { GENERATOR_ERROR } from './lambda.ts';
+import { isAccessorMember, setterParameterName } from './accessor-field.ts';
+import { emitAnnotations, needsVariantForExport } from './annotations.ts';
+import { emitDeclarationComments } from './member-comments.ts';
+import { emitFunctionEnd, writtenReturn } from './function-end.ts';
+import { inferredFloat } from './float-slot.ts';
+import { reportScriptMemberName } from './script-member-name.ts';
+import { provenDictionaryType } from './typed-dictionary.ts';
+import { getEnclosingClass, isStaticMember } from './own-class-ref.ts';
 
 // ── Signals ──────────────────────────────────────────────────
 
@@ -24,8 +33,9 @@ export function visitSignalDeclaration(
   t: TransformerDelegate,
 ): void {
   const pos = t.getLineAndCol(node);
-  const name = node.name.getText(t.ctx.sourceFile);
+  const name = node.name.getText();
   const params = extractSignalParams(node, t);
+  emitAnnotations([node], t);
   if (params.length > 0) {
     // GD permits untyped signal params (`signal foo(arg)`) — omit the `:
     // Variant` annotation when the TS type doesn't map to anything useful.
@@ -63,7 +73,6 @@ function extractSignalParams(
     const gdType = tsTypeNodeToGdType(
       typeNode,
       t.ctx.checker,
-      t.ctx.sourceFile,
       t.currentClassName,
       t.ctx.registry,
     );
@@ -89,16 +98,15 @@ export function visitEnumDeclaration(
   t: TransformerDelegate,
 ): void {
   // The legacy `static X = gd.enum(...)` form is no longer supported.
-  // Use a native TS `enum X { ... }` declaration at file scope —
-  // it lifts into the script class as a GDScript `enum` via the
-  // file-scope-decl pipeline (Phase 1).
-  const name = node.name.getText(t.ctx.sourceFile);
+  // A native TS `enum X { ... }` in the paired namespace becomes a
+  // GDScript `enum` of the script class (`file-scope.ts`).
+  const name = node.name.getText();
   t.addDiagnostic(
     node,
     'error',
     `'static ${name} = gd.enum(...)' is no longer supported. ` +
-      `Use a native TS \`enum ${toPascalCase(name)} { ... }\` at file scope ` +
-      `(outside the script class) — it lifts into the GDScript class as an enum.`,
+      `Declare it in the namespace of the script class: ` +
+      `\`export namespace ScriptClass { export enum ${toPascalCase(name)} { ... } }\`.`,
   );
 }
 
@@ -109,20 +117,25 @@ export function visitPropertyDeclaration(
   t: TransformerDelegate,
 ): void {
   const pos = t.getLineAndCol(node);
-  const name = node.name.getText(t.ctx.sourceFile);
+  const name = node.name.getText();
 
   // Inner class via the legacy `static X = class { ... }` form is no
-  // longer supported. Use a file-scope `class X { ... }` declaration
-  // instead — it lifts into the script class as an inner class via
-  // the file-scope-decl pipeline (Phase 1).
+  // longer supported. A class in the paired namespace becomes an inner
+  // class of the script (`file-scope.ts`).
   if (node.initializer && ts.isClassExpression(node.initializer)) {
     t.addDiagnostic(
       node,
       'error',
       `Inline 'static ${name} = class { ... }' is no longer supported. ` +
-        `Move the class to file scope: \`class ${name} { ... }\` outside the script class.`,
+        `Declare the class in the namespace of the script class: ` +
+        `\`export namespace ScriptClass { export class ${name} { ... } }\`.`,
     );
     return;
+  }
+
+  reportPropertyOverride(name, node, t);
+  if (isStaticMember(node) && ts.isIdentifier(node.name)) {
+    reportScriptMemberName(t, node.name);
   }
 
   // gd.getset
@@ -131,14 +144,8 @@ export function visitPropertyDeclaration(
     return;
   }
 
-  const decorators = getDecorators(node, t);
-  for (const dec of decorators) {
-    t.emitter.writeLine(dec, pos.line, pos.col);
-  }
+  const annotations = emitAnnotations([node], t);
 
-  const isStatic = node.modifiers?.some(
-    (m) => m.kind === ts.SyntaxKind.StaticKeyword,
-  );
   // `readonly` is a TS-only contract — the compiler enforces no
   // reassignment, but on the GD side it emits a plain `var` (or
   // `static var` when paired with `static`). Class-level constants
@@ -152,19 +159,21 @@ export function visitPropertyDeclaration(
   const typeArgs = [
     node.type,
     t.ctx.checker,
-    t.ctx.sourceFile,
     t.currentClassName,
     t.ctx.registry,
   ] as const;
   let gdType = tsTypeNodeToGdType(...typeArgs);
-  if (node.questionToken && gdType && gdType !== 'Variant') {
+  if (ts.isOptionalProperty(node) && gdType && gdType !== 'Variant') {
     gdType = nullableGdType(...typeArgs);
   }
+  gdType = provenDictionaryType(t, node, gdType) ?? inferredFloat(t, node);
 
-  const staticPrefix = isStatic ? 'static ' : '';
+  const staticPrefix = isStaticMember(node) ? 'static ' : '';
   let decl = `${staticPrefix}var ${name}`;
   if (gdType) decl += `: ${gdType}`;
-  else if (needsVariantForExport(decorators, node)) decl += `: Variant`;
+  else if (needsVariantForExport(annotations, node.initializer)) {
+    decl += `: Variant`;
+  }
 
   if (
     node.initializer &&
@@ -185,14 +194,21 @@ export function visitAccessorPair(
   setNode: ts.SetAccessorDeclaration | undefined,
   t: TransformerDelegate,
 ): void {
-  const pos = t.getLineAndCol(getNode ?? setNode!);
+  const nodes = [getNode, setNode]
+    .filter((n) => n !== undefined)
+    .sort((a, b) => a.pos - b.pos);
+  const first = nodes[0]!;
+  const pos = t.getLineAndCol(first);
+  reportPropertyOverride(name, first, t);
+  if (isStaticMember(first) && ts.isIdentifier(first.name)) {
+    reportScriptMemberName(t, first.name);
+  }
 
   let gdType: string | null = null;
   if (getNode?.type) {
     gdType = tsTypeNodeToGdType(
       getNode.type,
       t.ctx.checker,
-      t.ctx.sourceFile,
       t.currentClassName,
       t.ctx.registry,
     );
@@ -204,24 +220,39 @@ export function visitAccessorPair(
     gdType = tsTypeNodeToGdType(
       setNode.parameters[0]!.type,
       t.ctx.checker,
-      t.ctx.sourceFile,
       t.currentClassName,
       t.ctx.registry,
     );
   }
 
+  const annotations = emitAnnotations(nodes, t);
+  if (!gdType && needsVariantForExport(annotations, undefined)) {
+    gdType = 'Variant';
+  }
   const typeSuffix = gdType ? `: ${gdType}` : '';
-  t.emitter.writeLine(`var ${name}${typeSuffix}:`, pos.line, pos.col);
+  const staticPrefix = isStaticMember(first) ? 'static ' : '';
+  t.emitter.writeLine(
+    `${staticPrefix}var ${name}${typeSuffix}:`,
+    pos.line,
+    pos.col,
+  );
   t.emitter.indent();
 
-  const savedAccessorName = t.currentAccessorName;
-  t.setCurrentAccessorName(name);
+  // The comments of the member written first stand above the `var`.
+  const emitComments = (node: ts.Node) => {
+    if (node !== first) {
+      emitDeclarationComments(t, node);
+    }
+  };
 
   if (getNode?.body) {
     const getPos = t.getLineAndCol(getNode);
+    emitComments(getNode);
     t.emitter.writeLine('get:', getPos.line, getPos.col);
     t.emitter.indent();
     t.visitBlock(getNode.body);
+    const type = t.ctx.checker.getTypeAtLocation(getNode.name);
+    emitFunctionEnd(t, getNode.body, type, gdType);
     t.emitter.dedent();
   } else {
     t.emitter.writeLine('get:', pos.line, pos.col);
@@ -232,23 +263,68 @@ export function visitAccessorPair(
 
   if (setNode?.body) {
     const setPos = t.getLineAndCol(setNode);
-    const paramName =
-      setNode.parameters[0] && ts.isIdentifier(setNode.parameters[0].name)
-        ? setNode.parameters[0].name.text
-        : 'value';
+    const paramName = setterParameterName(t, name, setNode.parameters[0]);
+    emitComments(setNode);
     t.emitter.writeLine(`set(${paramName}):`, setPos.line, setPos.col);
     t.emitter.indent();
     t.visitBlock(setNode.body);
     t.emitter.dedent();
   } else {
-    t.emitter.writeLine('set(value):', pos.line, pos.col);
+    const paramName = setterParameterName(t, name, undefined);
+    t.emitter.writeLine(`set(${paramName}):`, pos.line, pos.col);
     t.emitter.indent();
-    t.emitter.writeLine(`${name} = value`, pos.line, pos.col);
+    t.emitter.writeLine(`${name} = ${paramName}`, pos.line, pos.col);
     t.emitter.dedent();
   }
 
-  t.setCurrentAccessorName(savedAccessorName);
   t.emitter.dedent();
+}
+
+/**
+ * GDScript overrides functions, never variables, and Godot answers a second
+ * declaration with "The member already exists in parent class", which says
+ * nothing about what to write instead. Only properties with accessors are
+ * reported, where the intent is an override; a plain field is left to Godot.
+ * An abstract property is the same thing seen from the parent.
+ */
+function reportPropertyOverride(
+  name: string,
+  node: ts.PropertyDeclaration | ts.AccessorDeclaration,
+  t: TransformerDelegate,
+): void {
+  const instead =
+    `Override a method instead: \`${name} = gd.getset({ get: ` +
+    `this.get_${name}, set: null })\` in the parent calls the ` +
+    `\`get_${name}()\` of the child.`;
+  if (node.modifiers?.some((m) => m.kind === ts.SyntaxKind.AbstractKeyword)) {
+    t.addDiagnostic(
+      node,
+      'error',
+      `GDScript has abstract methods, but no abstract properties. ${instead}`,
+    );
+    return;
+  }
+  const base = getEnclosingClass(node)?.heritageClauses?.find(
+    (c) => c.token === ts.SyntaxKind.ExtendsKeyword,
+  )?.types[0];
+  const inherited =
+    base && t.ctx.checker.getTypeAtLocation(base).getProperty(name);
+  // Every type also has the members of TypeScript's own `Object`.
+  const parents = ts
+    .getDeclarations(inherited)
+    .filter(
+      (d) =>
+        !ts.isInterfaceDeclaration(d.parent) ||
+        !isRenamedAwayClassName(d.parent.name.text),
+    );
+  if (parents.length === 0) return;
+  if (![node, ...parents].some((d) => isAccessorMember(t, d))) return;
+  t.addDiagnostic(
+    node.name,
+    'error',
+    `\`${name}\` is already declared in a parent class, and GDScript can't ` +
+      `override a property. ${instead}`,
+  );
 }
 
 // ── Constructor → _init ──────────────────────────────────────
@@ -267,7 +343,7 @@ function reportParameterProperty(
   param: ts.ParameterDeclaration,
   t: TransformerDelegate,
 ): void {
-  const name = param.name.getText(t.ctx.sourceFile);
+  const name = param.name.getText();
   t.addDiagnostic(
     param,
     'error',
@@ -308,30 +384,41 @@ export function visitMethodDeclaration(
   t: TransformerDelegate,
 ): void {
   const pos = t.getLineAndCol(node);
-  const name = node.name.getText(t.ctx.sourceFile);
-  const params = t.emitParameters(node.parameters);
+  const name = node.name.getText();
+  const isStatic = isStaticMember(node);
+  if (isStatic && ts.isIdentifier(node.name)) {
+    reportScriptMemberName(t, node.name);
+  }
 
-  const returnType = tsTypeNodeToGdType(
-    node.type,
-    t.ctx.checker,
-    t.ctx.sourceFile,
-    t.currentClassName,
-    t.ctx.registry,
-  );
-  const returnAnnotation = returnType ? ` -> ${returnType}` : '';
-
-  const decorators = getDecorators(node, t);
-  for (const dec of decorators) t.emitter.writeLine(dec, pos.line, pos.col);
+  emitAnnotations([node], t);
 
   const isAbstract = node.modifiers?.some(
     (m) => m.kind === ts.SyntaxKind.AbstractKeyword,
   );
   if (isAbstract) t.emitter.writeLine('@abstract', pos.line, pos.col);
+  emitFunction(t, node, `${isStatic ? 'static ' : ''}func ${name}`, isAbstract);
+}
 
-  const isStatic = node.modifiers?.some(
-    (m) => m.kind === ts.SyntaxKind.StaticKeyword,
+/**
+ * A method or module function: `head` (`static func name`), then its
+ * parameters, return type and body.
+ */
+export function emitFunction(
+  t: TransformerDelegate,
+  node: ts.MethodDeclaration | ts.FunctionDeclaration,
+  head: string,
+  isAbstract = false,
+): void {
+  const pos = t.getLineAndCol(node);
+  const params = t.emitParameters(node.parameters);
+  const returnType = tsTypeNodeToGdType(
+    node.type,
+    t.ctx.checker,
+    t.currentClassName,
+    t.ctx.registry,
   );
-  const staticPrefix = isStatic ? 'static ' : '';
+  const returnAnnotation = returnType ? ` -> ${returnType}` : '';
+  const signature = `${head}(${params})${returnAnnotation}`;
 
   // An `@abstract` function is the signature ALONE — Godot rejects a
   // body after it ("An abstract function cannot have a body") and also
@@ -339,91 +426,22 @@ export function visitMethodDeclaration(
   // function declaration"). TS guarantees `abstract` members have no
   // body, so there is nothing to drop.
   if (isAbstract) {
-    t.emitter.writeLine(
-      `${staticPrefix}func ${name}(${params})${returnAnnotation}`,
-      pos.line,
-      pos.col,
-    );
+    t.emitter.writeLine(signature, pos.line, pos.col);
     return;
   }
 
-  t.emitter.writeLine(
-    `${staticPrefix}func ${name}(${params})${returnAnnotation}:`,
-    pos.line,
-    pos.col,
-  );
+  t.emitter.writeLine(`${signature}:`, pos.line, pos.col);
   t.emitter.indent();
   if (node.asteriskToken) {
     t.addDiagnostic(node.asteriskToken, 'error', GENERATOR_ERROR);
   }
   if (node.body) {
     t.visitBlock(node.body);
+    emitFunctionEnd(t, node.body, writtenReturn(t, node), returnType);
   } else {
     t.emitter.writeLine('pass', pos.line, pos.col);
   }
   t.emitter.dedent();
-}
-
-// ── Decorators ───────────────────────────────────────────────
-
-/**
- * True when an omitted type would leave a `var` that Godot refuses to
- * parse rather than one it simply leaves untyped.
- *
- * Exactly one annotation needs the type spelled out: bare `@export`.
- * With no type and no initializer Godot answers `Cannot use simple
- * "@export" annotation with variable without type or initializer,
- * since type can't be inferred`. Everything else is fine untyped —
- * verified against Godot for `@export_range`, `@export_enum`,
- * `@export_file`, `@export_node_path`, `@export_storage` and
- * `@onready`, each of which carries its own type or needs no type at
- * all.
- *
- * `Variant` is what an untyped GDScript variable already is (Godot's
- * own error text for `@export_multiline var x` names the type as
- * "Variant"), so filling it in changes nothing about the program and
- * is not the kind of guess {@link ../../AGENTS.md} rule 10 warns
- * against — it is the only spelling that keeps the file loadable.
- */
-function needsVariantForExport(
-  decorators: readonly string[],
-  node: ts.PropertyDeclaration,
-): boolean {
-  return !node.initializer && decorators.includes('@export');
-}
-
-export function getDecorators(
-  node: ts.HasDecorators,
-  t: TransformerDelegate,
-): string[] {
-  const result: string[] = [];
-  const decorators = ts.getDecorators(node);
-  if (!decorators) return result;
-
-  // Decorators are bare global function names — e.g. `@onready`, `@tool`,
-  // `@export_range(0, 100)`, `@icon("res://x.svg")`. They're declared in
-  // `typings/classes/_globals.d.ts` as global decorator functions and
-  // emitted verbatim as GDScript annotations. The lone TS-specific quirk
-  // is `@exports` (plural) — `export` is a TS reserved word so the
-  // plural alias is rewritten to GDScript `@export`.
-  for (const dec of decorators) {
-    if (
-      ts.isCallExpression(dec.expression) &&
-      ts.isIdentifier(dec.expression.expression)
-    ) {
-      let name = dec.expression.expression.text;
-      if (name === 'exports') name = 'export';
-      const args = dec.expression.arguments
-        .map((a) => t.emitExpression(a))
-        .join(', ');
-      result.push(args ? `@${name}(${args})` : `@${name}`);
-    } else if (ts.isIdentifier(dec.expression)) {
-      let name = dec.expression.text;
-      if (name === 'exports') name = 'export';
-      result.push(`@${name}`);
-    }
-  }
-  return result;
 }
 
 // ── Helpers ──────────────────────────────────────────────────

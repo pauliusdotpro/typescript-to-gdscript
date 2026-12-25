@@ -3,6 +3,7 @@
 
 /** A material that processes blit calls to a DrawableTexture. */
 declare class BlitMaterial extends Material {
+  private __is_BlitMaterial: true;
   /** The manner in which the newly blitted texture is blended with the original DrawableTexture. */
   blend_mode: BlitMaterial.BlendMode;
   set_blend_mode(value: BlitMaterial.BlendMode): void;

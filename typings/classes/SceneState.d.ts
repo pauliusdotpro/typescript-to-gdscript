@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** Provides access to a scene file's information. */
-declare class SceneState extends RefCounted {
+declare abstract class SceneState extends RefCounted {
+  private __is_SceneState: true;
   /**
    * Returns the {@link SceneState} of the scene that this scene inherits from, or `null` if it doesn't inherit from any scene.
    */

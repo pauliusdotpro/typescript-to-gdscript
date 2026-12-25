@@ -5,6 +5,7 @@
  * Node that can be the parent of {@link PhysicalBone3D} and can apply the simulation results to {@link Skeleton3D}.
  */
 declare class PhysicalBoneSimulator3D extends SkeletonModifier3D {
+  private __is_PhysicalBoneSimulator3D: true;
   /**
    * Returns a boolean that indicates whether the {@link PhysicalBoneSimulator3D} is running and simulating.
    */

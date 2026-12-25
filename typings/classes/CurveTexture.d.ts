@@ -3,6 +3,7 @@
 
 /** A 1D texture where pixel brightness corresponds to points on a curve. */
 declare class CurveTexture extends Texture2D {
+  private __is_CurveTexture: true;
   /** The {@link Curve} that is rendered onto the texture. Should be a unit {@link Curve}. */
   curve: Curve | null;
   resource_local_to_scene: boolean;

@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** Abstract base class for sliders. */
-declare class Slider extends Range {
+declare abstract class Slider extends Range {
+  private __is_Slider: true;
   /** If `true`, the slider can be interacted with. If `false`, the value can be changed only by code. */
   editable: boolean;
   focus_mode: Control.FocusMode;

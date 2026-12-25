@@ -213,7 +213,7 @@ declare interface EditorInterface extends GodotObject {
    * Pops up an editor dialog for selecting a {@link Node} from the edited scene. The `callback` must take a single argument of type {@link NodePath}. It is called on the selected {@link NodePath} or the empty path `^""` if the dialog is canceled. If `valid_types` is provided, the dialog will only show Nodes that match one of the listed Node types. If `current_value` is provided, the Node will be automatically selected in the tree, if it exists.
    * **Example:** Display the node selection dialog as soon as this node is added to the tree for the first time:
    */
-  popup_node_selector(callback: Callable, valid_types?: Array<string>, current_value?: Node): void;
+  popup_node_selector(callback: Callable, valid_types?: Array<string>, current_value?: Node | null): void;
   /**
    * Pops up an editor dialog for selecting properties from `object`. The `callback` must take a single argument of type {@link NodePath}. It is called on the selected property path (see {@link NodePath.get_as_property_path}) or the empty path `^""` if the dialog is canceled. If `type_filter` is provided, the dialog will only show properties that match one of the listed {@link Variant.Type} values. If `current_value` is provided, the property will be selected automatically in the property list, if it exists.
    */
@@ -251,7 +251,7 @@ declare interface EditorInterface extends GodotObject {
    * **Note:** This is primarily used by the editor for {@link Resource} based objects to track their modified state. For example, any changes to an open scene, a resource in the inspector, or an edited script will cause this method to be called with `true`. Saving the scene, script, or resource resets the edited state by calling this method with `false`.
    * **Note:** Each call to this method increments the object's edited version. This is used to track changes in the editor and to trigger when thumbnails should be regenerated for resources.
    */
-  set_object_edited(object: GodotObject, edited: boolean): void;
+  set_object_edited(object: GodotObject | null, edited: boolean): void;
   /** Sets the enabled status of a plugin. The plugin name is the same as its directory name. */
   set_plugin_enabled(plugin: string | NodePath, enabled: boolean): void;
   /** Stops the scene that is currently playing. */

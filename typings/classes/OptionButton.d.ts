@@ -3,6 +3,7 @@
 
 /** A button that brings up a dropdown with selectable options when pressed. */
 declare class OptionButton extends Button {
+  private __is_OptionButton: true;
   action_mode: BaseButton.ActionMode;
   alignment: HorizontalAlignment;
   /** If `true`, the currently selected item can be selected again. */
@@ -18,27 +19,27 @@ declare class OptionButton extends Button {
    * If `true`, the item at `index` is disabled.
    * **Note:** `index` is a value in the `0 .. item_count - 1` range.
    */
-  'popup/item_{index}/disabled': boolean;
+  [key: `popup/item_${number}/disabled`]: boolean;
   /**
    * The icon of the item at `index`.
    * **Note:** `index` is a value in the `0 .. item_count - 1` range.
    */
-  'popup/item_{index}/icon': Texture2D | null;
+  [key: `popup/item_${number}/icon`]: Texture2D | null;
   /**
    * The ID of the item at `index`.
    * **Note:** `index` is a value in the `0 .. item_count - 1` range.
    */
-  'popup/item_{index}/id': int;
+  [key: `popup/item_${number}/id`]: int;
   /**
    * If `true`, the item at `index` is a separator.
    * **Note:** `index` is a value in the `0 .. item_count - 1` range.
    */
-  'popup/item_{index}/separator': boolean;
+  [key: `popup/item_${number}/separator`]: boolean;
   /**
    * The text of the item at `index`.
    * **Note:** `index` is a value in the `0 .. item_count - 1` range.
    */
-  'popup/item_{index}/text': string;
+  [key: `popup/item_${number}/text`]: string;
   /**
    * If `true`, shows a search bar at the top of the {@link PopupMenu} for filtering items. See {@link search_bar_min_item_count} for dynamically controlling its visibility based on the number of items.
    */
@@ -152,7 +153,7 @@ declare class OptionButton extends Button {
    */
   set_item_disabled(idx: int, disabled: boolean): void;
   /** Sets the icon of the item at index `idx`. */
-  set_item_icon(idx: int, texture: Texture2D): void;
+  set_item_icon(idx: int, texture: Texture2D | null): void;
   /** Sets the ID of the item at index `idx`. */
   set_item_id(idx: int, id: int): void;
   /**

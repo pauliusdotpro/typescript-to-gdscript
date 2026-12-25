@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** Abstraction for working with modern low-level graphics APIs. */
-declare class RenderingDevice extends GodotObject {
+declare abstract class RenderingDevice extends GodotObject {
+  private __is_RenderingDevice: true;
   /** This method does nothing. */
   barrier(from_?: int, to?: int): void;
   /** Builds the `blas`. */

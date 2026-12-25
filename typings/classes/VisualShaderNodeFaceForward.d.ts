@@ -5,6 +5,7 @@
  * Returns the vector that points in the same direction as a reference vector within the visual shader graph.
  */
 declare class VisualShaderNodeFaceForward extends VisualShaderNodeVectorBase {
+  private __is_VisualShaderNodeFaceForward: true;
 }
 
 declare namespace VisualShaderNodeFaceForward {

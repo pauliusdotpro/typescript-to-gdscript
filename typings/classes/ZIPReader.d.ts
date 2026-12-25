@@ -3,6 +3,7 @@
 
 /** Allows reading the content of a ZIP file. */
 declare class ZIPReader extends RefCounted {
+  private __is_ZIPReader: true;
   /** Closes the underlying resources used by this instance. */
   close(): Error;
   /**

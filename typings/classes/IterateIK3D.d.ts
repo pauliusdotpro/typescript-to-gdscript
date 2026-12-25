@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** A {@link SkeletonModifier3D} to approach the goal by repeating small rotations. */
-declare class IterateIK3D extends ChainIK3D {
+declare abstract class IterateIK3D extends ChainIK3D {
+  private __is_IterateIK3D: true;
   /**
    * The maximum amount each bone can rotate in a single iteration.
    * **Note:** This limitation is applied during each iteration. For example, if {@link max_iterations} is `4` and {@link angular_delta_limit} is `5` degrees, the maximum rotation possible in a single frame is `20` degrees.
@@ -61,7 +62,7 @@ declare class IterateIK3D extends ChainIK3D {
    */
   is_joint_using_rest_for_limitation(index: int, joint: int): boolean;
   /** Sets the joint limitation at `joint` in the bone chain's joint list. */
-  set_joint_limitation(index: int, joint: int, limitation: JointLimitation3D): void;
+  set_joint_limitation(index: int, joint: int, limitation: JointLimitation3D | null): void;
   /** Sets the joint limitation right axis at `joint` in the bone chain's joint list. */
   set_joint_limitation_right_axis(index: int, joint: int, direction: SkeletonModifier3D.SecondaryDirection): void;
   /** Sets the optional joint limitation right axis vector at `joint` in the bone chain's joint list. */

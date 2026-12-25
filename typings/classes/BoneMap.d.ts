@@ -5,6 +5,7 @@
  * Describes a mapping of bone names for retargeting {@link Skeleton3D} into common names defined by a {@link SkeletonProfile}.
  */
 declare class BoneMap extends Resource {
+  private __is_BoneMap: true;
   /**
    * A {@link SkeletonProfile} of the mapping target. Key names in the {@link BoneMap} are synchronized with it.
    */

@@ -3,6 +3,7 @@
 
 /** Represents a glTF camera. */
 declare class GLTFCamera extends Resource {
+  private __is_GLTFCamera: true;
   /**
    * The distance to the far culling boundary for this camera relative to its local Z axis, in meters. This maps to glTF's `zfar` property.
    */

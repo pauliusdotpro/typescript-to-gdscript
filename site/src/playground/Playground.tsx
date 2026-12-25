@@ -4,14 +4,13 @@ import {
   compressToEncodedURIComponent,
   decompressFromEncodedURIComponent,
 } from 'lz-string';
-import bundleUrl from '../generated/typings-bundle.json?url';
-import type { TypingsBundle } from '../../../src/browser/index.ts';
 import { REPO_URL } from '../../constants.ts';
 import {
   addGodotTypings,
   currentMonacoTheme,
   setupMonaco,
 } from './monaco-setup.ts';
+import { loadCompiler, loadTypings } from './load.ts';
 import { createWorkerClient, type WorkerClient } from './worker-client.ts';
 import type { ConvertOutcome } from './protocol.ts';
 import { Editor, replaceText } from './Editor.tsx';
@@ -87,6 +86,7 @@ export function Playground() {
   // Bundle-independent, so the TS editor works even if the typings never load.
   const [monaco] = useState(setupMonaco);
   const [status, setStatus] = useState<Status>('loading');
+  const [percent, setPercent] = useState(0);
   const [fatal, setFatal] = useState<string>();
   const [source, setSource] = useState(initialSource);
   const [gdCode, setGdCode] = useState('');
@@ -107,18 +107,14 @@ export function Playground() {
 
   useEffect(() => {
     let disposed = false;
-    fetch(bundleUrl)
-      .then((r) => {
-        if (!r.ok)
-          throw new Error(
-            `Could not load the Godot typings (HTTP ${r.status}).`,
-          );
-        return r.json() as Promise<TypingsBundle>;
-      })
-      .then((bundle) => {
+    const typings = loadTypings().then((bundle) => {
+      if (!disposed) addGodotTypings(bundle);
+      return bundle;
+    });
+    Promise.all([typings, loadCompiler(setPercent)])
+      .then(([bundle, compiler]) => {
         if (disposed) return;
-        addGodotTypings(bundle);
-        client.current = createWorkerClient(bundle, {
+        client.current = createWorkerClient(bundle, compiler, {
           onReady: () => {
             setStatus('converting');
             client.current!.convert(sourceRef.current, 0);
@@ -299,7 +295,7 @@ export function Playground() {
   const problemCount = diagnostics.length;
 
   const statusText = {
-    loading: 'Loading Godot typings…',
+    loading: 'Loading the converter…',
     ready: 'Ready',
     converting: 'Converting…',
     fatal: 'Error',
@@ -443,7 +439,11 @@ export function Playground() {
                 </button>
               </div>
             ) : status === 'loading' ? (
-              <div class="pg-editor pg-placeholder">{statusText}</div>
+              <div class="pg-editor pg-placeholder">
+                {percent < 100
+                  ? `Loading the converter… ${percent}%`
+                  : 'Starting the converter…'}
+              </div>
             ) : (
               <Editor
                 monaco={monaco}

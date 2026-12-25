@@ -3,6 +3,7 @@
 
 /** Imports a bitmap font where all glyphs have the same width and height. */
 declare class ResourceImporterImageFont extends ResourceImporter {
+  private __is_ResourceImporterImageFont: true;
   /**
    * Font ascent (number of pixels above the baseline). If set to `0`, half of the character height is used.
    */

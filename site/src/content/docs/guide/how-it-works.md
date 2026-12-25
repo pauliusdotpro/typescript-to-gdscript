@@ -31,22 +31,24 @@ src/player.ts            ->  src/gd/player.gd
 src/enemies/goblin.ts    ->  src/enemies/gd/goblin.gd
 ```
 
-Switching layouts changes every script's `res://` path, so scenes need their scripts re-attached. The old `.gd` files and their typings are not removed: delete the old output and the `typingsDir` folder, and run `tstogd clear-cache`, or Godot and TypeScript see each class twice.
+You can change this later: the next `convert`, or the next start of `watch`, moves the generated files to their new place and updates the paths in your scenes.
 
 Attach the `.gd` files to nodes in Godot as usual. Each `.ts` file holds one class, the same way each `.gd` file is one script.
 
-> **Note:** Don't edit the generated `.gd` files. The next conversion overwrites them. Change the `.ts` instead.
+> **Note:** Don't edit the generated `.gd` files. Change the `.ts` instead. If you do edit one, the next conversion reports it rather than overwrite your change.
+
+When you rename a `.ts`, its `.gd` moves along and your scenes keep working. When you delete one, its `.gd` goes, too, and `convert` fails if a scene still uses it. `.gd` files you wrote yourself are never touched: tstogd keeps a list of its own files in `scripts/.tstogd-manifest`. If you commit the `.gd` files, commit that file with them.
 
 ## `tstogd convert`
 
 ```bash
-npx tstogd convert
+npx --no tstogd convert
 ```
 
 One run does three things:
 
-1. Converts every `.ts` file under `tsDir` to `.gd`.
-2. Regenerates the typings for your scenes, scripts, resources and addons, so `get_node()` paths and `res://` paths match the project as it is now.
+1. Regenerates the typings for your scenes, scripts, resources and addons, so `get_node()` paths and `res://` paths match the project as it is now.
+2. Converts every `.ts` file under `tsDir` to `.gd`.
 3. Checks the whole project: TypeScript errors, converter errors, and Godot's own check of the generated scripts. Every error points at a line in your `.ts`.
 
 Errors are labelled by where they come from: `[TS:error]`, `[CONV:error]` or `[GD:error]`. A file with a converter error is not written, so its old `.gd` stays in place. When anything reports an error, `convert` exits with a non-zero code, which makes it usable in CI.
@@ -54,12 +56,12 @@ Errors are labelled by where they come from: `[TS:error]`, `[CONV:error]` or `[G
 ## `tstogd watch`
 
 ```bash
-npx tstogd watch
+npx --no tstogd watch
 ```
 
 `watch` is `convert` that keeps running. It converts each `.ts` file when you save it. It also watches your scenes, resources and `project.godot`, so when you change the scene tree in Godot, the typings update and `get_node()` knows about the new nodes right away. About a second after your changes settle, it runs the full check and prints the result.
 
-> **Note:** An edit in one file can change the output of another, for example when you change a shared type. `watch` reconverts such files when they start reporting errors, but a file that still converts without errors can keep its old output. Run `tstogd convert` after a long session to refresh every `.gd`.
+An edit in one file can change the output of another, for example when you change a shared type or `tsconfig.json`. `watch` updates those files as well. While a file has a syntax error, its `.gd` keeps the last good version. After a change to `tstogd.json`, restart `watch`.
 
 ## What gets generated
 
@@ -70,9 +72,13 @@ npx tstogd watch
 
 ## The Godot check
 
-`convert` and `watch` have Godot compile the generated scripts, without starting your game, so you see Godot's parse and type errors without opening the editor. They find Godot through `godotPath` in `tstogd.json`, then the `GODOT_PATH` environment variable, then `godot` on your `PATH`. If Godot isn't found, the check is skipped with a warning.
+`convert` and `watch` have Godot compile the generated scripts, without starting your game, so you see Godot's parse and type errors without opening the editor. They find Godot through `godotPath` in `tstogd.json`, then the `GODOT_PATH` environment variable, then `godot` on your `PATH`. If Godot isn't found or crashes, `convert` fails, because nothing has checked the scripts.
 
-To turn the Godot check off, set `"disableGodotLint": true` in `tstogd.json`. That covers `convert`, `watch` and the [TypeScript plugin](/typescript-to-gdscript/guide/editor-setup/). To skip the whole check for one run, use `tstogd convert --no-check`.
+> **Note:** To check a script, Godot has to load it, and that runs the initialisers of its `static` variables. Don't run `convert` or `watch` in a project you don't trust.
+
+The check works in a fresh checkout, too, for example in CI. If Godot has never opened the project, tstogd runs `godot --import` once when the check needs it.
+
+To turn the Godot check off, set `"disableGodotLint": true` in `tstogd.json`. That covers `convert`, `watch` and the [errors in your editor](/typescript-to-gdscript/guide/editor-setup/). To skip the whole check for one run, use `tstogd convert --no-check`.
 
 ## The cache
 

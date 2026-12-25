@@ -3,6 +3,7 @@
 
 /** Imports a WAV audio file for playback. */
 declare class ResourceImporterWAV extends ResourceImporter {
+  private __is_ResourceImporterWAV: true;
   /**
    * The compression mode to use on import.
    * - **PCM (Uncompressed):** Imports audio data without any form of compression, preserving the highest possible quality. It has the lowest CPU cost, but the highest memory usage.

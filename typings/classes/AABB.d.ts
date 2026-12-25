@@ -3,6 +3,7 @@
 
 /** A 3D axis-aligned bounding box. */
 declare interface AABB {
+  readonly [__value_type]: 'AABB';
   /**
    * The ending point. This is usually the corner on the top-right and back of the bounding box, and is equivalent to `position + size`. Setting this point affects the {@link size}.
    */

@@ -3,6 +3,7 @@
 
 /** This node will display an OpenXR render model. */
 declare class OpenXRRenderModel extends Node3D {
+  private __is_OpenXRRenderModel: true;
   /**
    * The render model RID for the render model to load, as returned by {@link OpenXRRenderModelExtension.render_model_create} or {@link OpenXRRenderModelExtension.render_model_get_all}.
    */

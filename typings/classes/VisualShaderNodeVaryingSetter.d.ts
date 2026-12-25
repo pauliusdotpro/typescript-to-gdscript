@@ -3,6 +3,7 @@
 
 /** A visual shader node that sets a value of a varying. */
 declare class VisualShaderNodeVaryingSetter extends VisualShaderNodeVarying {
+  private __is_VisualShaderNodeVaryingSetter: true;
 }
 
 declare namespace VisualShaderNodeVaryingSetter {

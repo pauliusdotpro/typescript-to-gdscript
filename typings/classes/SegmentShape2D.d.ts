@@ -3,6 +3,7 @@
 
 /** A 2D line segment shape used for physics collision. */
 declare class SegmentShape2D extends Shape2D {
+  private __is_SegmentShape2D: true;
   /** The segment's first point position. */
   a: Vector2;
   /** The segment's second point position. */

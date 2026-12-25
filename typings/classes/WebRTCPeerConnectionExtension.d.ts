@@ -2,6 +2,7 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 declare class WebRTCPeerConnectionExtension extends WebRTCPeerConnection {
+  private __is_WebRTCPeerConnectionExtension: true;
   _add_ice_candidate(sdp_mid_name: string | NodePath, sdp_mline_index: int, sdp_name: string | NodePath): Error;
   _close(): void;
   _create_data_channel(label: string | NodePath, config: Dictionary): WebRTCDataChannel | null;

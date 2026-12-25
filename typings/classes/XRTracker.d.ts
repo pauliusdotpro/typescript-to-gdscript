@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** A tracked object. */
-declare class XRTracker extends RefCounted {
+declare abstract class XRTracker extends RefCounted {
+  private __is_XRTracker: true;
   /** The description of this tracker. */
   description: string;
   /**

@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** Playback instance for {@link AudioStreamPolyphonic}. */
-declare class AudioStreamPlaybackPolyphonic extends AudioStreamPlayback {
+declare abstract class AudioStreamPlaybackPolyphonic extends AudioStreamPlayback {
+  private __is_AudioStreamPlaybackPolyphonic: true;
   /**
    * Returns `true` if the stream associated with the given integer ID is still playing. Check {@link play_stream} for information on when this ID becomes invalid.
    */

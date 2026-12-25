@@ -150,11 +150,6 @@
     "line": 135
   },
   {
-    "message": "takes at most 1 argument but is called with 2",
-    "severity": "type-error",
-    "line": 137
-  },
-  {
     "message": "takes at most 0 arguments but is called with 1",
     "severity": "type-error",
     "line": 142

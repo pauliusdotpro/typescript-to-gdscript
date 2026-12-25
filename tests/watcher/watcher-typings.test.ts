@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach } from 'bun:test';
 import { mkdirSync, rmSync, writeFileSync, readFileSync, existsSync } from 'fs';
 import { join, resolve } from 'path';
 import { tmpdir } from 'os';
@@ -24,7 +24,6 @@ async function waitFor<T>(
   step = 50,
 ): Promise<T | undefined> {
   const start = Date.now();
-  // eslint-disable-next-line no-constant-condition
   while (true) {
     const v = predicate();
     if (v) return v;
@@ -129,7 +128,7 @@ describe('Watcher: conversion sees the typings generated for it', () => {
       8000,
     );
     expect(gd, gd || '(not written)').toSatisfy(
-      (text: string | false) => !!text && isTyped(text),
+      (text) => !!text && isTyped(text),
     );
   }, 20000);
 

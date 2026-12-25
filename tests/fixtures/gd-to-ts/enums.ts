@@ -1,6 +1,9 @@
 export namespace Enums {
   export enum Direction { UP, DOWN, LEFT, RIGHT }
   export enum Status { IDLE, RUNNING, JUMPING = 10 }
+  export const UNIT_NEUTRAL: int = 0;
+  export const UNIT_ENEMY: int = 1;
+  export const UNIT_ALLY: int = 2;
   export namespace Weapon {
     export enum Rarity { COMMON, RARE, LEGENDARY }
   }
@@ -10,10 +13,6 @@ export namespace Enums {
 }
 
 export class Enums extends Node {
-  static UNIT_NEUTRAL: int = 0;
-  static UNIT_ENEMY: int = 1;
-  static UNIT_ALLY: int = 2;
-
   pick() {
     return bool(Enums.Direction.UP || Enums.Status.IDLE || Enums.UNIT_NEUTRAL);
   }

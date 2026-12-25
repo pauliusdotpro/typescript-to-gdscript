@@ -1367,7 +1367,8 @@
         "is_filter_enabled"
       ],
       "properties": [
-        "filter_enabled"
+        "filter_enabled",
+        "filters"
       ],
       "signals": [
         {
@@ -5985,7 +5986,9 @@
         "set_bit_rect",
         "set_bitv"
       ],
-      "properties": [],
+      "properties": [
+        "data"
+      ],
       "signals": [],
       "constants": [],
       "enums": []
@@ -9247,7 +9250,8 @@
         "is_backface_collision_enabled"
       ],
       "properties": [
-        "backface_collision"
+        "backface_collision",
+        "data"
       ],
       "signals": [],
       "constants": [],
@@ -9667,7 +9671,9 @@
         "theme_type_variation",
         "tooltip_auto_translate_mode",
         "tooltip_text",
-        "translation_context"
+        "translation_context",
+        "layout_mode",
+        "anchors_preset"
       ],
       "signals": [
         {
@@ -20657,7 +20663,8 @@
         "is_local_to_scene"
       ],
       "properties": [
-        "resource_local_to_scene"
+        "resource_local_to_scene",
+        "image"
       ],
       "signals": [],
       "constants": [],
@@ -22988,7 +22995,11 @@
       "properties": [
         "light_texture",
         "lightmap_textures",
-        "shadowmask_textures"
+        "shadowmask_textures",
+        "uses_spherical_harmonics",
+        "user_data",
+        "probe_data",
+        "light_textures"
       ],
       "signals": [],
       "constants": [],
@@ -25735,7 +25746,9 @@
         "region_merge_size",
         "region_min_size",
         "sample_partition_type",
-        "vertices_per_polygon"
+        "vertices_per_polygon",
+        "vertices",
+        "polygons"
       ],
       "signals": [],
       "constants": [],
@@ -25842,7 +25855,11 @@
         "set_projected_obstructions",
         "set_traversable_outlines"
       ],
-      "properties": [],
+      "properties": [
+        "traversable_outlines",
+        "obstruction_outlines",
+        "projected_obstructions"
+      ],
       "signals": [],
       "constants": [],
       "enums": []
@@ -25869,7 +25886,11 @@
         "set_projected_obstructions",
         "set_vertices"
       ],
-      "properties": [],
+      "properties": [
+        "vertices",
+        "indices",
+        "projected_obstructions"
+      ],
       "signals": [],
       "constants": [],
       "enums": []
@@ -26312,7 +26333,10 @@
         "parsed_geometry_type",
         "sample_partition_type",
         "source_geometry_group_name",
-        "source_geometry_mode"
+        "source_geometry_mode",
+        "vertices",
+        "polygons",
+        "outlines"
       ],
       "signals": [],
       "constants": [],
@@ -29156,7 +29180,24 @@
         "use_rotation_velocity_3d",
         "use_scale_3d",
         "velocity_limit_curve",
-        "velocity_pivot"
+        "velocity_pivot",
+        "angle",
+        "initial_velocity",
+        "angular_velocity",
+        "directional_velocity",
+        "orbit_velocity",
+        "radial_velocity",
+        "linear_accel",
+        "radial_accel",
+        "tangential_accel",
+        "damping",
+        "scale",
+        "scale_over_velocity",
+        "hue_variation",
+        "anim_speed",
+        "anim_offset",
+        "turbulence_influence",
+        "turbulence_initial_displacement"
       ],
       "signals": [
         {
@@ -33174,7 +33215,8 @@
         "texture_rotation",
         "texture_scale",
         "uv",
-        "vertex_colors"
+        "vertex_colors",
+        "bones"
       ],
       "signals": [],
       "constants": [],
@@ -33208,7 +33250,9 @@
         "set_point_penalty",
         "setup"
       ],
-      "properties": [],
+      "properties": [
+        "data"
+      ],
       "signals": [],
       "constants": [],
       "enums": []
@@ -42412,7 +42456,9 @@
         "remove_resource",
         "rename_resource"
       ],
-      "properties": [],
+      "properties": [
+        "resources"
+      ],
       "signals": [],
       "constants": [],
       "enums": []
@@ -46592,7 +46638,9 @@
         "set_animation_speed",
         "set_frame"
       ],
-      "properties": [],
+      "properties": [
+        "animations"
+      ],
       "signals": [],
       "constants": [],
       "enums": [
@@ -51199,7 +51247,8 @@
       ],
       "properties": [
         "locale",
-        "plural_rules_override"
+        "plural_rules_override",
+        "messages"
       ],
       "signals": [],
       "constants": [],
@@ -58255,7 +58304,9 @@
       ],
       "properties": [
         "joints",
-        "roots"
+        "roots",
+        "unique_names",
+        "godot_bone_node"
       ],
       "signals": [],
       "constants": [],
@@ -58293,7 +58344,10 @@
         "non_joints",
         "roots",
         "skeleton",
-        "skin_root"
+        "skin_root",
+        "inverse_binds",
+        "joint_i_to_bone_i",
+        "joint_i_to_name"
       ],
       "signals": [],
       "constants": [],
@@ -58418,7 +58472,23 @@
         "minor_version",
         "root_nodes",
         "scene_name",
-        "use_named_skin_binds"
+        "use_named_skin_binds",
+        "nodes",
+        "buffer_views",
+        "accessors",
+        "meshes",
+        "materials",
+        "textures",
+        "texture_samplers",
+        "images",
+        "skins",
+        "cameras",
+        "lights",
+        "unique_names",
+        "unique_animation_names",
+        "skeletons",
+        "animations",
+        "handle_binary_image"
       ],
       "signals": [],
       "constants": [
@@ -58808,7 +58878,71 @@
         "fade_time",
         "loop",
         "shuffle",
-        "stream_count"
+        "stream_count",
+        "stream_0",
+        "stream_1",
+        "stream_2",
+        "stream_3",
+        "stream_4",
+        "stream_5",
+        "stream_6",
+        "stream_7",
+        "stream_8",
+        "stream_9",
+        "stream_10",
+        "stream_11",
+        "stream_12",
+        "stream_13",
+        "stream_14",
+        "stream_15",
+        "stream_16",
+        "stream_17",
+        "stream_18",
+        "stream_19",
+        "stream_20",
+        "stream_21",
+        "stream_22",
+        "stream_23",
+        "stream_24",
+        "stream_25",
+        "stream_26",
+        "stream_27",
+        "stream_28",
+        "stream_29",
+        "stream_30",
+        "stream_31",
+        "stream_32",
+        "stream_33",
+        "stream_34",
+        "stream_35",
+        "stream_36",
+        "stream_37",
+        "stream_38",
+        "stream_39",
+        "stream_40",
+        "stream_41",
+        "stream_42",
+        "stream_43",
+        "stream_44",
+        "stream_45",
+        "stream_46",
+        "stream_47",
+        "stream_48",
+        "stream_49",
+        "stream_50",
+        "stream_51",
+        "stream_52",
+        "stream_53",
+        "stream_54",
+        "stream_55",
+        "stream_56",
+        "stream_57",
+        "stream_58",
+        "stream_59",
+        "stream_60",
+        "stream_61",
+        "stream_62",
+        "stream_63"
       ],
       "signals": [],
       "constants": [
@@ -63280,7 +63414,9 @@
       ],
       "properties": [
         "linked_parent_graph_frame",
-        "output_port_for_preview"
+        "output_port_for_preview",
+        "default_input_values",
+        "expanded_output_ports"
       ],
       "signals": [],
       "constants": [],
@@ -63867,7 +64003,10 @@
         "_is_highend",
         "get_option_index"
       ],
-      "properties": [],
+      "properties": [
+        "initialized",
+        "properties"
+      ],
       "signals": [],
       "constants": [],
       "enums": []
@@ -64814,7 +64953,8 @@
         "get_parameter_name"
       ],
       "properties": [
-        "parameter_name"
+        "parameter_name",
+        "param_type"
       ],
       "signals": [],
       "constants": [],
@@ -65120,7 +65260,9 @@
       "methods": [
         "get_port_type"
       ],
-      "properties": [],
+      "properties": [
+        "port_type"
+      ],
       "signals": [],
       "constants": [],
       "enums": []
@@ -66200,7 +66342,8 @@
         "get_constant"
       ],
       "properties": [
-        "constant"
+        "constant",
+        "constant_v4"
       ],
       "signals": [],
       "constants": [],
@@ -68407,7 +68550,29 @@
     "print_stack",
     "get_stack"
   ],
+  "variantFunctions": [
+    "abs",
+    "bytes_to_var",
+    "bytes_to_var_with_objects",
+    "ceil",
+    "clamp",
+    "floor",
+    "lerp",
+    "max",
+    "min",
+    "round",
+    "sign",
+    "snapped",
+    "str_to_var",
+    "type_convert",
+    "weakref",
+    "wrap"
+  ],
   "globalConstants": [
+    "PI",
+    "TAU",
+    "INF",
+    "NAN",
     "UINT8_MAX",
     "UINT16_MAX",
     "UINT32_MAX",

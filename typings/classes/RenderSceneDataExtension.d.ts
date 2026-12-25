@@ -3,6 +3,7 @@
 
 /** This class allows for a RenderSceneData implementation to be made in GDExtension. */
 declare class RenderSceneDataExtension extends RenderSceneData {
+  private __is_RenderSceneDataExtension: true;
   /** Implement this in GDExtension to return the camera {@link Projection}. */
   _get_cam_projection(): Projection;
   /** Implement this in GDExtension to return the camera {@link Transform3D}. */

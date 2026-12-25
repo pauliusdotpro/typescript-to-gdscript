@@ -3,6 +3,7 @@
 
 /** Adds a low-pass filter to an audio bus. */
 declare class AudioEffectLowPassFilter extends AudioEffectFilter {
+  private __is_AudioEffectLowPassFilter: true;
 }
 
 declare namespace AudioEffectLowPassFilter {

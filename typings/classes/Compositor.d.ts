@@ -3,6 +3,7 @@
 
 /** Stores attributes used to customize how a Viewport is rendered. */
 declare class Compositor extends Resource {
+  private __is_Compositor: true;
   /**
    * The custom {@link CompositorEffect}s that are applied during rendering of viewports using this compositor.
    */

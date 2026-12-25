@@ -3,6 +3,7 @@
 
 /** Our OpenXR interface. */
 declare class OpenXRInterface extends XRInterface {
+  private __is_OpenXRInterface: true;
   /**
    * The display refresh rate for the current HMD. Only functional if this feature is supported by the OpenXR runtime and after the interface has been initialized.
    */

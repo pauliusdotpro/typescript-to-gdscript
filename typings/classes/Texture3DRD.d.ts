@@ -3,6 +3,7 @@
 
 /** Texture for 3D that is bound to a texture created on the {@link RenderingDevice}. */
 declare class Texture3DRD extends Texture3D {
+  private __is_Texture3DRD: true;
   /** The RID of the texture object created on the {@link RenderingDevice}. */
   texture_rd_rid: RID;
   set_texture_rd_rid(value: RID): void;

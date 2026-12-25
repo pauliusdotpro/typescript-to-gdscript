@@ -3,6 +3,7 @@
 
 /** A material that controls how volumetric fog is rendered, to be assigned to a {@link FogVolume}. */
 declare class FogMaterial extends Material {
+  private __is_FogMaterial: true;
   /**
    * The single-scattering {@link Color} of the {@link FogVolume}. Internally, {@link albedo} is converted into single-scattering, which is additively blended with other {@link FogVolume}s and the {@link Environment.volumetric_fog_albedo}.
    */

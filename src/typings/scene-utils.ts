@@ -33,12 +33,6 @@ export interface ScriptClassInfo {
   extendsClassName?: string;
 }
 
-export interface ScriptlessSceneInfo {
-  alias: string;
-  rootType: string;
-  sceneMap?: Map<string, string>;
-}
-
 export interface AutoloadEntry {
   /** Global singleton name (e.g. "Globals", "LevelTransition") */
   name: string;
@@ -104,11 +98,6 @@ export function sceneResPathToParentsInterfaceName(resPath: string): string {
 /** Derive a type name for a node in a scene, e.g. ("_PlayerTscn", "Sprite2D/AnimationPlayer") -> "_PlayerTscn_Sprite2D_AnimationPlayer" */
 export function nodePathToTypeName(sceneAlias: string, nodePath: string): string {
   return `${sceneAlias}_${nodePath.replaceAll('/', '_').replace(/[^a-zA-Z0-9_]/g, '_')}`;
-}
-
-/** Derive output file name from a resource res:// path, e.g. "res://material.tres" -> "material.tres.d.ts" */
-export function resourceResPathToOutputFile(resPath: string): string {
-  return resPath.replace(/^res:\/\//, '') + '.d.ts';
 }
 
 /**
@@ -425,6 +414,9 @@ export function parseAutoloads(projectFilePath: string): AutoloadEntry[] {
  * (`[gd_scene …]` / `[gd_resource …]`). Returns undefined if absent.
  */
 function parseGdResourceUidHeader(filePath: string): string | undefined {
+  // An image that Godot hasn't imported yet, say. The parser would look for
+  // sense in its bytes for seconds.
+  if (!/\.(tscn|tres)$/i.test(filePath)) return undefined;
   const content = readFileSync(filePath, 'utf-8');
   const root = resourceParser.parse(content);
   for (const section of root.namedChildren) {

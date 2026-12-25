@@ -3,6 +3,7 @@ import { join } from 'path';
 import type { GodotClassXml } from './godot-registry.ts';
 import type { GodotEnumRef } from './xml-parser.ts';
 import type { ClassEnumType } from './class-enums.ts';
+import type { ExtensionApi } from './extension-api.ts';
 
 // ─── Type Context ────────────────────────────────────────────────
 
@@ -38,6 +39,15 @@ export interface TypeContext {
    * Used to widen method parameter types (e.g. `Vector2` also accepts `Vector2i`).
    */
   variantParamConverts: Map<string, string[]>;
+  /** What Godot converts an `Array` to by itself, with its element type. */
+  arrayConverts: Map<string, string>;
+  /**
+   * The decorator context type of annotations that only go on some fields,
+   * from `annotation-contexts.json` in the override directories.
+   */
+  annotationContexts: Map<string, string>;
+  /** What the XML docs leave out. Empty when no override directory has it. */
+  extensionApi: ExtensionApi;
 }
 
 /** Construct an empty context (used during early bootstrap before all fields are populated). */
@@ -49,6 +59,9 @@ export function emptyTypeContext(): TypeContext {
     valueTypes: new Set(),
     nonNullableMembers: new Map(),
     variantParamConverts: new Map(),
+    arrayConverts: new Map(),
+    annotationContexts: new Map(),
+    extensionApi: new Map(),
   };
 }
 
@@ -157,7 +170,7 @@ export function godotTypeToTs(type: string, ctx: TypeContext, ref?: GodotEnumRef
       return 'int';
     case 'AudioFrame':
       return 'unknown';
-    default:
+    default: {
       // Typed arrays like Array[Node]
       if (cleaned.startsWith('Array[')) {
         const inner = cleaned.slice(6, -1);
@@ -189,6 +202,7 @@ export function godotTypeToTs(type: string, ctx: TypeContext, ref?: GodotEnumRef
         return 'unknown';
       }
       return cleaned;
+    }
   }
 }
 
@@ -301,6 +315,33 @@ export function deriveVariantParamConverts(
 }
 
 /**
+ * The packed arrays, by the one thing that sets them apart: a constructor that
+ * takes an `Array`, and an index. Maps each to the type of its elements.
+ */
+export function deriveArrayConverts(classes: Map<string, GodotClassXml>): Map<string, string> {
+  const result = new Map<string, string>();
+  for (const [name, cls] of classes) {
+    if (INTERFACE_CLASSES.has(name)) continue;
+    const element = cls.operators.find((op) => op.operator === '[]' && op.rightType === 'int');
+    const fromArray = cls.constructors.some(
+      (c) => c.parameters.length === 1 && c.parameters[0]!.type === 'Array',
+    );
+    if (element && fromArray) result.set(name, element.returnType);
+  }
+  return result;
+}
+
+/**
+ * The type a place takes, where it is wider than what it gives back: Godot
+ * makes a packed array of an `Array` that is assigned or passed to the engine.
+ */
+export function writeType(gdType: string, ctx: TypeContext): string {
+  const tsType = godotTypeToTs(gdType, ctx);
+  const element = ctx.arrayConverts.get(gdType);
+  return element ? `${tsType} | Array<${godotTypeToTs(element, ctx)}>` : tsType;
+}
+
+/**
  * Load `non-nullable.json` from each override directory and merge.
  * Later directories override earlier ones (user > defaults).
  * Returns a map of ClassName → Set of member names that should be non-nullable.
@@ -315,6 +356,22 @@ export function loadNonNullableOverrides(overrideDirs: string[]): Map<string, Se
       // Later dirs fully replace the class entry (consistent with override merging)
       result.set(cls, new Set(members));
     }
+  }
+  return result;
+}
+
+/**
+ * Load `annotation-contexts.json` from each override directory and merge, the
+ * later one winning per annotation. The docs only say in prose what an
+ * annotation applies to.
+ */
+export function loadAnnotationContexts(overrideDirs: string[]): Map<string, string> {
+  const result = new Map<string, string>();
+  for (const dir of overrideDirs) {
+    const filePath = join(dir, 'annotation-contexts.json');
+    if (!existsSync(filePath)) continue;
+    const data: Record<string, string> = JSON.parse(readFileSync(filePath, 'utf-8'));
+    for (const [name, type] of Object.entries(data)) result.set(name, type);
   }
   return result;
 }

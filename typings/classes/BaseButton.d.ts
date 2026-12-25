@@ -3,6 +3,7 @@
 
 /** Abstract base class for GUI buttons. */
 declare class BaseButton extends Control {
+  private __is_BaseButton: true;
   /** Determines when the button is considered clicked. */
   action_mode: BaseButton.ActionMode;
   /**

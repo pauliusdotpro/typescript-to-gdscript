@@ -5,6 +5,7 @@
  * Provides virtual methods that can be overridden to create custom {@link PhysicsServer2D} implementations.
  */
 declare class PhysicsServer2DExtension extends PhysicsServer2D {
+  private __is_PhysicsServer2DExtension: true;
   /** Overridable version of {@link PhysicsServer2D.area_add_shape}. */
   _area_add_shape(area: RID, shape: RID, transform: Transform2D, disabled: boolean): void;
   /** Overridable version of {@link PhysicsServer2D.area_attach_canvas_instance_id}. */

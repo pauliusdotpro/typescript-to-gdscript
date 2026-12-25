@@ -8,6 +8,8 @@
  *   A  AST-only, both modes. Class fields with a reference-type annotation
  *      that are never assigned (no initializer, no constructor assignment,
  *      no `_ready` assignment) are rewritten to `field: T | null = null`.
+ *      An `@export` is the editor's to set and is left to
+ *      `ready-field-types`, which gives it a `!` (user mode).
  *
  *   B  AST-only, addon mode only. Reference-typed OUT positions that don't
  *      benefit from type-checker feedback — assigned field annotations and
@@ -32,10 +34,12 @@
  * subsumed by Phase C.
  */
 
-import ts from 'typescript';
+import * as ts from '../../../typescript/index.ts';
 import type { GodotClassRegistry } from '../../../typings/godot-registry.ts';
 import type { SourceFix } from '../ts-helpers.ts';
 import { findNodeAt } from './explicit-convert.ts';
+import { implicitCastFor } from './implicit-cast.ts';
+import { isExportedField } from './ready-field-types.ts';
 
 // ─── Reference-type classification at the TS level ────────────
 
@@ -143,7 +147,7 @@ function hasAssignmentTo(
       found = true;
       return;
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   }
   visit(body);
   return found;
@@ -187,6 +191,7 @@ function collectPhaseAFixes(
   sourceFile: ts.SourceFile,
   checker: ts.TypeChecker,
   registry: GodotClassRegistry,
+  addonMode: boolean,
 ): SourceFix[] {
   const fixes: SourceFix[] = [];
 
@@ -196,10 +201,12 @@ function collectPhaseAFixes(
       if (!ts.isIdentifier(member.name)) continue;
       if (member.initializer) continue;
       if (!member.type) continue;
-      if (member.exclamationToken || member.questionToken) continue;
+      if (member.postfixToken) continue;
       if (typeTextIncludesNull(member.type.getText(sourceFile))) continue;
       if (!isTsReferenceType(member.type, checker, registry)) continue;
       if (isPropertyAssigned(cls, member, member.name.text)) continue;
+      // The editor sets an `@export` before use: `ready-field-types` says so.
+      if (!addonMode && isExportedField(member)) continue;
 
       // Single surgical insert preserves decorators, modifiers, and trailing
       // trivia. Inserting ` | null = null` at the end of the type annotation
@@ -217,7 +224,7 @@ function collectPhaseAFixes(
 
   function visit(node: ts.Node): void {
     if (ts.isClassDeclaration(node)) visitClass(node);
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   }
   visit(sourceFile);
   return fixes;
@@ -278,7 +285,7 @@ function collectPhaseBFixes(
     // Phase B would conflict with that later narrowing.
     if (ts.isPropertyDeclaration(node)) widen(node.type);
     else if (ts.isVariableDeclaration(node)) widen(node.type);
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   }
   visit(sourceFile);
   return fixes;
@@ -295,8 +302,8 @@ function collectPhaseBFixes(
  */
 function typeIncludesNull(type: ts.Type): boolean {
   if (type.flags & ts.TypeFlags.Null) return true;
-  if (type.isUnion()) {
-    return type.types.some((t) => t.flags & ts.TypeFlags.Null);
+  if (type.isUnionType()) {
+    return type.getTypes().some((t) => t.flags & ts.TypeFlags.Null);
   }
   return false;
 }
@@ -337,6 +344,8 @@ function diagnosticHasNullSource(
   const sourceExpr = findSourceExpression(node);
   if (!sourceExpr) return false;
   if (sourceExpr.kind === ts.SyntaxKind.NullKeyword) return true;
+  // The `implicit-cast` helper is about to say that this one is not null.
+  if (implicitCastFor(sourceExpr, checker)?.isNullable === false) return false;
   const type = checker.getTypeAtLocation(sourceExpr);
   return typeIncludesNull(type);
 }
@@ -401,7 +410,7 @@ function findWidenTarget(
       } else if (ts.isPropertyAccessExpression(lhs)) {
         symbol = checker.getSymbolAtLocation(lhs.name);
       }
-      const decl = symbol?.declarations?.[0];
+      const decl = ts.getDeclarations(symbol)[0];
       if (!decl) return undefined;
       if (decl.getSourceFile() !== sourceFile) return undefined;
       if (ts.isPropertyDeclaration(decl)) return decl.type;
@@ -418,16 +427,15 @@ function collectPhaseCFixes(
   sourceFile: ts.SourceFile,
   registry: GodotClassRegistry,
 ): SourceFix[] {
-  const checker = program.getTypeChecker();
-  const diagnostics = program.getSemanticDiagnostics(sourceFile);
+  const checker = ts.getTypeChecker(program);
+  const diagnostics = program.getSemanticDiagnostics(sourceFile.fileName);
   const fixes: SourceFix[] = [];
   const usedEnds = new Set<number>();
 
   for (const diag of diagnostics) {
     if (diag.code !== 2322) continue;
-    if (diag.start === undefined || diag.length === undefined) continue;
 
-    const node = findNodeAt(sourceFile, diag.start, diag.length);
+    const node = findNodeAt(sourceFile, diag.pos, diag.end - diag.pos);
     if (!node) continue;
 
     // Verify that null actually flows through the error source. Covers
@@ -482,8 +490,8 @@ function collectPhaseDFixes(
   program: ts.Program,
   sourceFile: ts.SourceFile,
 ): SourceFix[] {
-  const checker = program.getTypeChecker();
-  const diagnostics = program.getSemanticDiagnostics(sourceFile);
+  const checker = ts.getTypeChecker(program);
+  const diagnostics = program.getSemanticDiagnostics(sourceFile.fileName);
   const fixes: SourceFix[] = [];
   const usedParams = new Set<number>();
 
@@ -491,9 +499,8 @@ function collectPhaseDFixes(
     // TS2531 "Object is possibly 'null'"
     // TS18047 "<X> is possibly 'null'"
     if (diag.code !== 2531 && diag.code !== 18047) continue;
-    if (diag.start === undefined || diag.length === undefined) continue;
 
-    const node = findNodeAt(sourceFile, diag.start, diag.length);
+    const node = findNodeAt(sourceFile, diag.pos, diag.end - diag.pos);
     if (!node) continue;
 
     // The diagnostic is typically on the accessed value. Resolve its symbol;
@@ -504,8 +511,8 @@ function collectPhaseDFixes(
     // `name: T | null` forms — converter-generated code never destructures.
     const symbol = checker.getSymbolAtLocation(node);
     if (!symbol) continue;
-    const decl = symbol.declarations?.[0];
-    if (!decl || !ts.isParameter(decl)) continue;
+    const decl = ts.getDeclarations(symbol)[0];
+    if (!decl || !ts.isParameterDeclaration(decl)) continue;
     if (decl.getSourceFile() !== sourceFile) continue;
     if (!decl.type) continue;
     // Setter value parameters are paired with a getter return type; narrowing
@@ -547,9 +554,9 @@ export function collectNullableFixes(
   options: NullableHelperOptions,
 ): Map<string, SourceFix[]> {
   const fixesByFile = new Map<string, SourceFix[]>();
-  const checker = program.getTypeChecker();
+  const checker = ts.getTypeChecker(program);
 
-  for (const sourceFile of program.getSourceFiles()) {
+  for (const sourceFile of ts.getCodeFiles(program)) {
     if (!filePaths.has(sourceFile.fileName)) continue;
 
     // Phases run in order: A (always) → B (addon only) → C (always) → D (always).
@@ -563,7 +570,9 @@ export function collectNullableFixes(
     // parameter annotations. They never compete for the same annotation, so
     // the overlap detection in `runFixLoop` never has to choose between them.
     const perFile: SourceFix[] = [];
-    perFile.push(...collectPhaseAFixes(sourceFile, checker, registry));
+    perFile.push(
+      ...collectPhaseAFixes(sourceFile, checker, registry, options.addonMode),
+    );
     if (options.addonMode) {
       perFile.push(...collectPhaseBFixes(sourceFile, checker, registry));
     }

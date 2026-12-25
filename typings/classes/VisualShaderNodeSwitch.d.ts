@@ -3,6 +3,7 @@
 
 /** A selector function for use within the visual shader graph. */
 declare class VisualShaderNodeSwitch extends VisualShaderNode {
+  private __is_VisualShaderNodeSwitch: true;
   /** A type of operands and returned value. */
   op_type: VisualShaderNodeSwitch.OpType;
   set_op_type(value: VisualShaderNodeSwitch.OpType): void;

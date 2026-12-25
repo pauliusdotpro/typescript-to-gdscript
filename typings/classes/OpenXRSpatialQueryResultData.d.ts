@@ -3,6 +3,7 @@
 
 /** Object for storing the main query result data. */
 declare class OpenXRSpatialQueryResultData extends OpenXRSpatialComponentData {
+  private __is_OpenXRSpatialQueryResultData: true;
   /** Returns the number of entities that were retrieved. */
   get_capacity(): int;
   /** Returns the entity id (`XrSpatialEntityIdEXT`) for the entity at this `index`. */

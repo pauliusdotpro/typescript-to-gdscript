@@ -3,6 +3,7 @@
 
 /** Base class for reference-counted objects. */
 declare class RefCounted extends GodotObject {
+  private __is_RefCounted: true;
   /** Returns the current reference count. */
   get_reference_count(): int;
   /**

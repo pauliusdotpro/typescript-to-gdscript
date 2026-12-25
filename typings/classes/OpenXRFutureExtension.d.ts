@@ -3,6 +3,7 @@
 
 /** The OpenXR Future extension allows for asynchronous APIs to be used. */
 declare class OpenXRFutureExtension extends OpenXRExtensionWrapper {
+  private __is_OpenXRFutureExtension: true;
   /**
    * Cancels an in-progress future. `future` must be an `XrFutureEXT` value previously returned by an API that started an asynchronous function.
    */

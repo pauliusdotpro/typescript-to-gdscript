@@ -3,6 +3,7 @@
 
 /** A visual shader node that makes particles emitted in a ring shape. */
 declare class VisualShaderNodeParticleRingEmitter extends VisualShaderNodeParticleEmitter {
+  private __is_VisualShaderNodeParticleRingEmitter: true;
 }
 
 declare namespace VisualShaderNodeParticleRingEmitter {

@@ -3,6 +3,7 @@
 
 /** A shader implemented in the Godot shading language. */
 declare class Shader extends Resource {
+  private __is_Shader: true;
   /** Returns the shader's code as the user has written it, not the full generated code used internally. */
   code: string;
   set_code(value: string | NodePath): void;
@@ -30,7 +31,7 @@ declare class Shader extends Resource {
    * **Note:** `name` must match the name of the uniform in the code exactly.
    * **Note:** If the sampler array is used use `index` to access the specified texture.
    */
-  set_default_texture_parameter(name: string, texture: Texture, index?: int): void;
+  set_default_texture_parameter(name: string, texture: Texture | null, index?: int): void;
   /**
    * Sets the include path for this shader. Used only if the shader does not have a resource path set, for example when created by code.
    */

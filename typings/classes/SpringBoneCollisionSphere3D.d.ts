@@ -3,6 +3,7 @@
 
 /** A sphere shape collision that interacts with {@link SpringBoneSimulator3D}. */
 declare class SpringBoneCollisionSphere3D extends SpringBoneCollision3D {
+  private __is_SpringBoneCollisionSphere3D: true;
   /** If `true`, the collision acts to trap the joint within the collision. */
   inside: boolean;
   /** The sphere's radius. */

@@ -3,6 +3,7 @@
 
 /** Class for importing and exporting glTF files in and out of Godot. */
 declare class GLTFDocument extends Resource {
+  private __is_GLTFDocument: true;
   /**
    * The user-friendly name of the fallback image format. This is used when exporting the glTF file, including writing to a file and writing to a byte array.
    * This property may only be one of "None", "PNG", or "JPEG", and is only used when the {@link image_format} is not one of "None", "PNG", or "JPEG". If having multiple extension image formats is desired, that can be done using a {@link GLTFDocumentExtension} class - this property only covers the use case of providing a base glTF fallback image when using a custom image format.

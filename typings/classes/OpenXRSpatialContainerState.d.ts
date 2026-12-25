@@ -3,6 +3,7 @@
 
 /** An object representing the state of an OpenXR spatial container. */
 declare class OpenXRSpatialContainerState extends RefCounted {
+  private __is_OpenXRSpatialContainerState: true;
   /** Returns the current bounds mode of the spatial container. */
   get_bounds_mode(): OpenXRSpatialContainerState.BoundsMode;
   /** Returns the current interactability of the spatial container. */

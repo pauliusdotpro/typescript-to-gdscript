@@ -3,6 +3,7 @@
 
 /** A node that provides a {@link Shape3D} to a {@link CollisionObject3D} parent. */
 declare class CollisionShape3D extends Node3D {
+  private __is_CollisionShape3D: true;
   /**
    * The collision shape color that is displayed in the editor, or in the running project if **Debug > Visible Collision Shapes** is checked at the top of the editor.
    * **Note:** The default value is {@link ProjectSettings.debug/shapes/collision/shape_color}. The `Color(0, 0, 0, 0)` value documented here is a placeholder, and not the actual default debug color.

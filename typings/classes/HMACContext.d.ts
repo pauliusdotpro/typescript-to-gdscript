@@ -3,6 +3,7 @@
 
 /** Used to create an HMAC for a message using a key. */
 declare class HMACContext extends RefCounted {
+  private __is_HMACContext: true;
   /** Returns the resulting HMAC. If the HMAC failed, an empty {@link PackedByteArray} is returned. */
   finish(): PackedByteArray;
   /**

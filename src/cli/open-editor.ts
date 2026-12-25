@@ -5,7 +5,7 @@
  * Designed to be used as Godot's external text editor command.
  *
  * Godot Editor Settings → Text Editor → External:
- *   Exec Path:  tstogd (or npx tstogd, or full path)
+ *   Exec Path:  tstogd (or npx --no tstogd, or full path)
  *   Exec Flags: open-editor -f {file} -p {project} -e "code --goto {tsFile}:{line}:{col}"
  *
  * Godot replaces {file}, {line}, {col}, {project} before calling the script.

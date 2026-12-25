@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'bun:test';
 import { guardDictionaryMethods } from '../../src/typings/dictionary-guard.ts';
 
 const wrap = (...members: string[]) =>

@@ -3,6 +3,7 @@
 
 /** A material that defines a sky for a {@link Sky} resource by a set of physical properties. */
 declare class PhysicalSkyMaterial extends Material {
+  private __is_PhysicalSkyMaterial: true;
   /** The sky's overall brightness multiplier. Higher values result in a brighter sky. */
   energy_multiplier: float;
   /** Modulates the {@link Color} on the bottom half of the sky to represent the ground. */

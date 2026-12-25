@@ -4,7 +4,8 @@
 /**
  * Identifies a supported export platform, and internally provides the functionality of exporting to that platform.
  */
-declare class EditorExportPlatform extends RefCounted {
+declare abstract class EditorExportPlatform extends RefCounted {
+  private __is_EditorExportPlatform: true;
   /** Adds a message to the export log that will be displayed when exporting ends. */
   add_message(type_: EditorExportPlatform.ExportMessageType, category: string | NodePath, message: string | NodePath): void;
   /** Clears the export log. */
@@ -48,7 +49,7 @@ declare class EditorExportPlatform extends RefCounted {
   /** Returns array of {@link EditorExportPreset}s for this platform. */
   get_current_presets(): Array<unknown>;
   /** Returns array of core file names that always should be exported regardless of preset config. */
-  static get_forced_export_files(preset?: EditorExportPreset): PackedStringArray;
+  static get_forced_export_files(preset?: EditorExportPreset | null): PackedStringArray;
   /**
    * Returns additional files that should always be exported regardless of preset configuration, and are not part of the project source. The returned {@link Dictionary} contains filename keys ({@link String}) and their corresponding raw data ({@link PackedByteArray}).
    */

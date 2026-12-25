@@ -3,6 +3,7 @@
 
 /** Configuration header for April tag markers. */
 declare class OpenXRSpatialCapabilityConfigurationAprilTag extends OpenXRSpatialCapabilityConfigurationBaseHeader {
+  private __is_OpenXRSpatialCapabilityConfigurationAprilTag: true;
   /**
    * Dictionary to use to decode April tags.
    * **Note:** Must be set before using this configuration to create a spatial context.

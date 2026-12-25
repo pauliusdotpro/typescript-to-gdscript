@@ -3,6 +3,7 @@
 
 /** Button for touch screen devices for gameplay use. */
 declare class TouchScreenButton extends Node2D {
+  private __is_TouchScreenButton: true;
   /** The button's action. Actions can be handled with {@link InputEventAction}. */
   action: string;
   /** The button's bitmask. */

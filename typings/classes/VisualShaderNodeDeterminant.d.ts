@@ -3,6 +3,7 @@
 
 /** Calculates the determinant of a {@link Transform3D} within the visual shader graph. */
 declare class VisualShaderNodeDeterminant extends VisualShaderNode {
+  private __is_VisualShaderNodeDeterminant: true;
 }
 
 declare namespace VisualShaderNodeDeterminant {

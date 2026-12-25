@@ -3,6 +3,7 @@
 
 /** Performs a {@link CurveXYZTexture} lookup within the visual shader graph. */
 declare class VisualShaderNodeCurveXYZTexture extends VisualShaderNodeResizableBase {
+  private __is_VisualShaderNodeCurveXYZTexture: true;
   /** The source texture. */
   texture: CurveXYZTexture | null;
   set_texture(value: CurveXYZTexture | null): void;

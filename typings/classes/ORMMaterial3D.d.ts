@@ -3,6 +3,7 @@
 
 /** A PBR (Physically Based Rendering) material to be used on 3D objects. Uses an ORM texture. */
 declare class ORMMaterial3D extends BaseMaterial3D {
+  private __is_ORMMaterial3D: true;
 }
 
 declare namespace ORMMaterial3D {

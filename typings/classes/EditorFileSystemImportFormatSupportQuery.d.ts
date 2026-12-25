@@ -3,6 +3,7 @@
 
 /** Used to query and configure import format support. */
 declare class EditorFileSystemImportFormatSupportQuery extends RefCounted {
+  private __is_EditorFileSystemImportFormatSupportQuery: true;
   /** Return the file extensions supported. */
   _get_file_extensions(): PackedStringArray;
   /** Return whether this importer is active. */

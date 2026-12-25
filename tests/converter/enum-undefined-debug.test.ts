@@ -1,8 +1,8 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach } from 'bun:test';
 import { convertTsToGd } from '../../src/converter/ts-to-gd/index.ts';
 import { writeFileSync, mkdirSync, rmSync } from 'fs';
 import { join } from 'path';
-import ts from 'typescript';
+import * as ts from '../../src/typescript/index.ts';
 import { tmpdir } from 'os';
 
 const TMP_DIR = join(tmpdir(), 'tstogd-enum-' + Math.random().toString(36));
@@ -16,7 +16,7 @@ function createProgram(filePath: string, code: string): ts.Program {
     strict: true,
     noEmit: true,
     noLib: true,
-    moduleResolution: ts.ModuleResolutionKind.Classic,
+    moduleResolution: ts.ModuleResolutionKind.Bundler,
     types: [],
   });
 }

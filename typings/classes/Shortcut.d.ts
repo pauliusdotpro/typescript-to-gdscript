@@ -3,6 +3,7 @@
 
 /** A shortcut for binding input. */
 declare class Shortcut extends Resource {
+  private __is_Shortcut: true;
   /**
    * The shortcut's {@link InputEvent} array.
    * Generally the {@link InputEvent} used is an {@link InputEventKey}, though it can be any {@link InputEvent}, including an {@link InputEventAction}.

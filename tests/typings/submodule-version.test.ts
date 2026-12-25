@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'bun:test';
 import { join } from 'path';
 import { readFileSync } from 'fs';
 import { parseGodotVersion } from '../../src/typings/godot-registry.js';
@@ -11,7 +11,7 @@ const ROOT = join(__dirname, '../..');
  *
  * Without this, a submodule bump (or a stale gitlink) silently desyncs the
  * bundled `typings/` from the checked-out engine docs — exactly the 4.6↔4.7
- * mix-up this project hit before. Here it fails loudly in `yarn test:run`
+ * mix-up this project hit before. Here it fails loudly in `bun run test`
  * (and CI) instead.
  *
  * We read `version.py` rather than `git describe --tags`: CI checks the
@@ -19,7 +19,7 @@ const ROOT = join(__dirname, '../..');
  * even present, whereas `version.py` is always there.
  *
  * Fix when it fails: either re-pin `vendor/godot` to match the typings, or
- * regenerate the typings from the current submodule (`yarn generate:godot-typings`).
+ * regenerate the typings from the current submodule (`bun run generate:godot-typings`).
  */
 describe('Submodule / typings version consistency', () => {
   it('bundled typings match the checked-out vendor/godot version', () => {

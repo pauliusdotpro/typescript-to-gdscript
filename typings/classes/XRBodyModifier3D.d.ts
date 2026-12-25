@@ -3,6 +3,7 @@
 
 /** A node for driving body meshes from {@link XRBodyTracker} data. */
 declare class XRBodyModifier3D extends SkeletonModifier3D {
+  private __is_XRBodyModifier3D: true;
   /**
    * The name of the {@link XRBodyTracker} registered with {@link XRServer} to obtain the body tracking data from.
    */

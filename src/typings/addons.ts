@@ -9,7 +9,7 @@
 import { readFileSync, writeFileSync, existsSync, mkdirSync, mkdtempSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join, relative, dirname, resolve } from 'path';
-import { createTsProgram } from '../parser/typescript/index.ts';
+import { withTsProgram } from '../parser/typescript/index.ts';
 import { resolveRegistry } from '../config/index.ts';
 import { convertGdToTs } from '../converter/gd-to-ts/index.ts';
 import { runTsHelpers } from '../converter/gd-to-ts/ts-helpers.ts';
@@ -273,15 +273,14 @@ export function generateAddonTypings(options: GenerateAddonTypingsOptions): Gene
     // Nothing the scan reads (class names, enums, inner classes, bases) is
     // touched by the ts-helpers, so it can run before them.
     const scriptClassMap = new Map<string, ScriptInfo>();
-    const addonProgram = createTsProgram({ rootDir: tempDir, files: addonTsPaths });
-    scanTsFilesForClasses(
-      addonProgram,
+    withTsProgram({ rootDir: tempDir, files: addonTsPaths }, (program) => scanTsFilesForClasses(
+      program,
       addonTsPaths,
       (f) => absPathToResPath(f.replace(/\.ts$/, '.gd'), tempDir),
       scriptClassMap,
       registry,
       true,
-    );
+    ));
 
     // Pass 3: Generate .gd.d.ts for each addon script. Addons always opt
     // into `declare global` so their classes are usable in the consuming

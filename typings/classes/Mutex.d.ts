@@ -3,6 +3,7 @@
 
 /** A binary {@link Semaphore} for synchronization of multiple {@link Thread}s. */
 declare class Mutex extends RefCounted {
+  private __is_Mutex: true;
   /**
    * Locks this {@link Mutex}, blocks until it is unlocked by the current owner.
    * **Note:** This function returns without blocking if the thread already has ownership of the mutex.

@@ -3,6 +3,7 @@
 
 /** Binding modifier that applies on individual actions related to an interaction profile. */
 declare class OpenXRActionBindingModifier extends OpenXRBindingModifier {
+  private __is_OpenXRActionBindingModifier: true;
 }
 
 declare namespace OpenXRActionBindingModifier {

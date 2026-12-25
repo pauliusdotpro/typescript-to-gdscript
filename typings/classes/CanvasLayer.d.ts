@@ -3,6 +3,7 @@
 
 /** A node used for independent rendering of objects within a 2D scene. */
 declare class CanvasLayer extends Node {
+  private __is_CanvasLayer: true;
   /**
    * The custom {@link Viewport} node assigned to the {@link CanvasLayer}. If `null`, uses the default viewport instead.
    */

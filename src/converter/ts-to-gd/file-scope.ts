@@ -18,7 +18,7 @@
  * logic applies at every nesting depth.
  */
 
-import ts from 'typescript';
+import * as ts from '../../typescript/index.ts';
 import {
   gdHeritageText,
   hasDeclareModifier,
@@ -28,6 +28,14 @@ import { tsTypeNodeToGdType } from '../common/index.ts';
 import type { ImportEntry } from './imports.ts';
 import type { TransformerDelegate } from './transformer-types.ts';
 import { emitClassMembers } from './class-body.ts';
+import { emitAnnotations } from './annotations.ts';
+import { reportScriptMemberName } from './script-member-name.ts';
+import { provenDictionaryType } from './typed-dictionary.ts';
+import { emitCommentsAbove, emitNamespaceComments } from './inline-comments.ts';
+import {
+  emitDeclarationComments,
+  emitTrailingComments,
+} from './member-comments.ts';
 
 // ---- File-scope `const` lifting ----
 //
@@ -79,15 +87,17 @@ export function emitFileScopeVariable(
 
     const pos = t.getLineAndCol(decl);
     const name = decl.name.text;
-    const gdType = decl.type
-      ? tsTypeNodeToGdType(
-          decl.type,
-          t.ctx.checker,
-          t.ctx.sourceFile,
-          t.currentClassName,
-          t.ctx.registry,
-        )
-      : null;
+    reportScriptMemberName(t, decl.name);
+    const gdType = provenDictionaryType(
+      t,
+      decl,
+      tsTypeNodeToGdType(
+        decl.type,
+        t.ctx.checker,
+        t.currentClassName,
+        t.ctx.registry,
+      ),
+    );
 
     // One blank line before each file-scope const — mirrors the
     // section-style spacing `emitClassMembers` uses for its leading
@@ -96,12 +106,14 @@ export function emitFileScopeVariable(
     // class body (`leadingBlank: false`) — there the parent class
     // emitter controls spacing.
     if (leadingBlank) t.emitter.writeEmptyLine();
-    t.emitLeadingComments(decl);
+    const isFirst = decl === node.declarationList.declarations[0];
+    emitDeclarationComments(t, isFirst ? node : decl);
     let line = `const ${name}`;
     if (gdType) line += `: ${gdType}`;
     line += ` = ${t.emitExpression(decl.initializer)}`;
     t.emitter.writeLine(line, pos.line, pos.col);
   }
+  emitTrailingComments(t, node);
 }
 
 // ---- File-scope native `enum` lifting ----
@@ -126,12 +138,14 @@ export function emitFileScopeEnum(
   const pos = t.getLineAndCol(node);
   const name = node.name.text;
 
-  const members: string[] = [];
+  const members: { text: string; node: ts.EnumMember }[] = [];
+  const add = (text: string, member: ts.EnumMember) =>
+    members.push({ text, node: member });
   for (const member of node.members) {
-    const memberName = member.name.getText(t.ctx.sourceFile);
+    const memberName = member.name.getText();
     const init = member.initializer;
     if (!init) {
-      members.push(memberName);
+      add(memberName, member);
       continue;
     }
     if (ts.isStringLiteral(init) || ts.isNoSubstitutionTemplateLiteral(init)) {
@@ -142,25 +156,68 @@ export function emitFileScopeEnum(
       );
       // Drop the bad initializer; emit just the name so we still
       // produce parseable GD.
-      members.push(memberName);
+      add(memberName, member);
       continue;
     }
     // Pass through whatever the user wrote (numeric literal,
     // negation, identifier reference to another const). Godot
     // will reject unevaluable forms during validation.
-    members.push(`${memberName} = ${init.getText(t.ctx.sourceFile)}`);
+    add(`${memberName} = ${init.getText()}`, member);
   }
 
   // Same blank-line policy as file-scope const — one blank before
   // each top-level emission keeps mixed source readable. Suppressed
   // inside a class body (`leadingBlank: false`).
   if (leadingBlank) t.emitter.writeEmptyLine();
-  t.emitLeadingComments(node);
-  t.emitter.writeLine(
-    `enum ${name} { ${members.join(', ')} }`,
-    pos.line,
-    pos.col,
-  );
+  emitDeclarationComments(t, node);
+  const closeBrace = node.getLastToken(t.ctx.sourceFile)!;
+  if (hasComment(t, node.members.pos, closeBrace.getStart())) {
+    // One value per line, so that each comment stays with its value.
+    t.emitter.writeLine(`enum ${name} {`, pos.line, pos.col);
+    t.emitter.indent();
+    members.forEach((member, i) => {
+      const at = t.getLineAndCol(member.node);
+      emitDeclarationComments(t, member.node, {
+        first: i === 0,
+      });
+      t.emitter.writeLine(`${member.text},`, at.line, at.col);
+      emitTrailingComments(t, member.node);
+      const next = node.members[i + 1]?.pos ?? node.members.end;
+      if (next > member.node.end) {
+        emitTrailingComments(t, member.node, { end: next });
+      }
+    });
+    t.emitLeadingComments(closeBrace);
+    t.emitter.dedent();
+    t.emitter.writeLine('}', pos.line, pos.col);
+  } else {
+    const values = members.map((m) => m.text).join(', ');
+    t.emitter.writeLine(`enum ${name} { ${values} }`, pos.line, pos.col);
+  }
+  emitTrailingComments(t, node);
+}
+
+/** True when there is a comment between two positions of the source. */
+function hasComment(
+  t: TransformerDelegate,
+  start: number,
+  end: number,
+): boolean {
+  const scanner = ts.createScanner(/* skipTrivia */ false);
+  scanner.setText(t.ctx.sourceFile.text, start, end - start);
+  for (
+    let token = scanner.scan();
+    token !== ts.SyntaxKind.EndOfFile;
+    token = scanner.scan()
+  ) {
+    if (
+      token === ts.SyntaxKind.SingleLineCommentTrivia ||
+      token === ts.SyntaxKind.MultiLineCommentTrivia
+    ) {
+      return true;
+    }
+  }
+  return false;
 }
 
 // ---- File-scope class lifting (→ GDScript inner class) ----
@@ -195,7 +252,7 @@ export function emitFileScopeClass(
 ): void {
   const leadingBlank = opts?.leadingBlank ?? true;
   const pairedStatements = opts?.pairedStatements;
-  const name = node.name?.getText(t.ctx.sourceFile);
+  const name = node.name?.getText();
   if (!name) {
     t.addDiagnostic(
       node,
@@ -218,14 +275,10 @@ export function emitFileScopeClass(
       ) {
         hasExtends = true;
         const baseType = clause.types[0]!;
-        const baseExpr = baseType.expression;
+        const baseExpr = ts.getHeritageBase(baseType) as ts.Expression;
         const renamedAway = renamedAwayBaseError(t.ctx.checker, baseExpr);
         if (renamedAway) t.addDiagnostic(baseExpr, 'error', renamedAway);
-        const baseText = gdHeritageText(
-          t.ctx.checker,
-          baseExpr,
-          t.ctx.sourceFile,
-        );
+        const baseText = gdHeritageText(t.ctx.checker, baseExpr);
         // Same import-aware extends-rewrite as the script class:
         // when extending an imported anonymous class, GDScript needs
         // the path-literal form.
@@ -252,7 +305,15 @@ export function emitFileScopeClass(
   // Suppressed when called from inside a parent class body
   // (`leadingBlank: false`) so members pack tight.
   if (leadingBlank) t.emitter.writeEmptyLine();
-  t.emitLeadingComments(node);
+  emitDeclarationComments(t, node);
+  // Its namespace comes first in the source and becomes part of it, so what
+  // stands above the namespace is about the class. Last, since a doc
+  // comment has to touch what it documents.
+  const namespace = pairedStatements?.[0]?.parent.parent;
+  if (namespace && namespace.pos < node.pos) {
+    emitCommentsAbove(t, namespace);
+  }
+  emitAnnotations([node], t);
   if (isAbstract) {
     t.emitter.writeLine('@abstract', pos.line, pos.col);
   }
@@ -387,9 +448,7 @@ export function emitFileScopeNamespace(
  * for the user to fix.
  */
 function hasExportModifier(stmt: ts.Statement): boolean {
-  const modifiers = ts.canHaveModifiers(stmt)
-    ? ts.getModifiers(stmt)
-    : undefined;
+  const modifiers = ts.canHaveModifiers(stmt) ? stmt.getModifiers() : undefined;
   return (
     modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword) ?? false
   );
@@ -468,9 +527,9 @@ function emitNamespaceBody(
   // behave gracefully) don't both pull the merged members in.
   const consumedClassNames = new Set<string>();
 
-  for (const stmt of statements) {
+  const emitMember = (stmt: ts.Statement): void => {
     if (ts.isTypeAliasDeclaration(stmt) || ts.isInterfaceDeclaration(stmt)) {
-      continue;
+      return;
     }
     // Non-exported namespace members aren't visible outside the
     // namespace via TS's native namespace+class merge — e.g.
@@ -498,11 +557,11 @@ function emitNamespaceBody(
     }
     if (ts.isVariableStatement(stmt)) {
       emitFileScopeVariable(stmt, t, { leadingBlank });
-      continue;
+      return;
     }
     if (ts.isEnumDeclaration(stmt)) {
       emitFileScopeEnum(stmt, t, { leadingBlank });
-      continue;
+      return;
     }
     if (ts.isClassDeclaration(stmt)) {
       const className = stmt.name?.text ?? '';
@@ -515,7 +574,7 @@ function emitNamespaceBody(
         leadingBlank,
         pairedStatements: paired,
       });
-      continue;
+      return;
     }
     if (ts.isModuleDeclaration(stmt)) {
       // Namespace: if it has a same-named sibling class in this
@@ -544,13 +603,18 @@ function emitNamespaceBody(
           );
         }
       }
-      continue;
+      return;
     }
     t.addDiagnostic(
       stmt,
       'error',
       `Namespace member not supported: ${ts.SyntaxKind[stmt.kind]}`,
     );
+  };
+  for (const stmt of statements) {
+    emitNamespaceComments(t, stmt, false, leadingBlank);
+    emitMember(stmt);
+    emitNamespaceComments(t, stmt, true, leadingBlank);
   }
 }
 

@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'bun:test';
 import { execSync } from 'child_process';
 import { join, resolve } from 'path';
 import { readFileSync, globSync } from 'fs';
@@ -209,9 +209,9 @@ describe('Scene typings generation', () => {
     // Each instance is a node of THIS scene: it extends the instanced tree and
     // names its parent here, which the instanced scene itself cannot know
     expect(levelScene).toMatch(
-      /type _LevelTscn_Player = \{\s*\[__node_extends\]: GodotSceneTrees\["res:\/\/Player\.tscn"\];[^}]*\[__node_parent\]: _LevelTscn_Tree;/,
+      /type _LevelTscn_Player = \{\s*\[__node_extends\]: _GDSceneTree<"res:\/\/Player\.tscn">;[^}]*\[__node_parent\]: _LevelTscn_Tree;/,
     );
-    expect(levelScene).not.toContain('= GodotSceneTrees["res://Player.tscn"];');
+    expect(levelScene).not.toContain('= _GDSceneTree<"res://Player.tscn">;');
 
     // Instanced scenes in root tree
     expect(levelScene).toContain('"Player": _LevelTscn_Player;');
@@ -405,16 +405,14 @@ describe('Scene typings generation', () => {
 
     // Run tsc — should compile without errors.
     try {
-      execSync(`npx tsc -p "${TSCONFIG_PATH}"`, {
+      execSync(`node node_modules/typescript/bin/tsc -p "${TSCONFIG_PATH}"`, {
         cwd: resolve(__dirname, '../..'),
         encoding: 'utf-8',
         stdio: 'pipe',
       });
     } catch (err: any) {
       const output = (err.stdout || '') + (err.stderr || '');
-      expect.fail(
-        `Scene typings type checking failed:\n${output}`,
-      );
+      throw new Error(`Scene typings type checking failed:\n${output}`, { cause: err });
     }
   });
 });

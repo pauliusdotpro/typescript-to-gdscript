@@ -28,7 +28,7 @@
  * `tsTypeNodeToGdType` and never reach this module.
  */
 
-import ts from 'typescript';
+import * as ts from '../../typescript/index.ts';
 import { isAnonymousClassName } from '../common/index.ts';
 
 /**
@@ -79,13 +79,19 @@ export function isStaticContext(node: ts.Node): boolean {
       ts.isGetAccessorDeclaration(n) ||
       ts.isSetAccessorDeclaration(n)
     ) {
-      return (
-        n.modifiers?.some((m) => m.kind === ts.SyntaxKind.StaticKeyword) ??
-        false
-      );
+      return isStaticMember(n);
     }
   }
   return false;
+}
+
+/** True for a class member with the `static` modifier. */
+export function isStaticMember(node: ts.Node): boolean {
+  return (
+    ts.canHaveModifiers(node) &&
+    (node.getModifiers()?.some((m) => m.kind === ts.SyntaxKind.StaticKeyword) ??
+      false)
+  );
 }
 
 /**
@@ -110,7 +116,8 @@ export function getOwnClassName(
 function bindingBinds(pattern: ts.BindingName, target: string): boolean {
   if (ts.isIdentifier(pattern)) return pattern.text === target;
   return pattern.elements.some(
-    (el) => !ts.isOmittedExpression(el) && bindingBinds(el.name, target),
+    (el) =>
+      !ts.isOmittedExpression(el) && !!el.name && bindingBinds(el.name, target),
   );
 }
 
@@ -130,7 +137,9 @@ function declarationsBind(
  */
 function scopeBinds(n: ts.Node, target: string): boolean {
   if (ts.isFunctionLike(n)) {
-    return n.parameters.some((p) => bindingBinds(p.name, target));
+    return n.parameters.some(
+      (p) => ts.isParameterDeclaration(p) && bindingBinds(p.name, target),
+    );
   }
   if (ts.isCatchClause(n)) {
     return (
@@ -166,7 +175,7 @@ function scopeBinds(n: ts.Node, target: string): boolean {
  * True when a local, parameter, or nested declaration named `target`
  * is in scope at `node`, anywhere between it and the class body.
  */
-function isShadowedByLocal(node: ts.Node, target: string): boolean {
+export function isShadowedByLocal(node: ts.Node, target: string): boolean {
   for (let n: ts.Node | undefined = node.parent; n; n = n.parent) {
     if (ts.isClassDeclaration(n) || ts.isClassExpression(n)) return false;
     if (scopeBinds(n, target)) return true;

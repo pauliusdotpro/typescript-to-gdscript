@@ -3,6 +3,7 @@
 
 /** Texture for 2D and 3D. */
 declare class Texture2D extends Texture {
+  private __is_Texture2D: true;
   /**
    * Called when the entire {@link Texture2D} is requested to be drawn over a {@link CanvasItem}, with the top-left offset specified in `pos`. `modulate` specifies a multiplier for the colors being drawn, while `transpose` specifies whether drawing should be performed in column-major order instead of row-major order (resulting in 90-degree clockwise rotation).
    * **Note:** This is only used in 2D rendering, not 3D.

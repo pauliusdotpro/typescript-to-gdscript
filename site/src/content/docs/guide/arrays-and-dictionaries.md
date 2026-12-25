@@ -50,7 +50,16 @@ func _ready():
 
 Write a typed array as `T[]` or `Array<T>`: `string[]` becomes `Array[String]`, `Array<Node2D>` becomes `Array[Node2D]`. GDScript has no nested typed arrays, so `int[][]` becomes `Array[Array]`. An array with no annotation, like `let list = [1, 2]`, stays an untyped `Array` in GDScript. Godot's methods that take a function (`filter`, `map`, `any`, `all`, `reduce`, `sort_custom`) take an arrow function, which becomes a lambda.
 
-Methods that may find no element (`pop_back()`, `pop_front()`, `front()`, `back()`, `pick_random()`, `get()`) return `T | null`: on an empty array Godot gives `null`. Indexing with `items[0]` stays `T`, since out of range it stops the script instead.
+`range()`, `map()` and a few others make an untyped array in Godot, which it refuses to put into an `Array[int]`. Where your code has a written type, tstogd converts the array for you:
+
+```ts nocheck
+const doubled: int[] = this.scores.map((s) => s * 2);
+// var doubled: Array[int] = Array(self.scores.map(func(s): return s * 2), TYPE_INT, "", null)
+```
+
+So write the type when you store such an array in a variable: with `const doubled = this.scores.map(...)`, the array is untyped in GDScript, and tstogd reports a type error where you pass `doubled` to a function that takes `int[]`: Godot would stop the script there.
+
+Methods that may find no element (`pop_back()`, `pop_front()`, `front()`, `back()`, `pick_random()`, `get()`) return `T | null`: on an empty array Godot gives `null`. Indexing with `items[0]` stays `T`, since out of range it stops the script instead. As in GDScript, `items[-1]` is the last element.
 
 ## Loops and `range`
 
@@ -91,7 +100,7 @@ Describe a dictionary's shape with `type Hit = { … }` rather than an `interfac
 
 ## Typed dictionaries
 
-`Dictionary<K, V>` lets TypeScript check the keys and values. Index reads become `.get()` here as well. The `.gd` gets a plain `Dictionary`.
+`Dictionary<K, V>` lets TypeScript check the keys and values. Index reads become `.get()` here as well. The `.gd` gets a `Dictionary[K, V]`, so an exported one is typed in the inspector, too.
 
 ```ts
 export class Scores extends Node {
@@ -108,7 +117,7 @@ export class Scores extends Node {
 class_name Scores
 extends Node
 
-var scores: Dictionary = {}
+var scores: Dictionary[String, int] = {}
 
 func add(player: String, points: int):
 	self.scores[player] = self.scores.get(player, 0) + points
@@ -116,6 +125,22 @@ func add(player: String, points: int):
 ```
 
 `get(key)` returns `V | null`, since a missing key reads `null`. Pass a default, as `get(player, 0)` does above, to get a `V`. The same goes for `get_or_add`. An index read like `scores[player]` is `V | undefined` for the same reason: narrow it with `!= null`, or write `scores[player]!` when the key is surely there (`!` is dropped from the `.gd`). To pass on a read you haven't narrowed, use `get(player)`. A plain object type promises its keys: a shape like `stats` above, or `Record<string, int>`, keeps its value types.
+
+Godot only puts a dictionary into a typed variable if it was created with the same types. A literal is, when it is written straight into its place. A variable needs its type written down:
+
+```ts
+export class Shop extends Node {
+  prices: Dictionary<string, int> = {};
+
+  restock() {
+    this.prices = { sword: 10 };
+    let next: Dictionary<string, int> = { bow: 8 };
+    this.prices = next;
+  }
+}
+```
+
+Without the annotation on `next`, the converter reports the last line. To fill a typed dictionary from data without types, such as parsed JSON, use `this.prices.assign(data)`.
 
 ## Keys that aren't strings
 
@@ -140,10 +165,10 @@ export class Board extends Node2D {
 class_name Board
 extends Node2D
 
-var pieces = Dictionary()
+var pieces: Dictionary[Vector2i, Node2D] = {}
 
 func _ready():
-	var names = {
+	var names: Dictionary[Vector2i, String] = {
 		Vector2i.LEFT: "west",
 		Vector2i.RIGHT: "east",
 	}

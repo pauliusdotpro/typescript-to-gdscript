@@ -3,6 +3,7 @@
 
 /** A button that represents a link. */
 declare class LinkButton extends BaseButton {
+  private __is_LinkButton: true;
   /** Ellipsis character used for text clipping. */
   ellipsis_char: string;
   focus_mode: Control.FocusMode;

@@ -3,6 +3,7 @@
 
 /** Holds a line of text. */
 declare class TextLine extends RefCounted {
+  private __is_TextLine: true;
   /** Sets text alignment within the line as if the line was horizontal. */
   alignment: HorizontalAlignment;
   /** Text writing direction. */

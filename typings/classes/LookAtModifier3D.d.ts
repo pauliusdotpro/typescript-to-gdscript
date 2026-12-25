@@ -3,6 +3,7 @@
 
 /** The {@link LookAtModifier3D} rotates a bone to look at a target. */
 declare class LookAtModifier3D extends SkeletonModifier3D {
+  private __is_LookAtModifier3D: true;
   /** Index of the {@link bone_name} in the parent {@link Skeleton3D}. */
   bone: int;
   /** The bone name of the {@link Skeleton3D} that the modification will operate on. */

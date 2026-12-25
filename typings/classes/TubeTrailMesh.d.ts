@@ -3,6 +3,7 @@
 
 /** Represents a straight tube-shaped {@link PrimitiveMesh} with variable width. */
 declare class TubeTrailMesh extends PrimitiveMesh {
+  private __is_TubeTrailMesh: true;
   /**
    * If `true`, generates a cap at the bottom of the tube. This can be set to `false` to speed up generation and rendering when the cap is never seen by the camera.
    */

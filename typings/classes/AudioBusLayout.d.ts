@@ -3,6 +3,7 @@
 
 /** Stores information about the audio buses. */
 declare class AudioBusLayout extends Resource {
+  private __is_AudioBusLayout: true;
 }
 
 declare namespace AudioBusLayout {

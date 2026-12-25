@@ -5,7 +5,9 @@ description: 'full reference for every tstogd CLI command and its flags.'
 
 > Brief: full reference for every `tstogd` CLI command and its flags.
 
-The CLI binary is `tstogd`. A global `--debug` flag (placed before the subcommand) enables verbose info/debug messages on any command, and `-V` / `--version` prints the installed `tstogd` version.
+The CLI binary is `tstogd`. Run it in your project with `npx --no tstogd convert`, `pnpm exec tstogd convert` or `bunx --no-install tstogd convert`, or from the `scripts` of `package.json`, where `tstogd convert` is enough. The examples here leave that out. Keep the `--no`: `tstogd` is a command of the package `typescript-to-gdscript`, not a package itself, and in a project that lacks it `npx` would otherwise install whatever has that name on npm.
+
+A global `--debug` flag (placed before the subcommand) enables verbose info/debug messages on any command, and `-V` / `--version` prints the installed `tstogd` version.
 
 > **You usually only need `convert` and `watch`.** Both convert your TypeScript _and_ regenerate every typing (scene, script, resource, addon) _and_ run the diagnostic check in a single pass — there is no separate "generate typings" step to remember. The remaining commands (`generate-typings`, `generate-addon-typings`, `validate-gd`, `clear-cache`, …) cover one-off setup, migration, or custom Godot builds; a typical project never runs them directly.
 
@@ -19,12 +21,14 @@ The CLI binary is `tstogd`. A global `--debug` flag (placed before the subcomman
 | [`convert`](#tstogd-convert)                                                   | Convert TS → GD                                             |
 | [`watch`](#tstogd-watch)                                                       | Watch TS files and auto-convert                             |
 | [`validate-gd`](#tstogd-validate-gd)                                           | Run Godot CLI validation on `.gd` files, remap errors to TS |
+| [`map-trace`](#tstogd-map-trace)                                               | Replace `.gd` lines in a stack trace or log with `.ts` ones |
 | [`clear-cache`](#tstogd-clear-cache)                                           | Clear conversion cache                                      |
 | [`initial-convert-gd-to-ts`](#tstogd-initial-convert-gd-to-ts)                 | One-shot bulk GD → TS migration                             |
 | [`generate-typings`](#tstogd-generate-typings)                                 | Generate scene/script typings                               |
 | [`generate-gdscript-global-typings`](#tstogd-generate-gdscript-global-typings) | Generate Godot engine class typings from XML docs           |
 | [`generate-addon-typings`](#tstogd-generate-addon-typings)                     | Generate typings for addon GDScript files                   |
 | [`open-editor`](#tstogd-open-editor)                                           | Open `.gd` as its `.ts` source in an editor                 |
+| [`lsp`](#tstogd-lsp)                                                           | Language server: errors in your editor while you type       |
 
 ## `tstogd init`
 
@@ -36,9 +40,9 @@ tstogd init
 
 The command will:
 
-1. **Create `tstogd.json`** — asks for TypeScript source directory, GDScript output directory, and typings directory.
-2. **Create `tsconfig.json`** (optional, asks first) — from a template with proper settings for Godot development (`noLib`, strict mode, typings reference, `typescript-to-gdscript/ts-plugin` enabled under `compilerOptions.plugins` for live IDE diagnostics)
-3. **Install npm packages** (optional, asks first) — TypeScript as a dev dependency via `npm install --save-dev`, limited to the supported range (`>=5.5.0 <6`), since a bare `typescript` would install the latest major. If `package.json` doesn't exist, offers to create a minimal one.
+1. **Create `tstogd.json`** — asks for TypeScript source directory, GDScript output directory, and typings directory. Tells you when the output directory already holds `.gd` files.
+2. **Create `tsconfig.json`** (optional, asks first) — from a template with proper settings for Godot development (`noLib`, strict mode, typings reference). In an existing one it only offers to remove the entry of the [old TypeScript plugin](/typescript-to-gdscript/reference/ide-integration/#coming-from-the-typescript-plugin).
+3. **Install npm packages** (optional, asks first) — TypeScript as a dev dependency via `npm install --save-dev`, for your editor and `tsc`, in the version tstogd itself comes with, so that all of them report the same errors. If `package.json` doesn't exist, offers to create a minimal one.
 4. **Create `node_modules/.gdignore`** (optional, asks first) — to exclude node_modules from Godot's file scanner. Only offered when `node_modules` already exists.
 5. **Add `node_modules/` to `.gitignore`** (optional, asks first) — creates the file or appends to it if the rule isn't already present.
 6. **Add a tstogd section to `AGENTS.md`** (optional, asks first) — tells AI agents to read `node_modules/typescript-to-gdscript/SYNTAX.md` before they touch a script. Creates the file or appends to it if the section isn't already there. The guide ships with the package, so it matches the installed version.
@@ -57,10 +61,32 @@ tstogd convert src/Player.ts --gd-dir scripts/
 
 Source maps are stored in the cache directory (not alongside `.gd` files).
 
-By default every file is converted fresh on each run — correct even when the
-output depends on types from _other_ files (imports, scene typings, global
-classes) that changed since the last run. Results are still written to the
-cache so `watch` and the IDE plugin can reuse them.
+By default every file is converted fresh on each run. Results are still
+written to the cache so `watch` can reuse them.
+
+A file name or pattern that matches nothing is an error.
+
+One file with a problem doesn't stop the others. A file with a syntax error, an
+empty one, or one whose `.gd` is locked or read-only is reported, and its `.gd`
+keeps the last good version.
+
+### Which `.gd` files tstogd may write
+
+`convert` and `watch` only overwrite or delete `.gd` files that tstogd generated. They keep the list in `.tstogd-manifest` in the output folder. Commit that file together with the `.gd` files; if you don't commit the `.gd` files, leave it out as well.
+
+- **A `.gd` you wrote** (`scripts/enemy.gd`, when you add `src/enemy.ts`) is not overwritten. The file is reported and the command exits with an error. Rename one of the two, or replace the `.gd` with `tstogd convert --take-ownership src/enemy.ts`.
+- **A generated `.gd` that you edited** is not overwritten either, so the edit isn't lost. Move it into the `.ts`, then run the same command.
+- **A deleted `.ts`** takes its `.gd`, `.gd.uid` and typings with it. If a scene still uses the script, it is named and the command exits with an error.
+- **A renamed `.ts`** moves its `.gd` together with the `.gd.uid`, so scenes keep working. This includes files that swap names, and renames that only change upper and lower case, which matter in an exported game. Paths in scenes, resources and autoloads are updated. Any other mention of the old path is reported as an error for you to change.
+
+A rename is recognised by the same content, the same class name, or, if you renamed the class as well, by similar code. When tstogd can't tell where a script went, it says so and exits with an error instead of guessing.
+
+#### Git
+
+- After a merge conflict, resolve the `.ts` files and run `tstogd convert`. It writes the `.gd` files again, also those with conflict markers, and cleans up `.tstogd-manifest`.
+- Git on Windows and macOS doesn't notice when only the case of a name changes. Rename with `git mv`, for the `.ts` as well as for its `.gd` and `.gd.uid`.
+
+Projects converted with an older tstogd have no such list yet. The first run adds every `.gd` that is the same as the conversion gives, or as the cache recorded. If some are refused although tstogd generated them, run `tstogd convert --take-ownership` once.
 
 Options:
 
@@ -69,7 +95,9 @@ Options:
 - `--gd-subdir <name>` — Put each `.gd` in this subfolder of its `.ts` folder (overrides `gdSubdir`; replaces the config's `gdDir`)
 - `--root-dir <dir>` — Root directory (default: `.`)
 - `--tsconfig <path>` — Path to tsconfig.json
-- `--use-cache` — Skip conversion for files with a fresh cache entry (fast, but may keep stale `.gd` output when types in imported files or global typings changed)
+- `--use-cache` — Skip files whose output can't have changed: the `.ts` and `.gd` are as they were, and so are the types in the rest of the project. Editing only the body of a function with a return type doesn't affect other files.
+- `--take-ownership` — Overwrite `.gd` files that tstogd did not generate, or that were edited since. Give the files to limit it to those.
+- `--allow-outside-project` — Allow `gdDir`, `typingsDir` and `cacheDir` [outside the project](/typescript-to-gdscript/reference/configuration/#folders-outside-the-project)
 - `--no-cache` — Disable cache entirely (no reads, no writes)
 - `--emit-on-error` — Emit output files even when conversion errors occur (errors inlined as `# ERROR:` comments)
 
@@ -77,19 +105,26 @@ Options:
 
 After converting, `convert` runs a full three-source diagnostic check unless disabled, and also reports problems found while generating addon typings:
 
-| Source     | Label             | Notes                                                                                                                                                             |
-| ---------- | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| TypeScript | `[TS:severity]`   | Semantic + syntactic errors (requires `--tsconfig`; noise codes TS2434/2435/2449 and the super-call codes TS2377/17009 suppressed)                                |
-| Converter  | `[CONV:severity]` | Errors and warnings from the TS→GD transformer                                                                                                                    |
-| Godot      | `[GD:severity]`   | Every generated script, compiled in one headless Godot run that doesn't start the project (Godot from `godotPath`, `GODOT_PATH` or `PATH`; needs `project.godot`) |
-| Addons     | `[ADDON:warning]` | Problems in the generated addon typings — always warnings, never fail the run                                                                                     |
+| Source     | Label             | Notes                                                                                                                                                                                        |
+| ---------- | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TypeScript | `[TS:severity]`   | Semantic + syntactic errors (requires `--tsconfig`; noise codes TS2434/2435/2449 and the super-call codes TS2377/17009 suppressed)                                                           |
+| Converter  | `[CONV:severity]` | Errors and warnings from the TS→GD transformer                                                                                                                                               |
+| Godot      | `[GD:severity]`   | Every generated script, compiled in one headless Godot run. No scene or autoload starts, but static initialisers run (Godot from `godotPath`, `GODOT_PATH` or `PATH`; needs `project.godot`) |
+| Addons     | `[ADDON:warning]` | Problems in the generated addon typings — always warnings, never fail the run                                                                                                                |
 
 Extra flags:
 
-- `--no-emit` — Dry-run: convert in memory, report stale `.gd` outputs, do not write files. Godot validates existing `.gd` files on disk. Note: for files flagged as stale, Godot errors are reported at `.gd` positions (no source-map remap to `.ts` — the in-memory map doesn't match what's on disk).
+- `--no-emit` — Dry-run: convert in memory, report stale `.gd` outputs and those a real run would refuse to overwrite, do not write files. Godot validates existing `.gd` files on disk. Note: for files flagged as stale, Godot errors are reported at `.gd` positions (no source-map remap to `.ts` — the in-memory map doesn't match what's on disk).
 - `--no-check` — Skip the post-convert diagnostic check (write files only). Addon warnings still print: they come from typings generation, not the check.
 - `--godot-path <path>` — Path to Godot executable (default: `godotPath`, then `GODOT_PATH`, then `godot` on `PATH`)
 - `--project-root <dir>` — Godot project root for shared-package links and validation
+
+When Godot can't do its part, that is an error, too, and `convert` exits with 1: the executable is missing or isn't Godot, or Godot crashes, hangs or stops before it has checked every script. Set [`disableGodotLint`](/typescript-to-gdscript/reference/configuration/#tstogdjson) to work without Godot.
+
+Godot only knows your `class_name`s from a list in the `.godot` folder. If the check fails because that list is behind, tstogd updates it and checks again:
+
+- In a project Godot has never opened, such as a CI checkout, it runs `godot --import` once. Like the first start of the editor, this imports the assets and creates the `.uid` and `.import` files.
+- Otherwise it only adds the new or moved classes to the list. That is safe while the project is open in the editor.
 
 ```bash
 # Normal convert + full check
@@ -104,7 +139,7 @@ tstogd convert --no-check
 
 ## `tstogd watch`
 
-The long-running version of `convert`, and the only command most projects keep running. It watches not just `.ts` files but also `.tscn` scenes, `.tres`/`.res` resources, common asset files, and `project.godot` — so editing your scene tree in Godot **regenerates the affected scene typings live**. Each batch updates the affected typings first, then reconverts the changed `.ts` (with source maps); after the batch settles (~1s debounce) it runs a full diagnostic check and clears the console before printing results.
+The long-running version of `convert`, and the only command most projects keep running. It watches not just `.ts` files but also `.tscn` scenes, `.tres`/`.res` resources, common asset files, and `project.godot` — so editing your scene tree in Godot **regenerates the affected scene typings live**. Each batch updates the affected typings first, then reconverts the changed `.ts` (with source maps), then the files whose output depends on a type that changed; after the batch settles (~1s debounce) it runs a full diagnostic check and clears the console before printing results.
 
 The command synchronizes shared-package links before it starts the watcher. The watcher always ignores `tstogd_modules` as input.
 
@@ -114,7 +149,11 @@ tstogd watch --ts-dir src --gd-dir scripts
 
 Source maps are stored in the cache directory.
 
-> **Self-healing:** an edit in one file can change the correct output of _other_ files (shared types, scene typings). When that happens, it surfaces as new errors in the per-cycle check, and `watch` reconverts those files automatically. Stale output that causes no error may still linger, so run `tstogd convert` after a session for a guaranteed full refresh.
+When `tsconfig.json` or a config it extends changes, every script is converted again. After a change to `tstogd.json`, stop `watch` and start it again; it reminds you. Press Ctrl-C to stop it, and a second time to stop it at once.
+
+On Windows, stop it before `npm ci` or before you delete `node_modules`, and close your editor or stop its `tstogd lsp`: Windows doesn't delete programs that are running, such as TypeScript's compiler. After an update of the package, start both again.
+
+It follows the same [rules about which `.gd` files it may write](#which-gd-files-tstogd-may-write) as `convert`, and never stops because of a file: a locked `.gd`, or one that isn't tstogd's, is reported and tried again after the next change. While a file has a syntax error, the `.gd` files that depend on it keep their last good version, too.
 
 Options:
 
@@ -127,7 +166,8 @@ Options:
 - `--godot-path <path>` — Path to Godot executable (default: `godotPath`, then `GODOT_PATH`, then `godot` on `PATH`)
 - `--project-root <dir>` — Godot project root for shared-package links and validation
 - `--emit-on-error` — Emit output files even when conversion errors occur
-- `--no-check` — Disable the debounced full-project diagnostic check
+- `--allow-outside-project` — Allow `gdDir`, `typingsDir` and `cacheDir` [outside the project](/typescript-to-gdscript/reference/configuration/#folders-outside-the-project)
+- `--no-check` — Disable the debounced full-project diagnostic check. Godot then checks only the scripts that were just written.
 
 ## `tstogd validate-gd`
 
@@ -143,7 +183,35 @@ Options:
 - `--godot-path <path>` — Path to Godot executable (otherwise resolved via `godotPath` / `GODOT_PATH`)
 - `--project-root <dir>` — Godot project root, must contain `project.godot` (default: `.`)
 
-Exits non-zero if any error-severity diagnostic is reported. Output format: `[ERROR|WARN|INFO] <file>:<line>:<col> - <message>`.
+As in every Godot check, loading a script runs its static initialisers.
+
+Exits non-zero if any error-severity diagnostic is reported, or if Godot can't run or crashes. A class list that is behind is updated as [for `convert`](#diagnostic-modes). Output format: `[ERROR|WARN|INFO] <file>:<line>:<col> - <message>`.
+
+## `tstogd map-trace`
+
+Replace the `.gd` positions in a stack trace or device log with TypeScript ones. Reads a file, `--text`, or standard input, and prints everything else unchanged.
+
+```bash
+tstogd map-trace crash.log
+adb logcat -d | tstogd map-trace
+tstogd map-trace --text "at: _ready (res://scripts/player.gd:12)"
+# at: _ready (src/player.ts:15)
+```
+
+It finds every `<path>.gd:<line>`, with or without a column, whatever surrounds it: Godot's console output and debugger, `adb logcat`, the iOS console. The path can be `res://…`, absolute, or only a file name as in the debugger. `.gdc` files of an exported game work, too. Scripts you wrote in GDScript keep their position.
+
+Options:
+
+- `--text <trace>` — The trace itself, instead of a file
+- `--root-dir <dir>` — Root directory (default: `.`)
+
+The source maps are in the cache and belong to the `.gd` files of the last conversion. A position stays as it is, with the reason on standard error and exit code 1, when:
+
+- the `.gd` on disk isn't the one the source map was made for (someone edited it, or git replaced it), or there is no source map. Run `tstogd convert`;
+- the line has no counterpart in the TypeScript;
+- the log has only a file name and several scripts have it, the ones you wrote in GDScript included.
+
+If only the `.ts` changed since, the lines are those of the converted version, and a note says so. The command can't know whether the game in the log was built from the `.gd` files you have now; see [Errors from an exported game](/typescript-to-gdscript/guide/exported-games/).
 
 ## `tstogd clear-cache`
 
@@ -153,7 +221,7 @@ Clear the conversion cache. Useful when cache becomes stale or after upgrading t
 tstogd clear-cache
 ```
 
-The cache directory itself is kept — only its contents are reset, so a running IDE or `tstogd watch` picks up the clear instead of writing its own copy back.
+Only files the cache made are deleted; anything else in the folder stays. The cache directory itself is kept, so a running `tstogd watch` picks up the clear instead of writing its own copy back.
 
 Options:
 
@@ -180,7 +248,7 @@ Arguments / options:
 - `--root-dir <dir>` — Root directory, base for the two dirs above (default: `.`).
 - `--registry <path>` — Path to `godot-class-registry.json` (overrides `tstogd.json` and the bundled registry).
 - `--unsafe-use-any` — Use `any` instead of `unknown` for unresolvable types. Less strict, more error-prone.
-- `--emit-on-error` — Write output files even when conversion errors occur (errors inlined as comments).
+- `--emit-on-error` — Write output files even when conversion errors occur (errors inlined as comments). Without it, a file with an error is left out, listed at the end, and the command exits non-zero.
 - `-f, --force` — Overwrite existing `.ts` outputs. Without it, files whose `.ts` already exists are skipped and the command exits non-zero.
 
 **Where files come from and go:** input is resolved relative to `gdDir`; each `<gdDir>/path/to/x.gd` is written to `<tsDir>/path/to/x.ts`. With `gdSubdir`, `<dir>/gd/x.gd` is written to `<dir>/x.ts`. A `.gd` with no place in the layout (outside `gdDir`, or outside a `gdSubdir` folder) is skipped with a warning, and is an error when passed as an argument. Full details + the post-conversion helpers in [GD-to-TS migration](/typescript-to-gdscript/guide/migrating-from-gdscript/).
@@ -259,8 +327,24 @@ Options:
 
 Godot editor-settings configuration and per-editor command examples in [IDE integration](/typescript-to-gdscript/reference/ide-integration/#tstogd-open-editor).
 
+## `tstogd lsp`
+
+A language server for editors, over standard input and output. It reports converter and Godot errors for open scripts, unsaved text included. Your editor starts it; see [Editor setup](/typescript-to-gdscript/guide/editor-setup/) and [what it reports](/typescript-to-gdscript/reference/ide-integration/#tstogd-lsp).
+
+```bash
+tstogd lsp
+```
+
+Options:
+
+- `--typescript-errors` — Report TypeScript's own errors as well, for an editor without a TypeScript server. Leaves out [those that mean nothing here](/typescript-to-gdscript/reference/ide-integration/#errors-of-typescript-that-mean-nothing-here).
+- `--no-godot` — Don't run Godot, whatever `disableGodotLint` says.
+- `--godot` — Run Godot although `disableGodotLint` is set. Only in projects where you [ran the CLI](/typescript-to-gdscript/reference/ide-integration/#when-it-runs-godot).
+
+It takes project settings from the `tstogd.json` nearest to each file and notices when that changes.
+
 ## See also
 
 - [GD-to-TS migration](/typescript-to-gdscript/guide/migrating-from-gdscript/) — `initial-convert-gd-to-ts` and the post-conversion helpers
 - [Typings](/typescript-to-gdscript/reference/typings/) — `generate-typings`, `generate-gdscript-global-typings`, `generate-addon-typings`
-- [IDE integration](/typescript-to-gdscript/reference/ide-integration/) — `open-editor` and editor configuration
+- [IDE integration](/typescript-to-gdscript/reference/ide-integration/) — `lsp`, `open-editor` and editor configuration

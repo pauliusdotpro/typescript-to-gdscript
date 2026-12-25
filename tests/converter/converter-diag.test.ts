@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach } from 'bun:test';
 import { convertTsToGd } from '../../src/converter/ts-to-gd/index.js';
 import {
   readFileSync,
@@ -8,7 +8,7 @@ import {
   rmSync,
 } from 'fs';
 import { join, basename } from 'path';
-import ts from 'typescript';
+import * as ts from '../../src/typescript/index.ts';
 import { tmpdir } from 'os';
 import { NOISE_CODES } from '../../src/checker/ts-diagnostics.js';
 
@@ -68,12 +68,12 @@ function convert(code: string, filename: string) {
   );
   if (typed) {
     const errors = program
-      .getSemanticDiagnostics(program.getSourceFile(filePath))
+      .getSemanticDiagnostics(filePath)
       .filter((d) => !NOISE_CODES.has(d.code))
-      .map((d) => {
-        const { line } = d.file!.getLineAndCharacterOfPosition(d.start!);
-        return `${line + 1}: ${ts.flattenDiagnosticMessageText(d.messageText, ' ')}`;
-      });
+      .map(
+        (d) =>
+          `${d.startPosition!.line + 1}: ${ts.flattenDiagnosticMessage(d, ' ')}`,
+      );
     expect(errors, `${filename} has TypeScript errors`).toEqual([]);
   }
   return convertTsToGd({ filePath, rootDir: TMP_DIR, program });
@@ -168,4 +168,34 @@ describe('Converter Diagnostics: Fixture-based tests', () => {
       }
     });
   }
+});
+
+describe('Converter Diagnostics: a failure of the converter itself', () => {
+  it('is a diagnostic at the code it was working on', () => {
+    mkdirSync(TMP_DIR, { recursive: true });
+    const filePath = join(TMP_DIR, 'broken.ts');
+    writeFileSync(
+      filePath,
+      'export class Broken extends Node {\n  f(): void {\n    let a = 1;\n    print(a);\n  }\n}\n',
+    );
+    const program = ts.createProgram([filePath], {});
+    const checker = ts.getTypeChecker(program);
+    const getTypeAtLocation = checker.getTypeAtLocation.bind(checker);
+    Object.assign(checker, {
+      getTypeAtLocation: (node: ts.Node) => {
+        if (ts.isIdentifier(node) && node.text === 'a') throw new Error('boom');
+        return getTypeAtLocation(node);
+      },
+    });
+    const result = convertTsToGd({ filePath, rootDir: TMP_DIR, program });
+    expect(result.diagnostics).toEqual([
+      {
+        message: 'The converter crashed here, which is a bug in it: boom',
+        severity: 'error',
+        file: filePath,
+        line: 4,
+        column: 5,
+      },
+    ]);
+  });
 });

@@ -3,6 +3,7 @@
 
 /** Holds data that can be used to animate anything in the engine. */
 declare class Animation extends Resource {
+  private __is_Animation: true;
   /** Returns `true` if the capture track is included. This is a cached readonly value for performance. */
   readonly capture_included: boolean;
   /**

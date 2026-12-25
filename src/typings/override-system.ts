@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync, existsSync } from 'fs';
 import { join } from 'path';
-import ts from 'typescript';
+import * as ts from '../typescript/index.ts';
 
 // ─── Types ───────────────────────────────────────────────────────
 
@@ -45,19 +45,11 @@ function loadOverridesFromDir(overrideDir: string): Map<string, ParsedOverride> 
   for (const file of files) {
     const filePath = join(overrideDir, file);
     const content = readFileSync(filePath, 'utf-8');
-    const sourceFile = ts.createSourceFile(
-      filePath,
-      content,
-      ts.ScriptTarget.Latest,
-      true,
-    );
+    const sourceFile = ts.parseSourceFile(filePath, content);
 
     for (const stmt of sourceFile.statements) {
-      var name: string | undefined;
-      var header: string | undefined;
-      var membersNode:
-        | ts.NodeArray<ts.TypeElement | ts.ClassElement>
-        | undefined;
+      let name: string | undefined;
+      let header: string | undefined;
 
       if (ts.isInterfaceDeclaration(stmt)) {
         name = stmt.name.text;
@@ -84,20 +76,25 @@ function loadOverridesFromDir(overrideDir: string): Map<string, ParsedOverride> 
         }
       }
 
-      if (!name || !(stmt as any).members) continue;
-      membersNode = (stmt as any).members as ts.NodeArray<any>;
+      const membersNode = (
+        stmt as ts.Statement & {
+          members?: ts.NodeArray<ts.TypeElement | ts.ClassElement>;
+        }
+      ).members;
+      if (!name || !membersNode) continue;
 
       const members = new Map<string, string>();
       const extras: string[] = [];
 
       for (const member of membersNode) {
-        var memberName: string | undefined;
+        let memberName: string | undefined;
 
-        if (ts.isMethodDeclaration(member) || ts.isMethodSignature(member)) {
+        if (ts.isMethodDeclaration(member) || ts.isMethodSignatureDeclaration(member)) {
           memberName = member.name?.getText(sourceFile);
         } else if (
           ts.isPropertyDeclaration(member) ||
-          ts.isPropertySignature(member)
+          ts.isPropertySignatureDeclaration(member) ||
+          ts.isAccessorDeclaration(member)
         ) {
           memberName = member.name?.getText(sourceFile);
         } else if (ts.isIndexSignatureDeclaration(member)) {
@@ -106,11 +103,12 @@ function loadOverridesFromDir(overrideDir: string): Map<string, ParsedOverride> 
           continue;
         } else if (
           ts.isCallSignatureDeclaration(member) ||
-          ts.isConstructSignatureDeclaration(member)
+          ts.isConstructSignatureDeclaration(member) ||
+          ts.isConstructorDeclaration(member)
         ) {
           // Anonymous call/construct signatures (e.g. DictionaryConstructor's
-          // `<K, V>(): Dictionary<K, V>`) — keep verbatim as extras since they
-          // have no member name to key/merge on.
+          // `<K, V>(): Dictionary<K, V>`) and constructors — keep verbatim as
+          // extras since they have no member name to key/merge on.
           extras.push('  ' + member.getText(sourceFile));
           continue;
         }
@@ -119,7 +117,7 @@ function loadOverridesFromDir(overrideDir: string): Map<string, ParsedOverride> 
           // Get text without excessive leading trivia, but keep JSDoc
           const start = member.getStart(sourceFile);
           const end = member.getEnd();
-          var text = content.substring(start, end).trimEnd();
+          let text = content.substring(start, end).trimEnd();
 
           // Check for JSDoc above (between fullStart and start)
           const trivia = content.substring(member.getFullStart(), start);
@@ -311,11 +309,16 @@ export function applyOverride(generated: string, override: ParsedOverride): stri
   // Replace header line (first line that has interface/class + {)
   if (override.header) {
     const headerIdx = lines.findIndex((l) =>
-      /^(declare\s+)?(interface|class)\s/.test(l.trim()),
+      /^(declare\s+)?(abstract\s+)?(interface|class)\s/.test(l.trim()),
     );
     if (headerIdx >= 0) {
+      // An override that names the interface only keeps what it extends
+      // (`ProjectSettings extends GodotObject`).
+      const inherits =
+        /\binterface \w+$/.test(override.header) &&
+        / extends [^{]+?(?= \{)/.exec(lines[headerIdx]!)?.[0];
       // The override header may be multi-line (with JSDoc). Split it into individual lines.
-      const headerLines = (override.header + ' {').split('\n');
+      const headerLines = (override.header + (inherits || '') + ' {').split('\n');
       // Ensure the interface/class line has `declare` prefix
       for (let hi = 0; hi < headerLines.length; hi++) {
         if (
@@ -343,7 +346,7 @@ export function applyOverride(generated: string, override: ParsedOverride): stri
   // Parse generated members: find each "  memberName(" or "  memberName:" line
   const result: string[] = [];
   const usedOverrides = new Set<string>();
-  var i = 0;
+  let i = 0;
 
   // Copy lines up to and including the opening brace
   while (i < lines.length) {
@@ -356,7 +359,7 @@ export function applyOverride(generated: string, override: ParsedOverride): stri
   }
 
   // Process body lines — buffer JSDoc lines so they can be dropped when a member is overridden
-  var pendingJsDoc: string[] = [];
+  let pendingJsDoc: string[] = [];
   while (i < lines.length) {
     const line = lines[i];
     const trimmed = line.trimStart();

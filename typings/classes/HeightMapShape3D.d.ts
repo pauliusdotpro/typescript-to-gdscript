@@ -3,10 +3,12 @@
 
 /** A 3D heightmap shape used for physics collision. */
 declare class HeightMapShape3D extends Shape3D {
+  private __is_HeightMapShape3D: true;
   /**
    * Heightmap data. The array's size must be equal to {@link map_width} multiplied by {@link map_depth}.
    */
-  map_data: PackedFloat32Array;
+  get map_data(): PackedFloat32Array;
+  set map_data(value: PackedFloat32Array | Array<float>);
   /** Number of vertices in the depth of the heightmap. Changing this will resize the {@link map_data}. */
   map_depth: int;
   /** Number of vertices in the width of the heightmap. Changing this will resize the {@link map_data}. */

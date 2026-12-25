@@ -3,6 +3,7 @@
 
 /** A packed array of {@link Vector4}s. */
 declare interface PackedVector4Array {
+  readonly [__value_type]: 'PackedVector4Array';
   /** Appends an element at the end of the array (alias of {@link push_back}). */
   append(value: Vector4 | Vector4i): boolean;
   /** Appends a {@link PackedVector4Array} at the end of this array. */
@@ -87,6 +88,8 @@ declare interface PackedVector4Array {
   sort(): void;
   /** Returns a {@link PackedByteArray} with each vector encoded as bytes. */
   to_byte_array(): PackedByteArray;
+
+  [index: number]: Vector4;
 
   // Operator overloads
   [__ops_ne]: { right: PackedVector4Array; ret: boolean };

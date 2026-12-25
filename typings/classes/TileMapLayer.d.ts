@@ -3,6 +3,7 @@
 
 /** Node for 2D tile-based maps. */
 declare class TileMapLayer extends Node2D {
+  private __is_TileMapLayer: true;
   /** Enable or disable collisions. */
   collision_enabled: boolean;
   /**
@@ -34,7 +35,8 @@ declare class TileMapLayer extends Node2D {
    */
   rendering_quadrant_size: int;
   /** The raw tile map data as a byte array. */
-  tile_map_data: PackedByteArray;
+  get tile_map_data(): PackedByteArray;
+  set tile_map_data(value: PackedByteArray | Array<int>);
   /**
    * The {@link TileSet} used by this layer. The textures, collisions, and additional behavior of all available tiles are stored here.
    */
@@ -218,7 +220,7 @@ declare class TileMapLayer extends Node2D {
   /**
    * Pastes the {@link TileMapPattern} at the given `position` in the tile map. See also {@link get_pattern}.
    */
-  set_pattern(position: Vector2i | Vector2, pattern: TileMapPattern): void;
+  set_pattern(position: Vector2i | Vector2, pattern: TileMapPattern | null): void;
   /**
    * Triggers a direct update of the {@link TileMapLayer}. Usually, calling this function is not needed, as {@link TileMapLayer} node updates automatically when one of its properties or cells is modified.
    * However, for performance reasons, those updates are batched and delayed to the end of the frame. Calling this function will force the {@link TileMapLayer} to update right away instead.

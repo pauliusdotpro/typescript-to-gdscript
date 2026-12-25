@@ -3,6 +3,7 @@
 
 /** An X509 certificate (e.g. for TLS). */
 declare class X509Certificate extends Resource {
+  private __is_X509Certificate: true;
   /** Loads a certificate from `path` ("*.crt" file). */
   load(path: string | NodePath): Error;
   /** Loads a certificate from the given `string`. */

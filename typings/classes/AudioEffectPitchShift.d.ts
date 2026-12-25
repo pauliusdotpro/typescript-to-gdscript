@@ -6,6 +6,7 @@
  * Raises or lowers the pitch of the input audio.
  */
 declare class AudioEffectPitchShift extends AudioEffect {
+  private __is_AudioEffectPitchShift: true;
   /**
    * The size of the Fast Fourier transform (https://en.wikipedia.org/wiki/Fast_Fourier_transform) buffer. Higher values smooth out the effect over time, but have greater latency. The effects of this higher latency are especially noticeable on audio signals that have sudden amplitude changes.
    */

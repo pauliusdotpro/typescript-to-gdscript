@@ -3,6 +3,7 @@
 
 /** Gizmo for editing {@link Node3D} objects. */
 declare class EditorNode3DGizmo extends Node3DGizmo {
+  private __is_EditorNode3DGizmo: true;
   _begin_handle_action(id: int, secondary: boolean): void;
   /**
    * Override this method to commit a handle being edited (handles must have been previously added by {@link add_handles}). This usually means creating an {@link UndoRedo} action for the change, using the current handle value as "do" and the `restore` argument as "undo".
@@ -76,7 +77,7 @@ declare class EditorNode3DGizmo extends Node3DGizmo {
   /**
    * Adds a mesh to the gizmo with the specified `material`, local `transform` and `skeleton`. Call this method during {@link _redraw}.
    */
-  add_mesh(mesh: Mesh, material?: Material, transform?: Transform3D | Projection, skeleton?: SkinReference): void;
+  add_mesh(mesh: Mesh, material?: Material | null, transform?: Transform3D | Projection, skeleton?: SkinReference | null): void;
   /**
    * Adds an unscaled billboard for visualization and selection. Call this method during {@link _redraw}.
    */
@@ -104,7 +105,7 @@ declare class EditorNode3DGizmo extends Node3DGizmo {
   /** Sets the gizmo's hidden state. If `true`, the gizmo will be hidden. If `false`, it will be shown. */
   set_hidden(hidden: boolean): void;
   /** Sets the reference {@link Node3D} node for the gizmo. `node` must inherit from {@link Node3D}. */
-  set_node_3d(node: Node): void;
+  set_node_3d(node: Node | null): void;
 }
 
 declare namespace EditorNode3DGizmo {

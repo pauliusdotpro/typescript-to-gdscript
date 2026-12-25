@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** Abstract class extended by lightmappers, for use in {@link LightmapGI}. */
-declare class Lightmapper extends RefCounted {
+declare abstract class Lightmapper extends RefCounted {
+  private __is_Lightmapper: true;
 }
 
 declare namespace Lightmapper {

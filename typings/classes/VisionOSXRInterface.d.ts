@@ -3,6 +3,7 @@
 
 /** visionOS XR implementation for rendering in immersive mode, hand tracking, and controller tracking. */
 declare class VisionOSXRInterface extends XRInterface {
+  private __is_VisionOSXRInterface: true;
   /**
    * Immersion style of the immersive scene. Its initial value comes from the {@link EditorExportPlatformVisionOS.application/immersion_style} export setting.
    */

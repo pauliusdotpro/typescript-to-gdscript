@@ -3,6 +3,7 @@
 
 /** A texture that crops out part of another Texture2D. */
 declare class AtlasTexture extends Texture2D {
+  private __is_AtlasTexture: true;
   /**
    * The texture that contains the atlas. Can be any type inheriting from {@link Texture2D}, including another {@link AtlasTexture}.
    */

@@ -3,6 +3,7 @@
 
 /** Adds a notch filter to an audio bus. */
 declare class AudioEffectNotchFilter extends AudioEffectFilter {
+  private __is_AudioEffectNotchFilter: true;
 }
 
 declare namespace AudioEffectNotchFilter {

@@ -7,77 +7,23 @@ import {
   type UserClassInfo,
   buildGlobalEnumMap,
 } from './context.ts';
-import { extractGdTypeName, inferExprTypeStatic } from './type-inference.ts';
+import {
+  extractGdTypeName,
+  inferExprTypeStatic,
+  isStaticFunction,
+} from './type-inference.ts';
+import { collectNestedEnums } from './class-scope.ts';
 import { emitSourceFile } from './source-emitter.ts';
-import { firstSyntaxChild, typeSourceText } from './syntax-children.ts';
+import { CommentTracker } from './comments.ts';
+import { absoluteExtends } from './script-paths.ts';
+import { fixSource } from './source-fixes.ts';
+import { readExtends } from './file-scope-emitter.ts';
+import { STRING_LINE_BREAK } from './literals.ts';
+import { reportSyntaxErrors } from './report.ts';
 
 // Re-export public types
 export type { GdToTsContext } from './context.ts';
 export type { UserClassInfo } from './context.ts';
-
-/**
- * Fix comment indentation so tree-sitter doesn't break block structure.
- * In GDScript, comments don't affect block indentation. A comment at column 0
- * inside an indented block shouldn't break the block. This function aligns
- * such comments to the indentation of the next non-comment, non-empty line.
- */
-function fixCommentIndentation(source: string): string {
-  const lines = source.split('\n');
-  const result: string[] = [];
-
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i]!;
-    const trimmed = line.trimStart();
-
-    // Check if this is a comment line (# or ##)
-    if (trimmed.startsWith('#')) {
-      // tree-sitter-gdscript bug: `#"` (no space) is not parsed as a comment.
-      // Workaround: ensure a space after # or ## before non-space characters.
-      const commentPrefix = trimmed.startsWith('##') ? '##' : '#';
-      const afterPrefix = trimmed.slice(commentPrefix.length);
-      let fixedTrimmed = trimmed;
-      if (
-        afterPrefix.length > 0 &&
-        afterPrefix[0] !== ' ' &&
-        afterPrefix[0] !== '\t'
-      ) {
-        fixedTrimmed = commentPrefix + ' ' + afterPrefix;
-      }
-
-      // Find the next non-empty, non-comment line
-      let nextIndent: string | null = null;
-      for (let j = i + 1; j < lines.length; j++) {
-        const nextTrimmed = lines[j]!.trimStart();
-        if (nextTrimmed === '' || nextTrimmed.startsWith('#')) continue;
-        // Get indentation of the next code line
-        nextIndent = lines[j]!.substring(
-          0,
-          lines[j]!.length - nextTrimmed.length,
-        );
-        break;
-      }
-
-      if (nextIndent !== null) {
-        // Get current comment indentation
-        const currentIndent = line.substring(0, line.length - trimmed.length);
-        // If comment has less indentation than the next code line, re-indent it
-        if (currentIndent.length < nextIndent.length) {
-          result.push(nextIndent + fixedTrimmed);
-          continue;
-        }
-      }
-      if (fixedTrimmed !== trimmed) {
-        const currentIndent = line.substring(0, line.length - trimmed.length);
-        result.push(currentIndent + fixedTrimmed);
-        continue;
-      }
-    }
-
-    result.push(line);
-  }
-
-  return result.join('\n');
-}
 
 export interface GdToTsOptions {
   /** GDScript source code */
@@ -106,6 +52,14 @@ export interface GdToTsOptions {
    * typeof-able value expression). Less strict but more error-prone.
    */
   unsafeUseAny?: boolean;
+  /** The project folder, `res://`, to resolve relative script paths against. */
+  rootDir?: string;
+  /**
+   * Leave {@link INFERRED_TYPE_MARKER} on each `:=` declaration whose type the
+   * source alone doesn't tell. Only for a caller that runs `runTsHelpers`
+   * afterwards, which writes the type the checker finds and removes them.
+   */
+  markInferredTypes?: boolean;
   /**
    * @deprecated The single-file `convertGdToTs` no longer auto-emits
    * imports — that's done by {@link import('./inject-imports.ts').injectMissingImports}
@@ -130,82 +84,135 @@ export function parseGdClassInfo(
   registry?: GodotClassRegistry,
   filePath?: string,
 ): UserClassInfo | null {
+  const info = parseScriptInfo(source, registry, filePath);
+  return info.name ? info : null;
+}
+
+/** Like {@link parseGdClassInfo}, with `''` for a script without `class_name`. */
+function parseScriptInfo(
+  source: string,
+  registry?: GodotClassRegistry,
+  filePath?: string,
+): UserClassInfo {
   const parser = new GDScriptParser();
-  const root = parser.parse(fixCommentIndentation(source));
+  const root = parser.parse(fixSource(source));
 
   let className = '';
-  let extendsClass = '';
   const members = new Set<string>();
+  const staticMembers = new Set<string>();
+  const enumNames = new Set<string>();
+  const nestedEnums = new Set<string>();
   const memberTypes = new Map<string, string>();
+  const addStatic = (name: string | undefined) => {
+    if (!name) return;
+    members.add(name);
+    staticMembers.add(name);
+  };
 
   for (const child of root.namedChildren) {
-    if (child.type === SyntaxType.ExtendsStatement) {
-      const typeNode = firstSyntaxChild(child);
-      if (typeNode) {
-        extendsClass =
-          typeNode.type === SyntaxType.Type
-            ? typeSourceText(firstSyntaxChild(typeNode) ?? typeNode)
-            : typeSourceText(typeNode);
-      }
-    } else if (child.type === SyntaxType.ClassNameStatement) {
+    const name = child.childForFieldName('name')?.text;
+    if (child.type === SyntaxType.ClassNameStatement) {
       // `parseGdClassInfo` builds the user-class index keyed on the GD
       // identifier as written in the .gd source — keep it un-escaped
       // here so cross-file `extends Foo` lookups resolve regardless of
       // whether the parent has a `_`-prefix.
-      className = child.childForFieldName('name')?.text ?? '';
+      className = name ?? '';
     } else if (
       child.type === SyntaxType.FunctionDefinition ||
       child.type === SyntaxType.ConstructorDefinition
     ) {
-      const name = child.childForFieldName('name')?.text ?? '_init';
-      members.add(name === '_init' ? 'constructor' : name);
+      if (!name || name === '_init') {
+        members.add('constructor');
+        continue;
+      }
+      if (isStaticFunction(child)) addStatic(name);
+      else members.add(name);
+      const returnType = child.childForFieldName('return_type');
+      const returned = returnType && extractGdTypeName(returnType);
+      if (returned) memberTypes.set(`${name}()`, returned);
     } else if (
       child.type === SyntaxType.VariableStatement ||
       child.type === SyntaxType.ExportVariableStatement ||
-      child.type === SyntaxType.OnreadyVariableStatement
+      child.type === SyntaxType.OnreadyVariableStatement ||
+      child.type === SyntaxType.ConstStatement
     ) {
-      const name = child.childForFieldName('name')?.text;
-      if (name) {
-        members.add(name);
-        const typeNode = child.childForFieldName('type');
-        const valueNode = child.childForFieldName('value');
-        const inferredType = typeNode
-          ? extractGdTypeName(typeNode)
-          : valueNode
-            ? inferExprTypeStatic(valueNode, registry)
-            : null;
-        if (inferredType) memberTypes.set(name, inferredType);
-      }
+      if (!name) continue;
+      const isStatic =
+        child.type === SyntaxType.ConstStatement ||
+        child.childForFieldName('static') !== null;
+      if (isStatic) addStatic(name);
+      else members.add(name);
+      const typeNode = child.childForFieldName('type');
+      const valueNode = child.childForFieldName('value');
+      const type =
+        (typeNode && extractGdTypeName(typeNode)) ??
+        (valueNode && inferExprTypeStatic(valueNode, registry));
+      if (type) memberTypes.set(name, type);
     } else if (child.type === SyntaxType.SignalStatement) {
-      const name = child.childForFieldName('name')?.text;
       if (name) members.add(name);
-    } else if (child.type === SyntaxType.ConstStatement) {
-      const name = child.childForFieldName('name')?.text;
-      if (name) members.add(name);
+    } else if (child.type === SyntaxType.ClassDefinition) {
+      addStatic(name);
+      if (name) collectNestedEnums(child, name, nestedEnums);
+    } else if (child.type === SyntaxType.EnumDefinition) {
+      addStatic(name);
+      if (name) {
+        enumNames.add(name);
+        continue;
+      }
+      const body = child.childForFieldName('body');
+      for (const e of body?.namedChildren ?? []) {
+        const enumerator = e.childForFieldName('left')?.text;
+        addStatic(enumerator);
+        if (enumerator) memberTypes.set(enumerator, 'int');
+      }
     }
   }
 
-  if (!className) return null;
   return {
     name: className,
-    extends: extendsClass,
+    extends: absoluteExtends(readExtends(root.namedChildren), filePath),
     members,
+    staticMembers,
+    enumNames,
+    nestedEnums,
     memberTypes,
     filePath,
   };
+}
+
+type ProjectSources = NonNullable<GdToTsOptions['projectSources']>;
+
+/** Per source list, since every file of a run is converted with the same one. */
+const userClassIndex = new WeakMap<
+  ProjectSources,
+  Map<string, UserClassInfo>
+>();
+
+function indexUserClasses(
+  sources: ProjectSources,
+  registry: GodotClassRegistry,
+): Map<string, UserClassInfo> {
+  let index = userClassIndex.get(sources);
+  if (!index) {
+    index = new Map();
+    for (const { source, filePath } of sources) {
+      const info = parseScriptInfo(source, registry, filePath);
+      // One without a name is still found by path (`extends "res://a.gd"`).
+      index.set(info.name || filePath, info);
+    }
+    userClassIndex.set(sources, index);
+  }
+  return index;
 }
 
 export function convertGdToTs(options: GdToTsOptions): TransformResult {
   // Build user class index from project sources. `filePath` flows
   // through so the import-emission post-pass can compute relative
   // import specifiers when `generateGlobalClassTypes` is disabled.
-  const userClasses = new Map<string, UserClassInfo>();
-  if (options.projectSources) {
-    for (const ps of options.projectSources) {
-      const info = parseGdClassInfo(ps.source, options.registry, ps.filePath);
-      if (info) userClasses.set(info.name, info);
-    }
-  }
+  const userClasses = new Map(
+    options.projectSources &&
+      indexUserClasses(options.projectSources, options.registry),
+  );
   // Also parse the current file so it's available for inner class extends resolution
   const selfInfo = parseGdClassInfo(
     options.source,
@@ -215,7 +222,7 @@ export function convertGdToTs(options: GdToTsOptions): TransformResult {
   if (selfInfo) userClasses.set(selfInfo.name, selfInfo);
 
   const parser = new GDScriptParser();
-  const fixedSource = fixCommentIndentation(options.source);
+  const fixedSource = fixSource(options.source);
   const root = parser.parse(fixedSource);
   const ctx: GdToTsContext = {
     source: fixedSource,
@@ -233,11 +240,17 @@ export function convertGdToTs(options: GdToTsOptions): TransformResult {
     globalEnumMap: buildGlobalEnumMap(options.registry),
     classTypeNames: new Set(),
     classEnumNames: new Set(),
+    scope: null,
+    inNamespace: false,
+    comments: new CommentTracker(root),
+    rootDir: options.rootDir,
+    markInferredTypes: options.markInferredTypes ?? false,
     unsafeUseAny: options.unsafeUseAny ?? false,
     isAddon: options.isAddon ?? false,
   };
 
-  const code = emitSourceFile(root, ctx);
+  reportSyntaxErrors(root, ctx);
+  const code = emitSourceFile(root, ctx).replaceAll(STRING_LINE_BREAK, '\n');
 
   // NOTE: cross-file `import { Foo } from './foo.js'` lines are NOT
   // emitted here. They're added by `injectMissingImports` (in

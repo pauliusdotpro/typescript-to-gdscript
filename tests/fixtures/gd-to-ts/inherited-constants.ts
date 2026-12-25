@@ -1,6 +1,6 @@
+// GDScript reads an engine class's constants and enum values bare in any
+// subclass. TypeScript reaches them through `this`, as statics.
 export class InheritedConstants extends Control {
-  // GDScript reads an engine class's constants and enum values bare in any
-  // subclass. TypeScript reaches them through `this`, as statics.
   hit = gd.signal();
   // Engine class enum annotations (including inherited groups) widen to
   // `int` during migration; the numeric enum values remain assignable to `int`.

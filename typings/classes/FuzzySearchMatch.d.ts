@@ -3,6 +3,7 @@
 
 /** Result returned by {@link FuzzySearch} containing match information. */
 declare class FuzzySearchMatch extends RefCounted {
+  private __is_FuzzySearchMatch: true;
   /**
    * The original index of {@link target} in the provided array of targets when using {@link FuzzySearch.search_all} otherwise `-1`.
    */

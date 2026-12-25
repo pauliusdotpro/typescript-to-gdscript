@@ -3,6 +3,7 @@
 
 /** A visual shader node for shader parameter (uniform) of type unsigned [int]. */
 declare class VisualShaderNodeUIntParameter extends VisualShaderNodeParameter {
+  private __is_VisualShaderNodeUIntParameter: true;
   /**
    * Default value of this parameter, which will be used if not set externally. {@link default_value_enabled} must be enabled; defaults to `0` otherwise.
    */

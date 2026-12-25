@@ -6,30 +6,30 @@ type _LevelTscn_UniqueNodes = {
 };
 
 type _LevelTscn_Player = {
-  [__node_extends]: GodotSceneTrees["res://Player.tscn"];
+  [__node_extends]: _GDSceneTree<"res://Player.tscn">;
   [__node_root]: "Player";
-  [__node_type]: _GDTreeGetType<GodotSceneTrees["res://Player.tscn"]>;
+  [__node_type]: _GDTreeGetType<_GDSceneTree<"res://Player.tscn">>;
   [__node_parent]: _LevelTscn_Tree;
   [__node_children]: [];
-  [__node_unique]: _GDInstanceUnique<GodotSceneTrees["res://Player.tscn"], _LevelTscn_UniqueNodes>;
+  [__node_unique]: _GDInstanceUnique<_GDSceneTree<"res://Player.tscn">, _LevelTscn_UniqueNodes>;
 };
 
 type _LevelTscn_Enemy = {
-  [__node_extends]: GodotSceneTrees["res://Enemy.tscn"];
+  [__node_extends]: _GDSceneTree<"res://Enemy.tscn">;
   [__node_root]: "Enemy";
-  [__node_type]: _GDTreeGetType<GodotSceneTrees["res://Enemy.tscn"]>;
+  [__node_type]: _GDTreeGetType<_GDSceneTree<"res://Enemy.tscn">>;
   [__node_parent]: _LevelTscn_Tree;
   [__node_children]: [];
-  [__node_unique]: _GDInstanceUnique<GodotSceneTrees["res://Enemy.tscn"], _LevelTscn_UniqueNodes>;
+  [__node_unique]: _GDInstanceUnique<_GDSceneTree<"res://Enemy.tscn">, _LevelTscn_UniqueNodes>;
 };
 
 type _LevelTscn_TilesetObjects = {
-  [__node_extends]: GodotSceneTrees["res://TilesetObjects.tscn"];
+  [__node_extends]: _GDSceneTree<"res://TilesetObjects.tscn">;
   [__node_root]: "TilesetObjects";
-  [__node_type]: _GDTreeGetType<GodotSceneTrees["res://TilesetObjects.tscn"]>;
+  [__node_type]: _GDTreeGetType<_GDSceneTree<"res://TilesetObjects.tscn">>;
   [__node_parent]: _LevelTscn_Tree;
   [__node_children]: [];
-  [__node_unique]: _GDInstanceUnique<GodotSceneTrees["res://TilesetObjects.tscn"], _LevelTscn_UniqueNodes>;
+  [__node_unique]: _GDInstanceUnique<_GDSceneTree<"res://TilesetObjects.tscn">, _LevelTscn_UniqueNodes>;
 };
 
 type _LevelTscn_Background = {
@@ -72,21 +72,21 @@ type _LevelTscn_UI = {
 };
 
 type _LevelTscn_TilesetObjectsMap = {
-  [__node_extends]: GodotSceneTrees["res://TilesetObjects.tscn"];
+  [__node_extends]: _GDSceneTree<"res://TilesetObjects.tscn">;
   [__node_root]: "TilesetObjectsMap";
-  [__node_type]: _GDTreeGetType<GodotSceneTrees["res://TilesetObjects.tscn"]>;
+  [__node_type]: _GDTreeGetType<_GDSceneTree<"res://TilesetObjects.tscn">>;
   [__node_parent]: _LevelTscn_Tree;
   [__node_children]: [];
-  [__node_unique]: _GDInstanceUnique<GodotSceneTrees["res://TilesetObjects.tscn"], _LevelTscn_UniqueNodes>;
+  [__node_unique]: _GDInstanceUnique<_GDSceneTree<"res://TilesetObjects.tscn">, _LevelTscn_UniqueNodes>;
 };
 
 type _LevelTscn_Level2 = {
-  [__node_extends]: GodotSceneTrees["res://Level2.tscn"];
+  [__node_extends]: _GDSceneTree<"res://Level2.tscn">;
   [__node_root]: "Level2";
-  [__node_type]: _GDTreeGetType<GodotSceneTrees["res://Level2.tscn"]>;
+  [__node_type]: _GDTreeGetType<_GDSceneTree<"res://Level2.tscn">>;
   [__node_parent]: _LevelTscn_Tree;
   [__node_children]: [];
-  [__node_unique]: _GDInstanceUnique<GodotSceneTrees["res://Level2.tscn"], _LevelTscn_UniqueNodes>;
+  [__node_unique]: _GDInstanceUnique<_GDSceneTree<"res://Level2.tscn">, _LevelTscn_UniqueNodes>;
 };
 
 type _LevelTscn_Tree = {
@@ -137,10 +137,10 @@ declare global {
     "uid://test_level_scene": PackedScene<_GDTreeNode<_LevelTscn_Tree>>;
   }
   interface __GodotGroup_entities {
-    "res://Level.tscn": GodotSceneTrees["res://Player.tscn"] | GodotSceneTrees["res://Enemy.tscn"]
+    "res://Level.tscn": _GDSceneTree<"res://Player.tscn"> | _GDSceneTree<"res://Enemy.tscn">
   }
   interface __GodotGroup_damageable {
-    "res://Level.tscn": GodotSceneTrees["res://Player.tscn"] | GodotSceneTrees["res://Enemy.tscn"] | _LevelTscn_Background
+    "res://Level.tscn": _GDSceneTree<"res://Player.tscn"> | _GDSceneTree<"res://Enemy.tscn"> | _LevelTscn_Background
   }
   interface GodotGroups {
     entities: __GodotGroup_entities;

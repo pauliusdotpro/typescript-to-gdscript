@@ -3,6 +3,7 @@
 
 /** A {@link Vector3} parameter to be used within the visual shader graph. */
 declare class VisualShaderNodeVec3Parameter extends VisualShaderNodeParameter {
+  private __is_VisualShaderNodeVec3Parameter: true;
   /** A default value to be assigned within the shader. */
   default_value: Vector3;
   /** Enables usage of the {@link default_value}. */

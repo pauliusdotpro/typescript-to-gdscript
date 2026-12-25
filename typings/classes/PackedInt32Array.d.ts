@@ -3,6 +3,7 @@
 
 /** A packed array of 32-bit integers. */
 declare interface PackedInt32Array {
+  readonly [__value_type]: 'PackedInt32Array';
   /** Appends an element at the end of the array (alias of {@link push_back}). */
   append(value: int): boolean;
   /** Appends a {@link PackedInt32Array} at the end of this array. */
@@ -77,6 +78,8 @@ declare interface PackedInt32Array {
    * The size of the new array will be `int32_array.size() * 4`.
    */
   to_byte_array(): PackedByteArray;
+
+  [index: number]: int;
 
   // Operator overloads
   [__ops_ne]: { right: PackedInt32Array; ret: boolean };

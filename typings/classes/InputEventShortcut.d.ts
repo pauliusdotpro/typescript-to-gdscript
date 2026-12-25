@@ -3,6 +3,7 @@
 
 /** Represents a triggered keyboard {@link Shortcut}. */
 declare class InputEventShortcut extends InputEvent {
+  private __is_InputEventShortcut: true;
   /**
    * The {@link Shortcut} represented by this event. Its {@link Shortcut.matches_event} method will always return `true` for this event.
    */

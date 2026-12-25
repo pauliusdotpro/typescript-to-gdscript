@@ -3,6 +3,7 @@
 
 /** Describes a Bézier curve in 3D space. */
 declare class Curve3D extends Resource {
+  private __is_Curve3D: true;
   /**
    * The distance in meters between two adjacent cached points. Changing it forces the cache to be recomputed the next time the {@link get_baked_points} or {@link get_baked_length} function is called. The smaller the distance, the more points in the cache and the more memory it will consume, so use with care.
    */
@@ -17,22 +18,22 @@ declare class Curve3D extends Resource {
    * The position of the control point leading to the vertex at `index`.
    * **Note:** `index` is a value in the `0 .. point_count - 1` range.
    */
-  'point_{index}/in': Vector3;
+  [key: `point_${number}/in`]: Vector3;
   /**
    * The position of the control point leading out of the vertex at `index`.
    * **Note:** `index` is a value in the `0 .. point_count - 1` range.
    */
-  'point_{index}/out': Vector3;
+  [key: `point_${number}/out`]: Vector3;
   /**
    * The position of for the vertex at `index`.
    * **Note:** `index` is a value in the `0 .. point_count - 1` range.
    */
-  'point_{index}/position': Vector3;
+  [key: `point_${number}/position`]: Vector3;
   /**
    * The tilt angle in radians for the point at `index`.
    * **Note:** `index` is a value in the `0 .. point_count - 1` range.
    */
-  'point_{index}/tilt': float;
+  [key: `point_${number}/tilt`]: float;
   /**
    * If `true`, the curve will bake up vectors used for orientation. This is used when {@link PathFollow3D.rotation_mode} is set to {@link PathFollow3D.ROTATION_ORIENTED}. Changing it forces the cache to be recomputed.
    */

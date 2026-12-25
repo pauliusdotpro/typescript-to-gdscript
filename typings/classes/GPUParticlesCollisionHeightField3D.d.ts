@@ -3,6 +3,7 @@
 
 /** A real-time heightmap-shaped 3D particle collision shape affecting {@link GPUParticles3D} nodes. */
 declare class GPUParticlesCollisionHeightField3D extends GPUParticlesCollision3D {
+  private __is_GPUParticlesCollisionHeightField3D: true;
   /**
    * If `true`, the {@link GPUParticlesCollisionHeightField3D} will follow the current camera in global space. The {@link GPUParticlesCollisionHeightField3D} does not need to be a child of the {@link Camera3D} node for this to work.
    * Following the camera has a performance cost, as it will force the heightmap to update whenever the camera moves. Consider lowering {@link resolution} to improve performance if {@link follow_camera_enabled} is `true`.

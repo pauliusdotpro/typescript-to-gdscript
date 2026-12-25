@@ -5,6 +5,7 @@
  * Plugin for adding custom parsers to extract strings that are to be translated from custom files (.csv, .json etc.).
  */
 declare class EditorTranslationParserPlugin extends RefCounted {
+  private __is_EditorTranslationParserPlugin: true;
   /**
    * Called after parsing all files. You can modify the `strings` array to add or remove entries from the final list of strings, then return it after modifications. Each entry is a {@link PackedStringArray} like explained in the {@link EditorTranslationParserPlugin}'s description.
    */

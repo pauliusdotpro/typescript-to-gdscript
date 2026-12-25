@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** Abstract base class for noise generators. */
-declare class Noise extends Resource {
+declare abstract class Noise extends Resource {
+  private __is_Noise: true;
   /**
    * Returns an {@link Image} containing 2D noise values.
    * **Note:** With `normalize` set to `false`, the default implementation expects the noise generator to return values in the range `-1.0` to `1.0`.

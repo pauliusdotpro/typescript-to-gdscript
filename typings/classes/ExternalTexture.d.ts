@@ -3,6 +3,7 @@
 
 /** Texture which displays the content of an external buffer. */
 declare class ExternalTexture extends Texture2D {
+  private __is_ExternalTexture: true;
   resource_local_to_scene: boolean;
   /** External texture size. */
   size: Vector2;

@@ -3,6 +3,7 @@
 
 /** Custom control for editing properties that can be added to the {@link EditorInspector}. */
 declare class EditorProperty extends Container {
+  private __is_EditorProperty: true;
   /** Used by the inspector, set to `true` when the property is checkable. */
   checkable: boolean;
   /** Used by the inspector, set to `true` when the property is checked. */
@@ -88,13 +89,13 @@ declare class EditorProperty extends Container {
   /**
    * Puts the `editor` control below the property label. The control must be previously added using {@link Node.add_child}.
    */
-  set_bottom_editor(editor: Control): void;
+  set_bottom_editor(editor: Control | null): void;
   /**
    * Used by the inspector, set to a control that will be used as a reference to calculate the size of the label.
    */
-  set_label_reference(control: Control): void;
+  set_label_reference(control: Control | null): void;
   /** Assigns object and property to edit. */
-  set_object_and_property(object: GodotObject, property: string): void;
+  set_object_and_property(object: GodotObject | null, property: string): void;
   /** Forces a refresh of the property display. */
   update_property(): void;
 

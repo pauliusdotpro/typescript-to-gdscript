@@ -28,29 +28,15 @@ import {
   gdFilenameToAnonymousClassName,
   escapeUnderscoreClassName,
 } from '../common/index.ts';
-import {
-  type GdToTsContext,
-  resolveAllInheritedMembers,
-  implicitBase,
-  resolveInheritedMemberTypes,
-} from './context.ts';
+import { type GdToTsContext, implicitBase } from './context.ts';
 import { buildClassScope, withClassScope } from './class-scope.ts';
-import { emitFunction, emitConstructor } from './functions.ts';
+import { emitClassBody } from './class-body.ts';
+import { emitAnnotationAsDecorator, getAnnotations } from './members.ts';
 import {
-  emitClassVariable,
-  emitSignal,
-  emitEnum,
-  emitComment,
-  emitBlockComment,
-  emitAnnotationAsDecorator,
-} from './members.ts';
-import {
-  emitFileScopeConst,
-  emitFileScopeEnum,
-  emitFileScopeClass,
   formatExtendsForTs,
+  indentLines,
+  readExtends,
 } from './file-scope-emitter.ts';
-import { firstSyntaxChild, typeSourceText } from './syntax-children.ts';
 
 // ─── Source File ─────────────────────────────────────────────
 
@@ -65,22 +51,28 @@ export function emitSourceFile(root: SyntaxNode, ctx: GdToTsContext): string {
   // Build the scope from the file's top-level statements. Non-member
   // children (extends / class_name / annotations / comments) are
   // ignored by the collector, so passing the full list is safe.
-  const scope = buildClassScope(className, root.namedChildren, ctx);
-  const base = implicitBase(header.extendsClass);
-  for (const name of resolveAllInheritedMembers(
-    base,
-    ctx.userClasses,
-    ctx.registry,
-  )) {
-    scope.classMembers.add(name);
-  }
-  resolveInheritedMemberTypes(base, ctx.userClasses, scope.classMemberTypes);
+  const scope = buildClassScope(
+    className,
+    root.namedChildren,
+    header.extendsClass,
+    ctx,
+  );
 
   // Everything that emits member / lifted-decl lines needs to see
   // THIS class's scope on `ctx`. The wrapper installs the scope on
   // entry and guarantees restore on exit via try/finally.
-  const { memberLines, fileScopeLines } = withClassScope(ctx, scope, () =>
-    emitScriptClassBody(root, ctx, header),
+  const { classComments, memberLines, namespaceLines } = withClassScope(
+    ctx,
+    scope,
+    () =>
+      emitClassBody(root.namedChildren, ctx, {
+        spaced: true,
+        skip: header.rootAbstractAnnotationIndices,
+        abstractIndices: new Set([
+          ...header.abstractFunctionIndices,
+          ...header.abstractClassIndices,
+        ]),
+      }),
   );
 
   // Godot defaults to `RefCounted` when a class has no explicit
@@ -89,7 +81,7 @@ export function emitSourceFile(root: SyntaxNode, ctx: GdToTsContext): string {
   // otherwise consumers would see `class Foo {}` and lose access to
   // `RefCounted`'s methods (`reference`, `unreference`, etc.).
   const resolvedExtends = implicitBase(header.extendsClass);
-  const extendsClause = ` extends ${formatExtendsForTs(resolvedExtends)}`;
+  const extendsClause = ` extends ${formatExtendsForTs(resolvedExtends, ctx)}`;
   const abstractKeyword = header.isAbstractClass ? 'abstract ' : '';
   // Class-level annotations (`@tool`, `@icon`, …) emit on their own
   // lines directly above the class declaration as TS decorators —
@@ -97,35 +89,33 @@ export function emitSourceFile(root: SyntaxNode, ctx: GdToTsContext): string {
   const classDecoratorLines = header.classLevelAnnotationNodes.map((node) =>
     emitAnnotationAsDecorator(node, ctx),
   );
+  if (header.iconPath) classDecoratorLines.push(`@icon(${header.iconPath})`);
   const classHeader = `export ${abstractKeyword}class ${className}${extendsClause} {`;
 
   // Assembly: lifted decls (consts, named enums, inner classes)
   // wrapped in `export namespace ${className} { ... }` paired with
   // the script class. The namespace block satisfies TS declaration
   // merging — `Foo.X` resolves cross-file, `this.X` resolves on the
-  // instance — without any plugin help. The TS→GD converter pulls
+  // instance. The TS→GD converter pulls
   // the namespace members back into the script class body.
   //
-  // The file-scope emitters (`emitFileScopeConst`, `emitFileScopeEnum`,
-  // `emitFileScopeClass`) already return `export`-prefixed forms;
-  // we just need to indent them by 2 inside the namespace block.
+  // The namespace emitters return `export`-prefixed, unindented lines.
   const out: string[] = [];
-  if (fileScopeLines.length > 0) {
-    out.push(`export namespace ${className} {`);
-    for (const line of fileScopeLines) {
-      const indented = line
-        .split('\n')
-        .map((l) => (l.length > 0 ? '  ' + l : l))
-        .join('\n');
-      out.push(indented);
-    }
-    out.push('}');
+  if (namespaceLines.length > 0) {
+    out.push(
+      `export namespace ${className} {`,
+      ...indentLines(namespaceLines),
+      '}',
+    );
     // Blank line between the namespace block and the class — but
     // only when there are no class-level decorators. Decorators bind
     // tightly to the next class declaration in idiomatic TS, so the
     // blank line goes ABOVE the decorator stack instead.
     if (classDecoratorLines.length === 0) out.push('');
   }
+  // Comments about the class go with it, not in front of the namespace: TS→GD
+  // reads what leads the class declaration.
+  out.push(...classComments);
   out.push(...classDecoratorLines, classHeader, ...memberLines, '}', '');
   return out.join('\n');
 }
@@ -167,6 +157,8 @@ interface ScriptClassHeader {
   className: string;
   /** Base class from `extends <X>`. Empty when no explicit extends. */
   extendsClass: string;
+  /** The path of `class_name A, "res://icon.svg"`, quotes included. */
+  iconPath: string;
   /** True when `@abstract` sits above `extends` / `class_name`. */
   isAbstractClass: boolean;
   /**
@@ -208,7 +200,7 @@ interface ScriptClassHeader {
  */
 function scanScriptClassHeader(root: SyntaxNode): ScriptClassHeader {
   let className = '';
-  let extendsClass = '';
+  let iconPath = '';
   let isAbstractClass = false;
   const rootAbstractAnnotationIndices = new Set<number>();
   const abstractFunctionIndices = new Set<number>();
@@ -217,15 +209,7 @@ function scanScriptClassHeader(root: SyntaxNode): ScriptClassHeader {
 
   for (let i = 0; i < root.namedChildren.length; i++) {
     const child = root.namedChildren[i]!;
-    if (child.type === SyntaxType.ExtendsStatement) {
-      const typeNode = firstSyntaxChild(child);
-      if (typeNode) {
-        extendsClass =
-          typeNode.type === SyntaxType.Type
-            ? typeSourceText(firstSyntaxChild(typeNode) ?? typeNode)
-            : typeSourceText(typeNode);
-      }
-    } else if (child.type === SyntaxType.ClassNameStatement) {
+    if (child.type === SyntaxType.ClassNameStatement) {
       // Capture the raw `class_name` text. The escape decision is made
       // by the caller (which has the `isAddon` flag in `ctx`): in
       // non-addon mode `_Foo` collides with the anonymous-class
@@ -235,6 +219,13 @@ function scanScriptClassHeader(root: SyntaxNode): ScriptClassHeader {
       // verbatim — addon class names are global and the user can't
       // change them, so renaming would break consumer references.
       className = child.childForFieldName('name')?.text ?? '';
+      // `@abstract class_name A` / `@tool class_name A` on one line.
+      for (const annotation of getAnnotations(child)) {
+        if (annotation.text === '@abstract') isAbstractClass = true;
+        else classLevelAnnotationNodes.push(annotation);
+      }
+      // `class_name A, "res://icon.svg"` is the older spelling of `@icon`.
+      iconPath = child.childForFieldName('icon_path')?.text ?? '';
     } else if (child.type === SyntaxType.Annotation) {
       // Find the next "real" node: skip both annotations (other
       // members of an annotation stack) AND comments (a `# note`
@@ -286,7 +277,8 @@ function scanScriptClassHeader(root: SyntaxNode): ScriptClassHeader {
 
   return {
     className,
-    extendsClass,
+    extendsClass: readExtends(root.namedChildren),
+    iconPath,
     isAbstractClass,
     rootAbstractAnnotationIndices,
     abstractFunctionIndices,
@@ -333,202 +325,4 @@ function indexOfNextNonAnnotationOrComment(
     }
   }
   return -1;
-}
-
-// ─── Script class body emission ───────────────────────────────
-//
-// MUST run inside `withClassScope(...)` so `ctx.classMembers`,
-// `ctx.staticMembers`, etc. point at the script class's scope during
-// emission.
-
-function emitScriptClassBody(
-  root: SyntaxNode,
-  ctx: GdToTsContext,
-  header: ScriptClassHeader,
-): { memberLines: string[]; fileScopeLines: string[] } {
-  const memberLines: string[] = [];
-  const fileScopeLines: string[] = [];
-
-  let lastWasFunction = false;
-  let hasNonFunctionMembers = false;
-  let pendingAnnotations: string[] = [];
-  const flushPendingAnnotations = () => {
-    for (const ann of pendingAnnotations) {
-      memberLines.push(ann);
-    }
-    pendingAnnotations = [];
-  };
-
-  for (let ci = 0; ci < root.namedChildren.length; ci++) {
-    const child = root.namedChildren[ci]!;
-    if (
-      child.type === SyntaxType.ExtendsStatement ||
-      child.type === SyntaxType.ClassNameStatement
-    ) {
-      continue; // handled in class header
-    }
-
-    // Skip root-level @abstract annotations (handled via isAbstractClass / abstractFunctions)
-    if (
-      child.type === SyntaxType.Annotation &&
-      header.rootAbstractAnnotationIndices.has(ci)
-    ) {
-      continue;
-    }
-
-    // Standalone annotations (e.g. @export_group) — collect and prepend to next member
-    if (child.type === SyntaxType.Annotation) {
-      pendingAnnotations.push(`  ${emitAnnotationAsDecorator(child, ctx)}`);
-      continue;
-    }
-
-    if (child.type === SyntaxType.Comment) {
-      memberLines.push(emitComment(child));
-      hasNonFunctionMembers = true;
-      lastWasFunction = false;
-      continue;
-    }
-
-    // Triple-quoted string as standalone expression → block comment
-    if (child.type === SyntaxType.ExpressionStatement) {
-      const expr = child.namedChildren[0];
-      if (
-        expr?.type === SyntaxType.String &&
-        (expr.text.startsWith('"""') || expr.text.startsWith("'''"))
-      ) {
-        memberLines.push(emitBlockComment(expr.text, '  '));
-        hasNonFunctionMembers = true;
-        lastWasFunction = false;
-        continue;
-      }
-    }
-
-    const isFunction =
-      child.type === SyntaxType.FunctionDefinition ||
-      child.type === SyntaxType.ConstructorDefinition;
-
-    if (isFunction) {
-      // Add blank line before first function if there were property members
-      if (hasNonFunctionMembers && !lastWasFunction) {
-        memberLines.push('');
-      }
-    }
-
-    if (child.type === SyntaxType.FunctionDefinition) {
-      const isAbstract = header.abstractFunctionIndices.has(ci);
-      flushPendingAnnotations();
-      memberLines.push(emitFunction(child, ctx, isAbstract));
-      memberLines.push('');
-      lastWasFunction = true;
-      continue;
-    }
-
-    if (child.type === SyntaxType.ConstructorDefinition) {
-      flushPendingAnnotations();
-      memberLines.push(emitConstructor(child, ctx));
-      memberLines.push('');
-      lastWasFunction = true;
-      continue;
-    }
-
-    if (
-      child.type === SyntaxType.VariableStatement ||
-      child.type === SyntaxType.ExportVariableStatement ||
-      child.type === SyntaxType.OnreadyVariableStatement
-    ) {
-      const hasSetget = child.namedChildren.some(
-        (c) => c.type === SyntaxType.Setget,
-      );
-      // Variables with setget clauses emit function-like bodies (accessors or
-      // gd.getset blocks) and should be surrounded by blank lines.
-      if (hasSetget && hasNonFunctionMembers && !lastWasFunction) {
-        memberLines.push('');
-      }
-      flushPendingAnnotations();
-      memberLines.push(emitClassVariable(child, ctx));
-      if (hasSetget) {
-        memberLines.push('');
-        lastWasFunction = true;
-      } else {
-        lastWasFunction = false;
-      }
-      hasNonFunctionMembers = true;
-      continue;
-    }
-
-    if (child.type === SyntaxType.ConstStatement) {
-      // GD class-body `const X = ...` lifts to TS file scope. The
-      // forward TS→GD converter pulls file-scope const back into the
-      // class body, so this is the symmetric reverse.
-      flushPendingAnnotations();
-      fileScopeLines.push(emitFileScopeConst(child, ctx));
-      continue;
-    }
-
-    if (child.type === SyntaxType.SignalStatement) {
-      flushPendingAnnotations();
-      memberLines.push(emitSignal(child, ctx));
-      hasNonFunctionMembers = true;
-      lastWasFunction = false;
-      continue;
-    }
-
-    if (child.type === SyntaxType.EnumDefinition) {
-      // Named GD enums lift to a file-scope native TS `enum X { ... }`.
-      // Anonymous GD enums (no name) stay inside the class body as
-      // a series of static constants — there's no clean file-scope
-      // form for them in TS.
-      flushPendingAnnotations();
-      const named = child.childForFieldName('name') !== null;
-      if (named) {
-        fileScopeLines.push(emitFileScopeEnum(child, ctx));
-      } else {
-        memberLines.push(emitEnum(child, ctx));
-        hasNonFunctionMembers = true;
-        lastWasFunction = false;
-      }
-      continue;
-    }
-
-    if (child.type === SyntaxType.ClassDefinition) {
-      // GD inner class lifts to a TS file-scope `class X { ... }`
-      // (no `export` — only the script class is exported per file).
-      // Forward TS→GD pulls file-scope classes back into the script
-      // class body as inner classes.
-      flushPendingAnnotations();
-      const isAbstractInner = header.abstractClassIndices.has(ci);
-      fileScopeLines.push(emitFileScopeClass(child, ctx, isAbstractInner));
-      continue;
-    }
-
-    ctx.diagnostics.push({
-      message: `Unhandled top-level node: ${child.type}`,
-      severity: 'error',
-      file: ctx.filePath,
-      line: child.startPosition.row + 1,
-      column: child.startPosition.column + 1,
-    });
-    memberLines.push(
-      `  /* ERROR: Unhandled top-level node: ${child.type} */ ${child.text.split('\n')[0]}`,
-    );
-  }
-
-  // Defensive flush: any annotation that didn't claim a target via
-  // the loop above (no member followed it, and the header-scan
-  // didn't pull it in as class-level) gets emitted at the end so it
-  // is never silently dropped. Header-scan already routes
-  // trailing-only annotations to the class header, so reaching this
-  // path means an annotation appeared between members in an
-  // unrecognised position — surface it rather than swallowing it.
-  flushPendingAnnotations();
-
-  // Remove trailing empty lines from members
-  while (
-    memberLines.length > 0 &&
-    memberLines[memberLines.length - 1]!.trim() === ''
-  ) {
-    memberLines.pop();
-  }
-
-  return { memberLines, fileScopeLines };
 }

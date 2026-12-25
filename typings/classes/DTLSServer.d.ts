@@ -3,6 +3,7 @@
 
 /** Helper class to implement a DTLS server. */
 declare class DTLSServer extends RefCounted {
+  private __is_DTLSServer: true;
   /** Setup the DTLS server to use the given `server_options`. See {@link TLSOptions.server}. */
   setup(server_options: TLSOptions): Error;
   /**

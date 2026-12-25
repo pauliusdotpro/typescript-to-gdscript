@@ -1,4 +1,4 @@
-import ts from 'typescript';
+import * as ts from '../typescript/index.ts';
 
 /**
  * Names that mean a type in the exported namespace `className` of a file —

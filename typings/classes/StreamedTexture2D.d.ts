@@ -3,6 +3,7 @@
 
 /** A texture that supports dynamic mipmap streaming for optimized VRAM usage. */
 declare class StreamedTexture2D extends Texture2D {
+  private __is_StreamedTexture2D: true;
   /** The {@link StreamedTexture2D}'s file path to a `.stex` file. */
   load_path: string;
   /**

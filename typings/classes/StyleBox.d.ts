@@ -3,6 +3,7 @@
 
 /** Abstract base class for defining stylized boxes for UI elements. */
 declare class StyleBox extends Resource {
+  private __is_StyleBox: true;
   /**
    * The bottom margin for the contents of this style box. Increasing this value reduces the space available to the contents from the bottom.
    * If this value is negative, it is ignored and a child-specific margin is used instead. For example, for {@link StyleBoxFlat}, the border thickness (if any) is used instead.

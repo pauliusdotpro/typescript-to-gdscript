@@ -3,6 +3,7 @@
 
 /** Camera node for 2D scenes. */
 declare class Camera2D extends Node2D {
+  private __is_Camera2D: true;
   /** The Camera2D's anchor point. */
   anchor_mode: Camera2D.AnchorMode;
   /**

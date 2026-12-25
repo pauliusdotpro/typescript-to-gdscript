@@ -1,7 +1,5 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'bun:test';
 import { join } from 'path';
-import { rmSync } from 'fs';
-import { tmpdir } from 'os';
 import {
   parseClassXml,
   parseAllClassXmls,
@@ -301,6 +299,9 @@ describe('Godot Registry: GodotClassRegistry', () => {
         },
       ],
       constructors: ['Vector2', 'Vector3', 'Color'],
+      singletons: [],
+      bareAnnotations: [],
+      operatorTypes: [],
     });
   }
 

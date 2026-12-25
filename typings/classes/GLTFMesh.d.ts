@@ -3,8 +3,10 @@
 
 /** GLTFMesh represents a glTF mesh. */
 declare class GLTFMesh extends Resource {
+  private __is_GLTFMesh: true;
   /** An array of floats representing the blend weights of the mesh. */
-  blend_weights: PackedFloat32Array;
+  get blend_weights(): PackedFloat32Array;
+  set blend_weights(value: PackedFloat32Array | Array<float>);
   /** An array of Material objects representing the materials used in the mesh. */
   instance_materials: Array<Material>;
   /** The {@link ImporterMesh} object representing the mesh itself. */

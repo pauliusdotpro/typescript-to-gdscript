@@ -3,6 +3,7 @@
 
 /** A CPU-based 3D particle emitter. */
 declare class CPUParticles3D extends GeometryInstance3D {
+  private __is_CPUParticles3D: true;
   /** Number of particles emitted in one emission cycle. */
   amount: int;
   /** Each particle's rotation will be animated along this {@link Curve}. Should be a unit {@link Curve}. */
@@ -64,15 +65,18 @@ declare class CPUParticles3D extends GeometryInstance3D {
    * Sets the {@link Color}s to modulate particles by when using {@link EMISSION_SHAPE_POINTS} or {@link EMISSION_SHAPE_DIRECTED_POINTS}.
    * **Note:** {@link emission_colors} multiplies the particle mesh's vertex colors. To have a visible effect on a {@link BaseMaterial3D}, {@link BaseMaterial3D.vertex_color_use_as_albedo} *must* be `true`. For a {@link ShaderMaterial}, `ALBEDO *= COLOR.rgb;` must be inserted in the shader's `fragment()` function. Otherwise, {@link emission_colors} will have no visible effect.
    */
-  emission_colors: PackedColorArray;
+  get emission_colors(): PackedColorArray;
+  set emission_colors(value: PackedColorArray | Array<Color>);
   /**
    * Sets the direction the particles will be emitted in when using {@link EMISSION_SHAPE_DIRECTED_POINTS}.
    */
-  emission_normals: PackedVector3Array;
+  get emission_normals(): PackedVector3Array;
+  set emission_normals(value: PackedVector3Array | Array<Vector3>);
   /**
    * Sets the initial positions to spawn particles when using {@link EMISSION_SHAPE_POINTS} or {@link EMISSION_SHAPE_DIRECTED_POINTS}.
    */
-  emission_points: PackedVector3Array;
+  get emission_points(): PackedVector3Array;
+  set emission_points(value: PackedVector3Array | Array<Vector3>);
   /** The axis of the ring when using the emitter {@link EMISSION_SHAPE_RING}. */
   emission_ring_axis: Vector3;
   /**
@@ -315,7 +319,7 @@ declare class CPUParticles3D extends GeometryInstance3D {
   /**
    * Sets the {@link Curve} of the parameter specified by {@link Parameter}. Should be a unit {@link Curve}.
    */
-  set_param_curve(param: CPUParticles3D.Parameter, curve: Curve): void;
+  set_param_curve(param: CPUParticles3D.Parameter, curve: Curve | null): void;
   /** Sets the maximum value for the given parameter. */
   set_param_max(param: CPUParticles3D.Parameter, value: float): void;
   /** Sets the minimum value for the given parameter. */

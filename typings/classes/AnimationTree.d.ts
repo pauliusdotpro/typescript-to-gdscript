@@ -3,6 +3,7 @@
 
 /** A node used for advanced animation transitions in an {@link AnimationPlayer}. */
 declare class AnimationTree extends AnimationMixer {
+  private __is_AnimationTree: true;
   /**
    * The path to the {@link Node} used to evaluate the {@link AnimationNode} {@link Expression} if one is not explicitly specified internally.
    */

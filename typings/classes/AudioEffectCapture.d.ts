@@ -3,6 +3,7 @@
 
 /** Exposes audio samples from an audio bus in real-time, such that it can be accessed as data. */
 declare class AudioEffectCapture extends AudioEffect {
+  private __is_AudioEffectCapture: true;
   /**
    * Length of the internal ring buffer, in seconds. Higher values keep data around for longer, but require more memory. Value can range from 0.01 to 10.
    * **Note:** Setting the buffer length will have no effect if already initialized.

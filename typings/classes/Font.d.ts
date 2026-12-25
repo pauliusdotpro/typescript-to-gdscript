@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** Abstract base class for fonts and font variations. */
-declare class Font extends Resource {
+declare abstract class Font extends Resource {
+  private __is_Font: true;
   /**
    * Array of fallback {@link Font}s to use as a substitute if a glyph is not found in this current {@link Font}.
    * If this array is empty in a {@link FontVariation}, the {@link FontVariation.base_font}'s fallbacks are used instead.

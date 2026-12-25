@@ -3,6 +3,7 @@
 
 /** Controls how an individual character will be displayed in a {@link RichTextEffect}. */
 declare class CharFXTransform extends RefCounted {
+  private __is_CharFXTransform: true;
   /** The color the character will be drawn with. */
   color: Color;
   /**

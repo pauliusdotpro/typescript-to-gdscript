@@ -3,6 +3,7 @@
 
 /** Sampler state (used by {@link RenderingDevice}). */
 declare class RDSamplerState extends RefCounted {
+  private __is_RDSamplerState: true;
   /**
    * Maximum anisotropy that can be used when sampling. Only effective if {@link use_anisotropy} is `true`. Higher values result in a sharper sampler at oblique angles, at the cost of performance (due to memory bandwidth). This value may be limited by the graphics hardware in use. Most graphics hardware only supports values up to `16.0`.
    * If {@link anisotropy_max} is `1.0`, forcibly disables anisotropy even if {@link use_anisotropy} is `true`.

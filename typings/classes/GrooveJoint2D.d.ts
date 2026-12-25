@@ -3,6 +3,7 @@
 
 /** A physics joint that restricts the movement of two 2D physics bodies to a fixed axis. */
 declare class GrooveJoint2D extends Joint2D {
+  private __is_GrooveJoint2D: true;
   /**
    * The body B's initial anchor position defined by the joint's origin and a local offset {@link initial_offset} along the joint's Y axis (along the groove).
    */

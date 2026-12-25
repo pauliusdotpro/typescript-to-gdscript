@@ -3,6 +3,7 @@
 
 /** A multiline text editor designed for editing code. */
 declare class CodeEdit extends TextEdit {
+  private __is_CodeEdit: true;
   /**
    * If `true`, uses {@link auto_brace_completion_pairs} to automatically insert the closing brace when the opening brace is inserted by typing or autocompletion. Also automatically removes the closing brace when using backspace on the opening brace.
    */
@@ -147,7 +148,7 @@ declare class CodeEdit extends TextEdit {
    * `location` indicates location of the option relative to the location of the code completion query. See {@link CodeEdit.CodeCompletionLocation} for how to set this value.
    * **Note:** This list will replace all current candidates.
    */
-  add_code_completion_option(type_: CodeEdit.CodeCompletionKind, display_text: string | NodePath, insert_text: string | NodePath, text_color?: Color, icon?: Resource, value?: unknown, location?: int): void;
+  add_code_completion_option(type_: CodeEdit.CodeCompletionKind, display_text: string | NodePath, insert_text: string | NodePath, text_color?: Color, icon?: Resource | null, value?: unknown, location?: int): void;
   /**
    * Adds a comment delimiter from `start_key` to `end_key`. Both keys should be symbols, and `start_key` must not be shared with other delimiters.
    * If `line_only` is `true` or `end_key` is an empty {@link String}, the region does not carry over to the next line.

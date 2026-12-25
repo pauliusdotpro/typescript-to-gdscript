@@ -3,6 +3,7 @@
 
 /** Collection of {@link OpenXRAction} resources that make up an action set. */
 declare class OpenXRActionSet extends Resource {
+  private __is_OpenXRActionSet: true;
   /** Collection of actions for this action set. */
   actions: Array<unknown>;
   /** The localized name of this action set. */

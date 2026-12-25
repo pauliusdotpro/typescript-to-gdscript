@@ -5,6 +5,7 @@
  * GraphFrame is a special {@link GraphElement} that can be used to organize other {@link GraphElement}s inside a {@link GraphEdit}.
  */
 declare class GraphFrame extends GraphElement {
+  private __is_GraphFrame: true;
   /**
    * If `true`, the frame's rect will be adjusted automatically to enclose all attached {@link GraphElement}s.
    */

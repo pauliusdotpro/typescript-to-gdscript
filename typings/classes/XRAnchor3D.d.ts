@@ -3,6 +3,7 @@
 
 /** An anchor point in AR space. */
 declare class XRAnchor3D extends XRNode3D {
+  private __is_XRAnchor3D: true;
   /** Returns a plane aligned with our anchor; handy for intersection testing. */
   get_plane(): Plane;
   /**

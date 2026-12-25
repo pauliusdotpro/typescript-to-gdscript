@@ -1,13 +1,26 @@
-import ts from 'typescript';
-import { tsTypeNodeToGdType } from '../common/index.ts';
+import * as ts from '../../typescript/index.ts';
 import { isGdEvalCall, processGdEval, emitGdEval } from './gd-helpers.ts';
-import { withoutOuterWrappers } from './operator-tokens.ts';
+import {
+  emitCommentsBeforeElse,
+  emitInnerComments,
+  emitOpeningComments,
+} from './inline-comments.ts';
+import { emitDiscarded } from './assignment.ts';
+import { isConstantDeclaration } from './constants.ts';
 import { isGdMatchCall, visitGdMatchStatement } from './gd-match.ts';
+import { DESTRUCTURING_ERROR } from './parameters.ts';
+import { localName } from './accessor-field.ts';
+import { emittedType } from './emitted-type.ts';
+import { withoutOuterWrappers } from './operator-tokens.ts';
+import { isFreshCollection, madeType } from './runtime-type.ts';
+import { isAnonymousClassName } from '../common/index.ts';
+import { isGdTypeName } from '../common/gd-names.ts';
 import type { TransformerDelegate } from './transformer-types.ts';
 import { isVoidExpression } from './void-value.ts';
 import { SWITCH_BREAK_ERROR, visitSwitchStatement } from './switch.ts';
 import {
   continueTarget,
+  emitStatement,
   emitStatements,
   isLabeledJump,
   isSwitchBreak,
@@ -25,9 +38,19 @@ const LABEL_ERROR =
   'Restructure the loop: an early `return`, or a flag its condition ' +
   'checks.';
 
+const USING_ERROR =
+  '`using` is not supported in GDScript: nothing disposes of a value when a ' +
+  'block ends. Use `const`, and free or close the value yourself.';
+
+const LOOP_VARIABLE_ERROR =
+  'A `for...of` must declare its variable (`for (const x of list)`): ' +
+  "GDScript's `for` always makes a new one and can't assign to an existing " +
+  'one. Assign it in the body instead.';
+
 // ---- Block / Statement Visitors ----
 
 export function visitBlock(t: TransformerDelegate, block: ts.Block): void {
+  emitOpeningComments(t, block.statements.pos, block);
   emitStatements(
     t,
     block.statements,
@@ -47,12 +70,10 @@ export function emitExpressionAsStatement(
   } else if (isGdMatchCall(expr)) {
     visitGdMatchStatement(t, expr as ts.CallExpression);
   } else {
-    // Parentheses around a whole statement mean nothing in GDScript,
-    // and around an assignment they are an error (`withoutOuterWrappers`).
     // An expression that emits nothing leaves no statement behind;
     // `emitStatements` turns a body that ends up empty into `pass`, so
     // there is nothing to hold the line open for.
-    const text = t.emitExpression(withoutOuterWrappers(expr));
+    const text = emitDiscarded(t, expr);
     if (text !== '') t.emitter.writeLine(text, pos.line, pos.col);
   }
 }
@@ -93,10 +114,8 @@ export function visitStatement(
     // the body around it. Its comments still belong to the output —
     // and whether what is left needs `pass` is that body's call, not
     // this one, so there is no fallback here.
-    for (const s of node.statements) {
-      t.emitLeadingComments(s);
-      visitStatement(t, s);
-    }
+    emitOpeningComments(t, node.statements.pos, node, false);
+    for (const s of node.statements) emitStatement(t, s);
     const closeBrace = node.getLastToken();
     if (closeBrace) t.emitLeadingComments(closeBrace);
   } else if (
@@ -142,6 +161,10 @@ export function visitStatement(
     t.addDiagnostic(node, 'error', LABEL_ERROR);
   } else if (ts.isSwitchStatement(node)) {
     visitSwitchStatement(t, node);
+  } else if (ts.isEmptyStatement(node)) {
+    // A stray `;` does nothing.
+  } else if (ts.isDebuggerStatement(node)) {
+    t.emitter.writeLine('breakpoint', pos.line, pos.col);
   } else if (ts.isForInStatement(node)) {
     t.addDiagnostic(
       node,
@@ -163,7 +186,14 @@ export function visitVariableStatement(
   t: TransformerDelegate,
   node: ts.VariableStatement,
 ): void {
-  for (const decl of node.declarationList.declarations) {
+  const list = node.declarationList;
+  const flags = list.flags;
+  // `await using` also carries the `const` flag, so this comes first.
+  if (flags & ts.NodeFlags.Using) {
+    t.addDiagnostic(list, 'error', USING_ERROR);
+    return;
+  }
+  for (const decl of list.declarations) {
     const pos = t.getLineAndCol(decl);
 
     // Check for destructuring
@@ -171,36 +201,25 @@ export function visitVariableStatement(
       ts.isArrayBindingPattern(decl.name) ||
       ts.isObjectBindingPattern(decl.name)
     ) {
-      t.addDiagnostic(
-        decl,
-        'error',
-        'Destructuring is not supported in GDScript',
-      );
+      t.addDiagnostic(decl, 'error', DESTRUCTURING_ERROR);
       continue;
     }
 
-    const name = decl.name.getText(t.ctx.sourceFile);
+    const name = localName(t, decl.name);
 
     // Check for var restriction (const and let are both allowed)
-    const flags = node.declarationList.flags;
     if (!(flags & (ts.NodeFlags.Const | ts.NodeFlags.Let))) {
       t.addDiagnostic(
-        node,
+        list,
         'warning',
         '`var` is restricted; use `let` or `const` instead. Converting to `var`.',
       );
     }
 
     // Type
-    const typeNode = (decl as ts.VariableDeclaration).type;
-    const gdType = tsTypeNodeToGdType(
-      typeNode,
-      t.ctx.checker,
-      t.ctx.sourceFile,
-      t.currentClassName,
-      t.ctx.registry,
-    );
-    const typeAnnotation = gdType ? `: ${gdType}` : '';
+    const type = emittedType(t, decl);
+    const typeAnnotation = type ? `: ${type}` : '';
+    const keyword = isConstantDeclaration(t, decl) ? 'const' : 'var';
 
     // Special case: gd.eval() as initializer
     if (decl.initializer && isGdEvalCall(decl.initializer)) {
@@ -228,7 +247,7 @@ export function visitVariableStatement(
       : '';
 
     t.emitter.writeLine(
-      `var ${name}${typeAnnotation}${init}`,
+      `${keyword} ${name}${typeAnnotation}${init}`,
       pos.line,
       pos.col,
     );
@@ -253,7 +272,9 @@ export function visitIfStatement(
   t.emitter.dedent();
 
   if (node.elseStatement) {
+    emitCommentsBeforeElse(t, node);
     if (ts.isIfStatement(node.elseStatement)) {
+      emitInnerComments(t, node.elseStatement);
       const elsePos = t.getLineAndCol(node.elseStatement);
       t.emitter.writeLine(
         `elif ${t.emitExpression(node.elseStatement.expression)}:`,
@@ -264,6 +285,7 @@ export function visitIfStatement(
       visitStatementBody(t, node.elseStatement.thenStatement);
       t.emitter.dedent();
       if (node.elseStatement.elseStatement) {
+        emitCommentsBeforeElse(t, node.elseStatement);
         visitElseChain(t, node.elseStatement.elseStatement);
       }
     } else {
@@ -279,6 +301,7 @@ export function visitIfStatement(
 function visitElseChain(t: TransformerDelegate, node: ts.Statement): void {
   if (ts.isIfStatement(node)) {
     const pos = t.getLineAndCol(node);
+    emitInnerComments(t, node);
     t.emitter.writeLine(
       `elif ${t.emitExpression(node.expression)}:`,
       pos.line,
@@ -288,6 +311,7 @@ function visitElseChain(t: TransformerDelegate, node: ts.Statement): void {
     visitStatementBody(t, node.thenStatement);
     t.emitter.dedent();
     if (node.elseStatement) {
+      emitCommentsBeforeElse(t, node);
       visitElseChain(t, node.elseStatement);
     }
   } else {
@@ -306,14 +330,76 @@ export function visitForOfStatement(
   node: ts.ForOfStatement,
 ): void {
   const pos = t.getLineAndCol(node);
-  const varName = ts.isVariableDeclarationList(node.initializer)
-    ? (node.initializer.declarations[0]?.name.getText(t.ctx.sourceFile) ?? '_')
-    : t.emitExpression(node.initializer as ts.Expression);
+  const varName = loopVariable(t, node.initializer);
   const iterable = t.emitExpression(node.expression);
-  t.emitter.writeLine(`for ${varName} in ${iterable}:`, pos.line, pos.col);
+  const type = loopVariableType(t, node);
+  t.emitter.writeLine(
+    `for ${varName}${type ? `: ${type}` : ''} in ${iterable}:`,
+    pos.line,
+    pos.col,
+  );
   t.emitter.indent();
+  // `for await` waits for each element before the body sees it.
+  if (node.awaitModifier) {
+    t.emitter.writeLine(`${varName} = await ${varName}`, pos.line, pos.col);
+  }
   visitStatementBody(t, node.statement);
   t.emitter.dedent();
+}
+
+/**
+ * The type of a loop variable, where Godot can't tell it and the elements
+ * certainly have it: `for enemy: Enemy in self.enemies.filter(...)`, whose
+ * result carries the type at runtime only. A hint converts, so any doubt
+ * leaves it out.
+ */
+function loopVariableType(
+  t: TransformerDelegate,
+  node: ts.ForOfStatement,
+): string | null {
+  const list = node.initializer;
+  if (node.awaitModifier || !ts.isVariableDeclarationList(list)) return null;
+  // `x = null` in the body of a `let` would not fit it.
+  if (!(list.flags & ts.NodeFlags.Const)) return null;
+  const iterable = withoutOuterWrappers(node.expression);
+  // Godot reads the type off a hint itself.
+  if (ts.isArrayLiteralExpression(iterable)) return null;
+  if (!ts.isCallExpression(iterable) || !isFreshCollection(t, iterable)) {
+    return null;
+  }
+  const [, element] =
+    /^Array\[(.*)\]$/.exec(madeType(t, iterable, 'hints') ?? '') ?? [];
+  if (!element) return null;
+  if (isGdTypeName(element, t.ctx.registry)) return element;
+  // A class goes by its `class_name` in every file.
+  const type = t.ctx.checker.getTypeAtLocation(list.declarations[0]!);
+  const d = ts.getValueDeclaration(type.getSymbol());
+  return d &&
+    ts.isClassDeclaration(d) &&
+    ts.isSourceFile(d.parent) &&
+    d.name?.text === element &&
+    !isAnonymousClassName(element)
+    ? element
+    : null;
+}
+
+function loopVariable(
+  t: TransformerDelegate,
+  initializer: ts.ForInitializer,
+): string {
+  if (!ts.isVariableDeclarationList(initializer)) {
+    t.addDiagnostic(initializer, 'error', LOOP_VARIABLE_ERROR);
+    return '_';
+  }
+  if (initializer.flags & ts.NodeFlags.Using) {
+    t.addDiagnostic(initializer, 'error', USING_ERROR);
+  }
+  const name = initializer.declarations[0]!.name;
+  if (!ts.isIdentifier(name)) {
+    t.addDiagnostic(name, 'error', DESTRUCTURING_ERROR);
+    return '_';
+  }
+  return localName(t, name);
 }
 
 export function visitForStatement(
@@ -329,7 +415,7 @@ export function visitForStatement(
       );
     } else {
       t.emitter.writeLine(
-        t.emitExpression(node.initializer),
+        emitDiscarded(t, node.initializer),
         pos.line,
         pos.col,
       );
@@ -350,11 +436,7 @@ export function visitForStatement(
 function emitForStep(t: TransformerDelegate, node: ts.ForStatement): void {
   if (!node.incrementor) return;
   const pos = t.getLineAndCol(node.incrementor);
-  t.emitter.writeLine(
-    t.emitExpression(withoutOuterWrappers(node.incrementor)),
-    pos.line,
-    pos.col,
-  );
+  t.emitter.writeLine(emitDiscarded(t, node.incrementor), pos.line, pos.col);
 }
 
 // ---- While Statement ----
@@ -380,10 +462,11 @@ export function visitStatementBody(
   t: TransformerDelegate,
   node: ts.Statement,
 ): void {
-  const pos = t.getLineAndCol(node);
   if (ts.isBlock(node)) {
-    emitStatements(t, node.statements, pos, node.getLastToken());
+    visitBlock(t, node);
   } else {
+    const pos = t.getLineAndCol(node);
+    emitOpeningComments(t, node.pos, node);
     emitStatements(t, [node], pos);
   }
 }

@@ -28,7 +28,14 @@
  */
 
 import { SyntaxType, type SyntaxNode } from '../../parser/gdscript/types.ts';
-import type { GdToTsContext } from './context.ts';
+import {
+  implicitBase,
+  resolveAllInheritedMembers,
+  resolveInheritedMemberTypes,
+  scriptAncestors,
+  type GdToTsContext,
+} from './context.ts';
+import { absoluteExtends } from './script-paths.ts';
 import {
   extractGdTypeName,
   inferExprType,
@@ -45,15 +52,36 @@ export interface ClassScope {
    * static vars, enums, inner classes, static funcs.
    */
   staticMembers: Set<string>;
-  /** Resolved GD type strings per member name (for `gd.ops` detection). */
+  /**
+   * The {@link staticMembers} that lift into the paired `namespace` (consts,
+   * enums, enumerators, inner classes): inside it they are in scope by their
+   * bare name.
+   */
+  liftedMembers: Set<string>;
+  /**
+   * Resolved GD type strings per member name (for `gd.ops` detection), and
+   * per `name()` the declared return type of a function.
+   */
   classMemberTypes: Map<string, string>;
   /**
    * Class-level types that can qualify as `ClassName.X` in emitted TS
-   * (enum names + inner class names). Used by `qualifyClassType`.
+   * (enum names + inner class names). See `type-names.ts`.
    */
   classTypeNames: Set<string>;
   /** Subset of {@link classTypeNames} that are enums (not inner classes). */
   classEnumNames: Set<string>;
+  /** Enums of its inner classes, by their dotted name (`Inner.Mode`). */
+  nestedEnums: Set<string>;
+  /** The class it extends, as GDScript names it. */
+  base: string;
+  /**
+   * Per static name of the script classes it inherits from (constant, enum,
+   * enumerator, inner class, static function or variable): the class that
+   * declares it.
+   */
+  inheritedStatics: Map<string, string>;
+  /** The scope of the class this one is declared in, whose constants it sees. */
+  outer: ClassScope | null;
 }
 
 /**
@@ -65,6 +93,7 @@ export interface ClassScope {
  * @param statements The class body's children (for inner classes)
  *                   or the file root's children (for script class).
  *                   Non-member node types are ignored.
+ * @param extendsClass The raw `extends` target, `''` without one.
  * @param ctx        Used only for `inferExprType` (reads
  *                   `registry`, `localVarTypes`, `classMemberTypes`).
  *                   The partial scope's `classMemberTypes` is
@@ -75,15 +104,21 @@ export interface ClassScope {
 export function buildClassScope(
   className: string,
   statements: readonly SyntaxNode[],
+  extendsClass: string,
   ctx: GdToTsContext,
 ): ClassScope {
   const scope: ClassScope = {
     className,
     classMembers: new Set(),
     staticMembers: new Set(),
+    liftedMembers: new Set(),
     classMemberTypes: new Map(),
     classTypeNames: new Set(),
     classEnumNames: new Set(),
+    nestedEnums: new Set(),
+    base: implicitBase(absoluteExtends(extendsClass, ctx.filePath)),
+    inheritedStatics: new Map(),
+    outer: ctx.scope,
   };
 
   // Temporarily install `scope.classMemberTypes` so `inferExprType`
@@ -99,8 +134,30 @@ export function buildClassScope(
   } finally {
     ctx.classMemberTypes = savedMemberTypes;
   }
+  collectInherited(scope, ctx);
 
   return scope;
+}
+
+/** Add what the class inherits; its own members take priority. */
+function collectInherited(scope: ClassScope, ctx: GdToTsContext): void {
+  const own = new Set(scope.classMembers);
+  const { base } = scope;
+  for (const name of resolveAllInheritedMembers(
+    base,
+    ctx.userClasses,
+    ctx.registry,
+  )) {
+    scope.classMembers.add(name);
+  }
+  resolveInheritedMemberTypes(base, ctx.userClasses, scope.classMemberTypes);
+  for (const cls of scriptAncestors(base, ctx.userClasses)) {
+    for (const name of cls.staticMembers) {
+      if (own.has(name) || scope.inheritedStatics.has(name)) continue;
+      // Only a class with a name can be reached by it.
+      if (cls.name) scope.inheritedStatics.set(name, cls.name);
+    }
+  }
 }
 
 /**
@@ -125,6 +182,9 @@ function collectMember(
     // instance methods, so tracked as static. tree-sitter exposes the
     // keyword as a `static_keyword` child, not a `static` field.
     if (isStaticFunction(child)) scope.staticMembers.add(name);
+    const returnType = child.childForFieldName('return_type');
+    const returned = returnType && extractGdTypeName(returnType);
+    if (returned) scope.classMemberTypes.set(`${name}()`, returned);
     return;
   }
 
@@ -140,11 +200,10 @@ function collectMember(
     if (isStatic) scope.staticMembers.add(name);
     const typeNode = child.childForFieldName('type');
     const valueNode = child.childForFieldName('value');
-    const inferredType = typeNode
-      ? extractGdTypeName(typeNode)
-      : valueNode
-        ? inferExprType(valueNode, ctx)
-        : null;
+    // `:=` has a type node without a name in it.
+    const inferredType =
+      (typeNode && extractGdTypeName(typeNode)) ??
+      (valueNode && inferExprType(valueNode, ctx));
     if (inferredType) scope.classMemberTypes.set(name, inferredType);
     return;
   }
@@ -158,8 +217,13 @@ function collectMember(
   if (child.type === SyntaxType.ConstStatement) {
     const name = child.childForFieldName('name')?.text;
     if (name) {
-      scope.classMembers.add(name);
-      scope.staticMembers.add(name);
+      addLifted(name, scope);
+      const typeNode = child.childForFieldName('type');
+      const valueNode = child.childForFieldName('value');
+      const type =
+        (typeNode && extractGdTypeName(typeNode)) ??
+        (valueNode && inferExprType(valueNode, ctx));
+      if (type) scope.classMemberTypes.set(name, type);
     }
     return;
   }
@@ -170,8 +234,7 @@ function collectMember(
       // Named enum → both static access (`ClassName.X.VALUE`) AND a
       // class-level type name (so a type reference `X` can qualify to
       // `ClassName.X`).
-      scope.classMembers.add(nameNode.text);
-      scope.staticMembers.add(nameNode.text);
+      addLifted(nameNode.text, scope);
       scope.classTypeNames.add(nameNode.text);
       scope.classEnumNames.add(nameNode.text);
     } else {
@@ -183,8 +246,8 @@ function collectMember(
           if (e.type !== SyntaxType.Enumerator) continue;
           const eName = e.childForFieldName('left')?.text;
           if (!eName) continue;
-          scope.classMembers.add(eName);
-          scope.staticMembers.add(eName);
+          addLifted(eName, scope);
+          scope.classMemberTypes.set(eName, 'int');
         }
       }
     }
@@ -194,9 +257,69 @@ function collectMember(
   if (child.type === SyntaxType.ClassDefinition) {
     const name = child.childForFieldName('name')?.text;
     if (!name) return;
-    scope.classMembers.add(name);
-    scope.staticMembers.add(name);
+    addLifted(name, scope);
     scope.classTypeNames.add(name);
+    collectNestedEnums(child, name, scope.nestedEnums);
+  }
+}
+
+/** Add the enums of an inner class to `out`, as `path.Name`. */
+export function collectNestedEnums(
+  cls: SyntaxNode,
+  path: string,
+  out: Set<string>,
+): void {
+  for (const child of cls.childForFieldName('body')?.namedChildren ?? []) {
+    const name = child.childForFieldName('name')?.text;
+    if (!name) continue;
+    if (child.type === SyntaxType.EnumDefinition) out.add(`${path}.${name}`);
+    if (child.type === SyntaxType.ClassDefinition) {
+      collectNestedEnums(child, `${path}.${name}`, out);
+    }
+  }
+}
+
+/** A constant, enum or inner class: static, and declared in the namespace. */
+function addLifted(name: string, scope: ClassScope): void {
+  scope.classMembers.add(name);
+  scope.staticMembers.add(name);
+  scope.liftedMembers.add(name);
+}
+
+/**
+ * How a bare GDScript name reaches the static or instance member it means, in
+ * the TypeScript being emitted: `this.name`, `ClassName.name`, or the bare name
+ * where the paired namespace has it in scope. Null when no class in sight has
+ * such a member. An inner class sees the constants, enums and classes of the
+ * ones around it — not their static functions and variables (verified 4.8:
+ * `Identifier "count" not declared in the current scope`).
+ */
+export function memberReference(
+  name: string,
+  ctx: GdToTsContext,
+): string | null {
+  if (ctx.classMembers.has(name)) {
+    if (!ctx.staticMembers.has(name)) {
+      const owner = ctx.scope?.inheritedStatics.get(name);
+      return `${owner ?? 'this'}.${name}`;
+    }
+    const inScope = ctx.inNamespace && ctx.scope?.liftedMembers.has(name);
+    return inScope ? name : `${ctx.className}.${name}`;
+  }
+  for (let scope = ctx.scope?.outer; scope; scope = scope.outer) {
+    if (scope.liftedMembers.has(name)) return name;
+  }
+  return null;
+}
+
+/** Emit declarations that go into the current class's paired `namespace`. */
+export function inNamespace<T>(ctx: GdToTsContext, fn: () => T): T {
+  const saved = ctx.inNamespace;
+  ctx.inNamespace = true;
+  try {
+    return fn();
+  } finally {
+    ctx.inNamespace = saved;
   }
 }
 
@@ -225,7 +348,11 @@ export function withClassScope<T>(
     classEnumNames: ctx.classEnumNames,
     localVars: ctx.localVars,
     localVarTypes: ctx.localVarTypes,
+    scope: ctx.scope,
+    inNamespace: ctx.inNamespace,
   };
+  ctx.scope = scope;
+  ctx.inNamespace = false;
   ctx.className = scope.className;
   ctx.classMembers = scope.classMembers;
   ctx.staticMembers = scope.staticMembers;
@@ -245,5 +372,7 @@ export function withClassScope<T>(
     ctx.classEnumNames = saved.classEnumNames;
     ctx.localVars = saved.localVars;
     ctx.localVarTypes = saved.localVarTypes;
+    ctx.scope = saved.scope;
+    ctx.inNamespace = saved.inNamespace;
   }
 }

@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** Base class for {@link AnimationPlayer} and {@link AnimationTree}. */
-declare class AnimationMixer extends Node {
+declare abstract class AnimationMixer extends Node {
+  private __is_AnimationMixer: true;
   /** If `true`, the {@link AnimationMixer} will be processing. */
   active: boolean;
   /**

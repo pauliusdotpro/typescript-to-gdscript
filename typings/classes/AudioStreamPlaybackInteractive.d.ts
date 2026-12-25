@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** Playback component of {@link AudioStreamInteractive}. */
-declare class AudioStreamPlaybackInteractive extends AudioStreamPlayback {
+declare abstract class AudioStreamPlaybackInteractive extends AudioStreamPlayback {
+  private __is_AudioStreamPlaybackInteractive: true;
   /**
    * Return the index of the currently playing clip. You can use this to get the name of the currently playing clip with {@link AudioStreamInteractive.get_clip_name}.
    * **Example:** Get the currently playing clip name from inside an {@link AudioStreamPlayer} node.

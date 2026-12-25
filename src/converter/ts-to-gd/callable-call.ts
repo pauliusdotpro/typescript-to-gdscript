@@ -1,5 +1,6 @@
-import ts from 'typescript';
+import * as ts from '../../typescript/index.ts';
 import { isAmbient, resolvedDeclarations } from '../common/gd-names.ts';
+import { isDictionaryType } from './dictionary-keys.ts';
 import type { TransformerDelegate } from './transformer-types.ts';
 
 /**
@@ -43,7 +44,7 @@ function isNamedCallTarget(callee: ts.Expression): boolean {
 function isNamedFunction(d: ts.Declaration): boolean {
   return (
     ts.isMethodDeclaration(d) ||
-    ts.isMethodSignature(d) ||
+    ts.isMethodSignatureDeclaration(d) ||
     ts.isFunctionDeclaration(d) ||
     (ts.isVariableDeclaration(d) && isAmbient(d))
   );
@@ -53,7 +54,28 @@ function resolvesToNamedFunction(
   t: TransformerDelegate,
   callee: ts.Expression,
 ): boolean {
-  return resolvedDeclarations(t.ctx.checker, callee).some(isNamedFunction);
+  return resolvedDeclarations(t.ctx.checker, callee).some(
+    (d) => isNamedFunction(d) && !isDictionaryMember(t, callee, d),
+  );
+}
+
+/**
+ * True for a method the user's object type declares, called on a value of that
+ * type. `type H = { go(): int }` says the same as `{ go: () => int }`: a
+ * Dictionary with a `Callable` in it, which `d.go()` can't call. Where the
+ * value is an object with such a method, `.call()` works on it as well.
+ */
+function isDictionaryMember(
+  t: TransformerDelegate,
+  callee: ts.Expression,
+  d: ts.Declaration,
+): boolean {
+  return (
+    ts.isMethodSignatureDeclaration(d) &&
+    !isAmbient(d) &&
+    ts.isPropertyAccessExpression(callee) &&
+    isDictionaryType(t, t.ctx.checker.getTypeAtLocation(callee.expression))
+  );
 }
 
 /**
@@ -80,8 +102,8 @@ export function isCallableValueCall(
   // guessing `.call()` there would break every ordinary call in a
   // project whose typings are missing.
   const type = t.ctx.checker.getTypeAtLocation(callee);
-  if (type.getCallSignatures().length === 0) return false;
-  if (type.getConstructSignatures().length > 0) return false;
+  if (ts.getCallSignatures(type).length === 0) return false;
+  if (ts.getConstructSignatures(type).length > 0) return false;
   return !resolvesToNamedFunction(t, callee);
 }
 

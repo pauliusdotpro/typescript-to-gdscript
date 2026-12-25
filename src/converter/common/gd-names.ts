@@ -1,4 +1,4 @@
-import ts from 'typescript';
+import * as ts from '../../typescript/index.ts';
 import type { GodotClassRegistry } from '../../typings/godot-registry.ts';
 import { classifyNativeEnumType } from './native-enum-types.ts';
 import {
@@ -11,8 +11,8 @@ import {
 export function hasDeclareModifier(node: ts.Node): boolean {
   return (
     ts.canHaveModifiers(node) &&
-    (ts
-      .getModifiers(node)
+    (node
+      .getModifiers()
       ?.some((m) => m.kind === ts.SyntaxKind.DeclareKeyword) ??
       false)
   );
@@ -175,7 +175,10 @@ export function classifyTypeReferenceName(
       (d) => ts.isClassDeclaration(d) || ts.isEnumDeclaration(d),
     )
   ) {
-    return gdClassSpelling(name, declarations);
+    const imported = typeThroughModule(typeNode, checker);
+    return imported !== undefined
+      ? imported
+      : gdClassSpelling(name, declarations);
   }
 
   // Whatever is left is a non-class type (interface, `object`-like, namespace),
@@ -184,6 +187,51 @@ export function classifyTypeReferenceName(
   // GD type hints are optional, so dropping a type is always safe, whereas
   // emitting a bogus one breaks the generated GDScript.
   return null;
+}
+
+/** True when a name stands for a whole file: `import * as M`, `export * as M`. */
+export function namesFile(checker: ts.TypeChecker, name: ts.Node): boolean {
+  return resolvedDeclarations(checker, name).some(ts.isSourceFile);
+}
+
+/** For each converted file, the name every script it uses goes by in it. */
+const scriptNames = new WeakMap<
+  ts.SourceFile,
+  ReadonlyMap<ts.SourceFile, string>
+>();
+
+export function setScriptNames(
+  file: ts.SourceFile,
+  names: ReadonlyMap<ts.SourceFile, string>,
+): void {
+  scriptNames.set(file, names);
+}
+
+/**
+ * A class or enum named through a file (`All.Mode`), by the script that
+ * declares it: GDScript has nothing for the file in between. Null when that
+ * script has no name here, `undefined` for a type not named that way.
+ */
+function typeThroughModule(
+  typeNode: ts.TypeReferenceNode,
+  checker: ts.TypeChecker,
+): string | null | undefined {
+  const names = scriptNames.get(typeNode.getSourceFile());
+  if (!names || !ts.isQualifiedName(typeNode.typeName)) return undefined;
+  const path: ts.MemberName[] = [];
+  let left: ts.EntityName = typeNode.typeName;
+  for (; ts.isQualifiedName(left); left = left.left) path.unshift(left.right);
+  path.unshift(left);
+  const start = path.findIndex((name) => !namesFile(checker, name));
+  if (start <= 0) return undefined;
+  const member = resolvedDeclarations(checker, path[start]!).find(
+    (d) => ts.isClassDeclaration(d) || ts.isEnumDeclaration(d),
+  );
+  const script = member && names.get(member.getSourceFile());
+  if (!script) return null;
+  const inner = path.slice(start + 1).map((name) => name.text);
+  const own = ts.isEnumDeclaration(member) ? [member.name.text] : [];
+  return [script, ...own, ...inner].join('.');
 }
 
 /**
@@ -204,7 +252,7 @@ export function resolvedDeclarations(
   if (symbol && symbol.flags & ts.SymbolFlags.Alias) {
     symbol = checker.getAliasedSymbol(symbol);
   }
-  return symbol?.getDeclarations() ?? [];
+  return ts.getDeclarations(symbol);
 }
 
 /**
@@ -215,11 +263,10 @@ export function resolvedDeclarations(
 export function gdHeritageText(
   checker: ts.TypeChecker,
   expr: ts.Expression,
-  sourceFile: ts.SourceFile,
 ): string {
   return ts.isIdentifier(expr)
     ? gdClassSpelling(expr.text, resolvedDeclarations(checker, expr))
-    : expr.getText(sourceFile);
+    : expr.getText();
 }
 
 /**

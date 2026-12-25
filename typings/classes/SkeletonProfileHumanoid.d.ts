@@ -3,6 +3,7 @@
 
 /** A humanoid {@link SkeletonProfile} preset. */
 declare class SkeletonProfileHumanoid extends SkeletonProfile {
+  private __is_SkeletonProfileHumanoid: true;
   bone_size: int;
   group_size: int;
   root_bone: string;

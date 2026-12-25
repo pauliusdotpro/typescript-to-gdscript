@@ -5,6 +5,7 @@
  * A box-shaped attractor with varying directions and strengths defined in it that influences particles from {@link GPUParticles3D} nodes.
  */
 declare class GPUParticlesAttractorVectorField3D extends GPUParticlesAttractor3D {
+  private __is_GPUParticlesAttractorVectorField3D: true;
   /** The size of the vector field box in 3D units. */
   size: Vector3;
   /**

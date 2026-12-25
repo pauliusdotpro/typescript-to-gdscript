@@ -1,7 +1,9 @@
 import { writeFileSync, existsSync, mkdirSync } from 'fs';
-import { join, dirname, resolve } from 'path';
-import { createTsProgram } from '../parser/typescript/index.ts';
+import { join, dirname, extname, resolve } from 'path';
+import { withTsProgram } from '../parser/typescript/index.ts';
+import type { ProgramSession } from '../parser/typescript/program-session.ts';
 import { resolveRegistry } from '../config/index.ts';
+import type { GodotClassRegistry } from './godot-registry.ts';
 import { ProjectCache } from '../cache/index.ts';
 
 import { parseScene } from './scene-parser.ts';
@@ -27,7 +29,7 @@ import {
   type AutoloadEntry,
 } from './scene-utils.ts';
 import { scanTsFilesForClasses } from './script-scan.ts';
-import { findSceneFiles } from './project-files.ts';
+import { ASSET_EXTENSIONS, findSceneFiles } from './project-files.ts';
 import { writeResourcesTyping } from './resource-types.ts';
 
 // ─── Re-exports (public API — other files import from scenes.ts) ───
@@ -76,6 +78,8 @@ export interface GenerateTypingsOptions {
    * anonymous-class pattern. Addons override this to true unconditionally.
    */
   generateGlobalClassTypes?: boolean;
+  /** Reuses the files parsed for the caller's other programs. */
+  programSession?: ProgramSession;
 }
 
 /**
@@ -98,24 +102,25 @@ export function generateTypings(options: GenerateTypingsOptions): string[] {
   mkdirSync(outputDir, { recursive: true });
 
   // 1. Scan TS files for class declarations
-  const program = createTsProgram({
+  const programOptions = {
     rootDir: tsDir,
     files: options.files,
     tsConfigPath: options.tsConfigPath,
-  });
+    session: options.programSession,
+  };
 
   // Map: script res:// path -> class info including enums and inner classes
   const scriptClassMap = new Map<string, ScriptInfo>();
 
-  let registry;
+  let registry: GodotClassRegistry | undefined;
   try { registry = resolveRegistry({ registryPath: options.registryPath }); } catch { /* optional */ }
-  scanTsFilesForClasses(
+  withTsProgram(programOptions, (program) => scanTsFilesForClasses(
     program,
     options.files,
     (f) => tsScriptResPath(f, { rootDir, tsDir, gdDir: options.gdDir, gdSubdir: options.gdSubdir }),
     scriptClassMap,
     registry,
-  );
+  ));
 
   // 2. Find and process all .tscn files
   const sceneFiles = findSceneFiles(scenesDir, rootDir, ignore);
@@ -248,6 +253,8 @@ export interface GenerateFileTypingsOptions {
   godotTypingsDir?: string;
   /** See `GenerateTypingsOptions.generateGlobalClassTypes`. */
   generateGlobalClassTypes?: boolean;
+  /** See `GenerateTypingsOptions.programSession`. */
+  programSession?: ProgramSession;
 }
 
 /**
@@ -267,32 +274,30 @@ export function generateFileTypings(
 
   const changedTs = changedFiles.filter(f => f.endsWith('.ts') && !f.endsWith('.d.ts'));
   const changedScenes = changedFiles.filter(f => f.endsWith('.tscn'));
-  const changedResources = changedFiles.filter(f =>
-    f.endsWith('.tres') || f.endsWith('.res') ||
-    f.endsWith('.png') || f.endsWith('.jpg') || f.endsWith('.ogg') ||
-    f.endsWith('.wav') || f.endsWith('.mp3') || f.endsWith('.gdshader') ||
-    f.endsWith('.theme'),
+  const changedResources = changedFiles.filter(
+    (f) => ASSET_EXTENSIONS.has(extname(f).toLowerCase()),
   );
   const changedProject = changedFiles.filter(f => f.endsWith('project.godot'));
 
   // Regenerate .gd.d.ts for changed .ts files
   if (changedTs.length > 0) {
     // Need full TS program for type resolution, but only generate typings for changed files
-    const program = createTsProgram({
+    const programOptions = {
       rootDir: tsDir,
       files: allTsFiles,
       tsConfigPath: options.tsConfigPath,
-    });
+      session: options.programSession,
+    };
     const scriptClassMap = new Map<string, ScriptInfo>();
-    let fileRegistry;
+    let fileRegistry: GodotClassRegistry | undefined;
     try { fileRegistry = resolveRegistry(); } catch { /* optional */ }
-    scanTsFilesForClasses(
+    withTsProgram(programOptions, (program) => scanTsFilesForClasses(
       program,
       changedTs,
       (f) => tsScriptResPath(f, { rootDir, tsDir, gdDir, gdSubdir: options.gdSubdir }),
       scriptClassMap,
       fileRegistry,
-    );
+    ));
 
     for (const [scriptResPath, classInfo] of scriptClassMap) {
       const outputFile = scriptResPathToOutputFile(scriptResPath);
@@ -339,7 +344,7 @@ export function generateFileTypings(
     }
 
     const content = generateSceneTypingContent(
-      actualResPath, sceneData, uniqueNames, undefined, resolveResourceUid(sceneFile),
+      actualResPath, sceneData, uniqueNames, resolveConnections(actualResPath, sceneData), resolveResourceUid(sceneFile),
     );
     const outputFile = sceneResPathToOutputFile(actualResPath);
     const outputPath = resolve(outputDir, outputFile);

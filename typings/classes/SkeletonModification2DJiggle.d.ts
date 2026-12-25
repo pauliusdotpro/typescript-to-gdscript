@@ -3,6 +3,7 @@
 
 /** A modification that jiggles {@link Bone2D} nodes as they move towards a target. */
 declare class SkeletonModification2DJiggle extends SkeletonModification2D {
+  private __is_SkeletonModification2DJiggle: true;
   /**
    * The default amount of damping applied to the Jiggle joints, if they are not overridden. Higher values lead to more of the calculated velocity being applied.
    */

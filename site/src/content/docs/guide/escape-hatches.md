@@ -73,7 +73,7 @@ This is the usual way to silence a Godot warning for one line.
 
 ## Keeping a hand-written `.gd`
 
-You can keep any script in GDScript and still use it from TypeScript. Put the `.gd` outside your `gdDir` (default `scripts/`), so the converter never writes over it:
+You can keep any script in GDScript and still use it from TypeScript. Put the `.gd` outside your `gdDir` (default `scripts/`), so your scripts and the generated ones stay apart:
 
 ```gdscript
 # res://legacy/leaderboard.gd

@@ -3,6 +3,7 @@
 
 /** Virtual base class for applying visual properties to an object, such as color and roughness. */
 declare class Material extends Resource {
+  private __is_Material: true;
   /**
    * Sets the {@link Material} to be used for the next pass. This renders the object again using a different material.
    * **Note:** {@link next_pass} materials are not necessarily drawn immediately after the source {@link Material}. Draw order is determined by material properties, {@link render_priority}, and distance to camera.

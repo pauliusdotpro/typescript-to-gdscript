@@ -7,7 +7,7 @@ export class GodotResourceParser {
 
   constructor() {
     this.parser = new TreeSitter();
-    this.parser.setLanguage(GodotResource as any);
+    this.parser.setLanguage(GodotResource as TreeSitter.Language);
   }
 
   parse(source: string): SyntaxNode {

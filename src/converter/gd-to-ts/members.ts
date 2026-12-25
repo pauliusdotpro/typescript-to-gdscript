@@ -1,28 +1,24 @@
 import { SyntaxType, type SyntaxNode } from '../../parser/gdscript/types.ts';
 import type { GdToTsContext } from './context.ts';
 import {
-  gdTypeToTs,
   extractGdTypeName,
   inferExprType,
-  qualifyClassType,
-  escapeSelfClassType,
+  staticExprType,
 } from './type-inference.ts';
-import { emitExpr } from './expressions.ts';
-import { emitBody } from './statements.ts';
+import { tsTypeOf } from './type-names.ts';
+import { emitCommaList, emitExpr } from './expressions.ts';
 import { widenInType } from './functions.ts';
 import { emitSetgetVariable } from './setget.ts';
 import { escapeTsBindingName } from './identifiers.ts';
-import {
-  firstSyntaxChild,
-  syntaxChildren,
-  typeSourceText,
-} from './syntax-children.ts';
+import { syntaxChildren, typeSourceText } from './syntax-children.ts';
 
 // ─── Comments ─────────────────────────────────────────────────
 
 /** Convert a triple-quoted GDScript string to a JS block comment */
 export function emitBlockComment(text: string, indent: string): string {
-  const content = text.slice(3, -3);
+  const content = text
+    .replace(/^r?("""|''')|("""|''')$/g, '')
+    .replace(/\*\//g, '* /');
   // Single-line: /* content */
   if (!content.includes('\n')) {
     return `${indent}/* ${content.trim()} */`;
@@ -43,30 +39,6 @@ export function emitBlockComment(text: string, indent: string): string {
   }
   result.push(`${indent}*/`);
   return result.join('\n');
-}
-
-export function emitComment(node: SyntaxNode): string {
-  const text = node.text;
-  if (text.startsWith('##')) {
-    // Doc comment: ## ... -> /** ... */
-    const content = text.slice(2).trim();
-    return `  /** ${content} */`;
-  }
-  // Regular comment: # ... -> // ...
-  const content = text.slice(1).trim();
-  return `  // ${content}`;
-}
-
-// ─── Comments (inline) ───────────────────────────────────────
-
-export function emitCommentInline(node: SyntaxNode): string {
-  const text = node.text;
-  if (text.startsWith('##')) {
-    const content = text.slice(2).trim();
-    return `/** ${content} */`;
-  }
-  const content = text.slice(1).trim();
-  return `// ${content}`;
 }
 
 // ─── Signals ──────────────────────────────────────────────────
@@ -98,17 +70,7 @@ export function emitSignalParamTypes(
           ?.text ?? '';
       const typeNode = child.childForFieldName('type');
       const rawType = typeNode ? typeSourceText(typeNode) : '';
-      const baseType = typeNode
-        ? escapeSelfClassType(
-            gdTypeToTs(
-              rawType,
-              ctx.registry,
-              ctx.userClasses,
-              ctx.unsafeUseAny,
-            ),
-            ctx,
-          )
-        : 'any';
+      const baseType = typeNode ? tsTypeOf(rawType, ctx) : 'any';
       const widened = widenInType(rawType, baseType, ctx);
       types.push(`${escapeTsBindingName(name)}: ${widened ?? 'any'}`);
     } else if (child.type === SyntaxType.Identifier) {
@@ -116,36 +78,6 @@ export function emitSignalParamTypes(
     }
   }
   return types.join(', ');
-}
-
-// ─── Enums ────────────────────────────────────────────────────
-
-export function emitEnum(node: SyntaxNode, ctx: GdToTsContext): string {
-  // Named GD enums are lifted to file scope by the source emitter
-  // (see `emitFileScopeEnum` / `emitFileScopeClass`); this function
-  // only handles ANONYMOUS GD enums (no name) which have no clean
-  // file-scope TS form and stay as a series of static constants
-  // inside the class body.
-  const bodyNode = node.childForFieldName('body');
-  if (!bodyNode) return '';
-
-  const enumerators = bodyNode.namedChildren.filter(
-    (c) => c.type === SyntaxType.Enumerator,
-  );
-
-  // Anonymous enum -> static constants
-  const lines: string[] = [];
-  let counter = 0;
-  for (const e of enumerators) {
-    const eName = e.childForFieldName('left')?.text;
-    const eValue = e.childForFieldName('right');
-    const val = eValue ? parseInt(eValue.text) : counter;
-    if (eName) {
-      lines.push(`  static ${eName}: int = ${val};`);
-    }
-    counter = val + 1;
-  }
-  return lines.join('\n');
 }
 
 // ─── Variables ────────────────────────────────────────────────
@@ -171,7 +103,7 @@ export function emitClassVariable(
   }
 
   const staticPrefix = isStatic ? 'static ' : '';
-  const typeAnnotation = typeNode ? emitTypeAnnotation(typeNode, ctx) : '';
+  const typeAnnotation = emitDeclaredType(node, ctx);
 
   // If there's a setget clause, delegate to specialized emitter
   if (setgetNode) {
@@ -187,22 +119,23 @@ export function emitClassVariable(
     );
   }
 
-  const fieldType = typeNode
+  const isTyped = typeNode && typeNode.type !== SyntaxType.InferredType;
+  const fieldType = isTyped
     ? typeAnnotation
-    : (untypedFieldType(valueNode, ctx) ?? typeAnnotation);
+    : (untypedValueType(valueNode, ctx) ?? typeAnnotation);
   const init = valueNode ? ` = ${emitExpr(valueNode, ctx)}` : '';
   return `${decorators}  ${staticPrefix}${name}${fieldType}${init};`;
 }
 
 /**
- * The annotation for an untyped field whose initializer TypeScript would
+ * The annotation for an untyped variable whose initializer TypeScript would
  * type too narrowly. A GD untyped `var` is a Variant: `var a = null` still
  * takes anything later (same fallback as a `= null` parameter in
  * `emitParams`, functions.ts), and `var a = []` / `var d = {}` would be
  * `never[]` / `{}` — they get the type an explicit `: Array` /
  * `: Dictionary` gets instead.
  */
-function untypedFieldType(
+function untypedValueType(
   valueNode: SyntaxNode | null,
   ctx: GdToTsContext,
 ): string | null {
@@ -215,13 +148,7 @@ function untypedFieldType(
     syntaxChildren(valueNode).length === 0;
   if (!emptyCollection) return null;
   const gdType = valueNode.type === SyntaxType.Array ? 'Array' : 'Dictionary';
-  const tsType = gdTypeToTs(
-    gdType,
-    ctx.registry,
-    ctx.userClasses,
-    ctx.unsafeUseAny,
-  );
-  return tsType ? `: ${tsType}` : null;
+  return `: ${tsTypeOf(gdType, ctx)}`;
 }
 
 // GD class-body `const X = ...` declarations are lifted into the
@@ -244,14 +171,21 @@ export function emitLocalVariable(
   ctx.localVars.add(name);
 
   // Track variable type from explicit annotation or inferred from initializer
-  const inferredType = typeNode
-    ? extractGdTypeName(typeNode)
-    : valueNode
-      ? inferExprType(valueNode, ctx)
-      : null;
+  const inferredType =
+    (typeNode && extractGdTypeName(typeNode)) ??
+    (valueNode && inferExprType(valueNode, ctx));
   if (inferredType) ctx.localVarTypes.set(name, inferredType);
+  // A variable declared again in another block starts over.
+  else ctx.localVarTypes.delete(name);
 
-  const typeAnnotation = typeNode ? emitTypeAnnotation(typeNode, ctx) : '';
+  // An empty collection would be an implicit `any[]` / a `{}` without keys.
+  // `let a = null` needs nothing: TypeScript lets that one take any value.
+  const isTyped = typeNode && typeNode.type !== SyntaxType.InferredType;
+  const emptyType =
+    isTyped || valueNode?.type === SyntaxType.Null
+      ? null
+      : untypedValueType(valueNode, ctx);
+  const typeAnnotation = emptyType ?? emitDeclaredType(node, ctx);
   const init = valueNode ? ` = ${emitExpr(valueNode, ctx)}` : '';
   // Emit the binding under a TS-legal name if it collides with a reserved word
   // (`localVars` stays keyed on the GD name so references resolve as locals;
@@ -263,38 +197,29 @@ export function emitLocalVariable(
 
 // ─── Type Annotations ─────────────────────────────────────────
 
-export function emitTypeAnnotation(
-  typeNode: SyntaxNode,
+/**
+ * Stands where the type of a `:=` belongs until the `inferred-types` post-pass
+ * replaces it (see `GdToTsOptions.markInferredTypes`).
+ */
+export const INFERRED_TYPE_MARKER = '/*:=*/';
+
+/**
+ * The `: T` of a variable, constant or parameter; empty when it has none.
+ * GDScript's `:=` fixes the type, which TypeScript's own inference does not
+ * carry back (`number` is `int` or `float`), so its type is written out.
+ */
+export function emitDeclaredType(
+  declaration: SyntaxNode,
   ctx: GdToTsContext,
 ): string {
-  if (typeNode.type === SyntaxType.InferredType) {
-    return ''; // := inferred — omit type in TS
-  }
-  if (typeNode.type === SyntaxType.Type) {
-    const inner = typeSourceText(firstSyntaxChild(typeNode) ?? typeNode);
-    // Qualify class-level enum/inner class types. Handles both bare
-    // (`State` → `ClassName.State`) and qualified
-    // (`Config.Inner` → `_Anonym.Config.Inner`) forms.
-    const qualified = qualifyClassType(
-      inner,
-      ctx.classTypeNames,
-      ctx.className,
-    );
-    if (qualified) return `: ${qualified}`;
-    const tsType = escapeSelfClassType(
-      gdTypeToTs(inner, ctx.registry, ctx.userClasses, ctx.unsafeUseAny),
-      ctx,
-    );
-    return tsType ? `: ${tsType}` : '';
-  }
-  const raw = typeSourceText(typeNode);
-  const qualified = qualifyClassType(raw, ctx.classTypeNames, ctx.className);
-  if (qualified) return `: ${qualified}`;
-  const tsType = escapeSelfClassType(
-    gdTypeToTs(raw, ctx.registry, ctx.userClasses, ctx.unsafeUseAny),
-    ctx,
-  );
-  return tsType ? `: ${tsType}` : '';
+  const typeNode = declaration.childForFieldName('type');
+  if (!typeNode) return '';
+  const declared = extractGdTypeName(typeNode);
+  if (declared) return `: ${tsTypeOf(declared, ctx)}`;
+  const value = declaration.childForFieldName('value');
+  const inferred = value && staticExprType(value, ctx);
+  if (inferred) return `: ${tsTypeOf(inferred, ctx)}`;
+  return ctx.markInferredTypes ? INFERRED_TYPE_MARKER : '';
 }
 
 // ─── Annotations / Decorators ─────────────────────────────────
@@ -317,23 +242,13 @@ export function emitAnnotationAsDecorator(
   node: SyntaxNode,
   ctx: GdToTsContext,
 ): string {
-  // Annotation text is like "@export" or "@onready" or "@export_range(0, 100)"
-  const text = node.text;
-  const match = text.match(/^@(\w+)(?:\((.+)\))?$/);
-  if (!match) return `// ${text}`;
-
-  const name = match[1]!;
-  const args = match[2];
+  const name = syntaxChildren(node)[0]?.text ?? '';
+  const argsNode = node.childForFieldName('arguments');
+  const args = argsNode ? emitCommaList(argsNode.namedChildren, ctx) : '';
 
   // GDScript @export → TS @exports (avoids TS keyword conflict)
   const tsName = name === 'export' ? 'exports' : name;
-
-  if (args) {
-    return `@${tsName}(${args})`;
-  }
   // Parameterized annotations need () even when called without args in GD
-  if (!ctx.registry.isBareAnnotation(name)) {
-    return `@${tsName}()`;
-  }
-  return `@${tsName}`;
+  const isBare = !args && ctx.registry.isBareAnnotation(name);
+  return isBare ? `@${tsName}` : `@${tsName}(${args})`;
 }

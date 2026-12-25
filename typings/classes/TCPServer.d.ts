@@ -3,6 +3,7 @@
 
 /** A TCP server. */
 declare class TCPServer extends SocketServer {
+  private __is_TCPServer: true;
   /** Returns the local port this server is listening to. */
   get_local_port(): int;
   /**

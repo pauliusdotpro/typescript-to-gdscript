@@ -3,6 +3,7 @@
 
 /** Configuration for properties to synchronize with a {@link MultiplayerSynchronizer}. */
 declare class SceneReplicationConfig extends Resource {
+  private __is_SceneReplicationConfig: true;
   /**
    * Adds the property identified by the given `path` to the list of the properties being synchronized, optionally passing an `index`.
    * **Note:** For details on restrictions and limitations on property synchronization, see {@link MultiplayerSynchronizer}.

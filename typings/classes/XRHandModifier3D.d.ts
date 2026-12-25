@@ -3,6 +3,7 @@
 
 /** A node for driving hand meshes from {@link XRHandTracker} data. */
 declare class XRHandModifier3D extends SkeletonModifier3D {
+  private __is_XRHandModifier3D: true;
   /** Specifies the type of updates to perform on the bones. */
   bone_update: XRHandModifier3D.BoneUpdate;
   /**

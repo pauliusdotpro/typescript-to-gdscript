@@ -3,6 +3,7 @@
 
 /** A color represented in RGBA format. */
 declare interface Color {
+  readonly [__value_type]: 'Color';
   /**
    * The color's alpha component, typically on the range of 0 to 1. A value of 0 means that the color is fully transparent. A value of 1 means that the color is fully opaque.
    * **Note:** The alpha channel is always stored with linear encoding, regardless of the encoding of the other color channels. The {@link linear_to_srgb} and {@link srgb_to_linear} methods do not affect the alpha channel.
@@ -107,6 +108,8 @@ declare interface Color {
    * Returns the color converted to a 64-bit integer in RGBA format (each component is 16 bits). RGBA is Godot's default format. This method is the inverse of {@link hex64}.
    */
   to_rgba64(): int;
+
+  [index: number]: float;
 
   // Operator overloads
   [__ops_ne]: { right: Color; ret: boolean };

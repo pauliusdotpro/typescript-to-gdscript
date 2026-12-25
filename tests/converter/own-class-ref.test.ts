@@ -1,9 +1,9 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll } from 'bun:test';
 import { mkdirSync, rmSync, writeFileSync } from 'fs';
 import { join } from 'path';
 import { tmpdir } from 'os';
 import { randomBytes } from 'crypto';
-import ts from 'typescript';
+import * as ts from '../../src/typescript/index.ts';
 import {
   getEnclosingClass,
   getOwnClassName,
@@ -94,7 +94,7 @@ beforeAll(() => {
   // Binding is what sets `node.parent`, and every function under test
   // walks upwards. The converter always runs with a checker, so this
   // mirrors it rather than papering over anything.
-  program.getTypeChecker();
+  ts.getTypeChecker(program);
   const sf = program.getSourceFile(filePath)!;
 
   const byMarker = new Map<string, ts.Expression>();
@@ -102,7 +102,7 @@ beforeAll(() => {
     if (ts.isPropertyAccessExpression(node)) {
       byMarker.set(node.name.text, node.expression);
     }
-    ts.forEachChild(node, walk);
+    node.forEachChild(walk);
   };
   walk(sf);
 

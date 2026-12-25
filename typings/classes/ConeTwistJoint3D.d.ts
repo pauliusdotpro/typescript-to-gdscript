@@ -5,6 +5,7 @@
  * A physics joint that connects two 3D physics bodies in a way that simulates a ball-and-socket joint.
  */
 declare class ConeTwistJoint3D extends Joint3D {
+  private __is_ConeTwistJoint3D: true;
   /**
    * The speed with which the swing or twist will take place.
    * The higher, the faster.

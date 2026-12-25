@@ -3,6 +3,7 @@
 
 /** Represents a mouse or a pen movement. */
 declare class InputEventMouseMotion extends InputEventMouse {
+  private __is_InputEventMouseMotion: true;
   /**
    * Returns `true` when using the eraser end of a stylus pen.
    * **Note:** This property is implemented on Linux, macOS and Windows.

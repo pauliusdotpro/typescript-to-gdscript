@@ -3,6 +3,7 @@
 
 /** A {@link SkeletonModifier3D} to apply inertial wavering to bone chains. */
 declare class SpringBoneSimulator3D extends SkeletonModifier3D {
+  private __is_SpringBoneSimulator3D: true;
   /**
    * The constant force that always affected bones. It is equal to the result when the parent {@link Skeleton3D} moves at this speed in the opposite direction.
    * This is useful for effects such as wind and anti-gravity.
@@ -158,7 +159,7 @@ declare class SpringBoneSimulator3D extends SkeletonModifier3D {
    */
   set_drag(index: int, drag: float): void;
   /** Sets the drag force damping curve of the bone chain. */
-  set_drag_damping_curve(index: int, curve: Curve): void;
+  set_drag_damping_curve(index: int, curve: Curve | null): void;
   /**
    * If `enabled` is `true`, all child {@link SpringBoneCollision3D}s are colliding and {@link set_exclude_collision_path} is enabled as an exclusion list at `index` in the settings.
    * If `enabled` is `false`, you need to manually register all valid collisions with {@link set_collision_path}.
@@ -195,7 +196,7 @@ declare class SpringBoneSimulator3D extends SkeletonModifier3D {
    */
   set_gravity(index: int, gravity: float): void;
   /** Sets the gravity amount damping curve of the bone chain. */
-  set_gravity_damping_curve(index: int, curve: Curve): void;
+  set_gravity_damping_curve(index: int, curve: Curve | null): void;
   /**
    * Sets the gravity direction of the bone chain. This value is internally normalized and then multiplied by {@link set_gravity}.
    * The value is cached in each joint setting in the joint list.
@@ -242,7 +243,7 @@ declare class SpringBoneSimulator3D extends SkeletonModifier3D {
    */
   set_radius(index: int, radius: float): void;
   /** Sets the joint radius damping curve of the bone chain. */
-  set_radius_damping_curve(index: int, curve: Curve): void;
+  set_radius_damping_curve(index: int, curve: Curve | null): void;
   /** Sets the root bone index of the bone chain. */
   set_root_bone(index: int, bone: int): void;
   /** Sets the root bone name of the bone chain. */
@@ -267,7 +268,7 @@ declare class SpringBoneSimulator3D extends SkeletonModifier3D {
    */
   set_stiffness(index: int, stiffness: float): void;
   /** Sets the stiffness force damping curve of the bone chain. */
-  set_stiffness_damping_curve(index: int, curve: Curve): void;
+  set_stiffness_damping_curve(index: int, curve: Curve | null): void;
 
   // enum CenterFrom
   /** The world origin is defined as center. */

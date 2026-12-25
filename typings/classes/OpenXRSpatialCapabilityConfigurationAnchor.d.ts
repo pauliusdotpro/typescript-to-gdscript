@@ -3,6 +3,7 @@
 
 /** Configuration header for spatial anchors. */
 declare class OpenXRSpatialCapabilityConfigurationAnchor extends OpenXRSpatialCapabilityConfigurationBaseHeader {
+  private __is_OpenXRSpatialCapabilityConfigurationAnchor: true;
   /**
    * Returns the components enabled by this configuration.
    * **Note:** Only valid after this configuration was used to create a spatial context.

@@ -3,6 +3,7 @@
 
 /** Application status indicator (also known as notification area icon, or tray icon). */
 declare class StatusIndicator extends Node {
+  private __is_StatusIndicator: true;
   /** Status indicator icon. */
   icon: Texture2D | null;
   /**

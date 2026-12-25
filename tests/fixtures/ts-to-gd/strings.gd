@@ -28,7 +28,7 @@ func test_strings():
 	var lazy = func(): return "a" + str(concat)
 	var listed = ["a" + str(concat)]
 	var keyed = {
-		("a" + str(concat)): "b" + str(concat),
+		"a" + str(concat): "b" + str(concat),
 	}
 	var grouped = "x" + ("a" + str(concat))
 	print("a" + str(concat))

@@ -1,16 +1,38 @@
 import type { Command } from 'commander';
-import { writeFileSync, mkdirSync } from 'fs';
-import { resolve, dirname } from 'path';
-import { convertTsToGd } from '../converter/ts-to-gd/index.ts';
+import { existsSync } from 'fs';
+import { resolve } from 'path';
 import { createTsProgram } from '../parser/typescript/index.ts';
-import { resolveConfig, resolveLintGodotPath } from '../config/index.ts';
-import { tsToGdPath } from '../config/gd-paths.ts';
+import { ProgramSession } from '../parser/typescript/program-session.ts';
+import { withRestart, type Program } from '../typescript/index.ts';
+import {
+  resolveConfig,
+  resolveLintGodotPath,
+  type ResolvedConfig,
+} from '../config/index.ts';
+import { tsConfigHints } from '../config/tsconfig-hints.ts';
+import { trustProject } from '../config/trusted-projects.ts';
 import { ProjectCache } from '../cache/index.ts';
 import { isConversionErrorSeverity } from '../converter/common/index.ts';
 import type { TransformDiagnostic } from '../converter/common/index.ts';
-import { debugLog, resolveFiles, generateAllTypings } from './helpers.ts';
+import { checkOutputs } from '../output/check-outputs.ts';
+import { OutputEmitter } from '../output/emit-file.ts';
+import { OutputManifest } from '../output/manifest.ts';
+import { adoptKnownOutputs } from '../output/adopt.ts';
+import { reconcileOutputs } from '../output/reconcile.ts';
 import {
-  collectProjectDiagnostics,
+  hasSyntaxErrors,
+  typeEnvironment,
+  type ConversionSettings,
+} from '../output/type-environment.ts';
+import { describeFileError } from '../output/write-file.ts';
+import { pathKey } from '../utils/path-key.ts';
+import {
+  debugLog,
+  findTsFiles,
+  resolveFiles,
+  generateAllTypings,
+} from './helpers.ts';
+import {
   printDiagnostics,
   summarizeDiagnostics,
   hasReportableErrors,
@@ -20,13 +42,21 @@ import {
   resolveExternalPackages,
 } from '../external-packages/index.ts';
 
+/** `files` and every other source, to see where a renamed script went. */
+function withProjectSources(files: string[], cfg: ResolvedConfig): string[] {
+  const known = new Set(files.map(pathKey));
+  const others = findTsFiles(cfg.tsDir, cfg.rootDir, cfg.ignore);
+  return [...files, ...others.filter((file) => !known.has(pathKey(file)))];
+}
+
 export function registerConvertCommand(program: Command): void {
   program
     .command('convert')
     .description(
       'Convert TypeScript file(s) to GDScript. If no files given, converts all .ts files in tsDir. ' +
         'Converts every file fresh by default — correct even when types in other files changed; ' +
-        'pass --use-cache to skip content-unchanged files (faster, may serve stale output). ' +
+        'pass --use-cache to skip files whose output cannot have changed. ' +
+        'A .gd that tstogd did not generate is never overwritten without --take-ownership. ' +
         'After writing, runs full diagnostic check (TS + converter + Godot) unless --no-check is set.',
     )
     .argument('[files...]', 'TypeScript files or glob patterns to convert')
@@ -45,10 +75,19 @@ export function registerConvertCommand(program: Command): void {
     .option('--project-root <dir>', 'Godot project root for validation')
     .option(
       '--use-cache',
-      'Skip conversion for files with a fresh cache entry. Fast, but can keep ' +
-        'stale .gd output when types in imported files or global typings changed ' +
-        '(freshness is judged by file content only)',
+      'Skip conversion for files that did not change since they were converted, ' +
+        'as long as no type in the rest of the project changed either',
       false,
+    )
+    .option(
+      '--take-ownership',
+      'Overwrite .gd files that tstogd did not generate, or that were edited since. ' +
+        'They count as generated from then on',
+      false,
+    )
+    .option(
+      '--allow-outside-project',
+      'Allow gdDir, typingsDir and cacheDir outside the project',
     )
     .option('--no-cache', 'Disable cache entirely (no reads, no writes)')
     .option(
@@ -63,6 +102,7 @@ export function registerConvertCommand(program: Command): void {
     .option('--no-check', 'Skip the post-convert diagnostic check (TS + Godot)')
     .action(async (files: string[], opts) => {
       const cfg = resolveConfig({
+        writesGd: true,
         overrides: {
           rootDir: opts.rootDir,
           tsDir: opts.tsDir,
@@ -70,6 +110,8 @@ export function registerConvertCommand(program: Command): void {
           gdSubdir: opts.gdSubdir,
           tsconfig: opts.tsconfig,
           godotPath: opts.godotPath,
+          projectRoot: opts.projectRoot,
+          allowOutsideProject: opts.allowOutsideProject,
         },
       });
       const projectRoot = opts.projectRoot
@@ -95,14 +137,18 @@ export function registerConvertCommand(program: Command): void {
         cfg.ignore,
       );
 
-      if (resolvedFiles.length === 0) {
+      // Without sources there may still be outputs to clean up.
+      if (
+        resolvedFiles.length === 0 &&
+        (noEmit || !new OutputManifest(cfg.gdDir).exists())
+      ) {
         console.log('No TypeScript files found to convert.');
         return;
       }
 
       // Cache is write-only by default: every run converts fresh (correct even
       // when types in OTHER files changed — content hashes can't see that),
-      // but results are still recorded so the watcher / ts-plugin / check
+      // but results are still recorded so the watcher and the check
       // phase can reuse them. `--use-cache` opts into the read-side skip;
       // `--no-cache` disables the cache entirely.
       const cache =
@@ -113,8 +159,65 @@ export function registerConvertCommand(program: Command): void {
         `${noEmit ? 'Checking' : 'Converting'} ${resolvedFiles.length} file(s)...`,
       );
 
+      for (const hint of tsConfigHints(cfg.tsconfig)) console.warn(hint);
+
       let hasErrors = false;
       let skipped = 0;
+      const settings: ConversionSettings = {
+        rootDir: cfg.tsDir,
+        tsDir: cfg.tsDir,
+        gdDir: cfg.gdDir,
+        gdSubdir: cfg.gdSubdir,
+        projectRoot,
+        lib: cfg.lib,
+        externalPackages,
+      };
+      const isPartial = files.length > 0;
+      const manifest = new OutputManifest(cfg.gdDir);
+      // Files whose `.gd` wasn't written, with the reasons.
+      const blocked = new Map<string, TransformDiagnostic[]>();
+      const typingsFiles = [...resolvedFiles];
+
+      // Before the typings, which name each script's path and UID.
+      if (!noEmit) {
+        if (cache) adoptKnownOutputs(manifest, cache, cfg);
+        const { messages, held, moved } = reconcileOutputs({
+          manifest,
+          cache,
+          layout: cfg,
+          rootDir: cfg.rootDir,
+          projectRoot,
+          typingsDir: cfg.typingsDir,
+          sources: isPartial
+            ? withProjectSources(resolvedFiles, cfg)
+            : resolvedFiles,
+          partial: isPartial,
+          isConfiguredLayout: ![opts.tsDir, opts.gdDir, opts.gdSubdir].some(
+            (option) => option !== undefined,
+          ),
+        });
+        for (const { severity, file, message } of messages) {
+          if (severity === 'info') console.log(message);
+          else console.error(`[${severity}] ${file}: ${message}`);
+          if (severity === 'error') hasErrors = true;
+        }
+        for (const [file, reason] of held) {
+          if (reason === null) continue;
+          blocked.set(file, [
+            { message: reason, severity: 'error', file, line: 1, column: 1 },
+          ]);
+        }
+        const known = new Set(resolvedFiles);
+        typingsFiles.push(...moved.filter((file) => !known.has(file)));
+      }
+      if (resolvedFiles.length === 0) {
+        manifest.save();
+        cache?.cleanStale(new Set());
+        cache?.save();
+        console.log('No TypeScript files found to convert.');
+        if (hasErrors) process.exit(1);
+        return;
+      }
       let addonDiagnostics: TransformDiagnostic[] = [];
 
       // Typings come first: conversion reads types from them (an autoload, a
@@ -129,7 +232,7 @@ export function registerConvertCommand(program: Command): void {
       if (!noEmit) {
         addonDiagnostics = generateAllTypings({
           ...cfg,
-          tsFiles: resolvedFiles,
+          tsFiles: typingsFiles,
           cache: cache ?? undefined,
         });
       }
@@ -137,91 +240,110 @@ export function registerConvertCommand(program: Command): void {
       // Build the ts.Program once and share it across the write loop and the
       // post-convert checker — avoids re-parsing every .ts file twice.
       debugLog(`Building shared ts.Program (${resolvedFiles.length} file(s))`);
-      const sharedProgram = createTsProgram({
-        rootDir: cfg.tsDir,
-        files: resolvedFiles.filter((f) => !f.endsWith('.d.ts')),
-        tsConfigPath: cfg.tsconfig ? resolve(cfg.tsconfig) : undefined,
+      const session = new ProgramSession();
+      const getProgram = (): Program =>
+        session.isUsable
+          ? session.latest!
+          : createTsProgram({
+              rootDir: cfg.tsDir,
+              files: resolvedFiles.filter((f) => !f.endsWith('.d.ts')),
+              tsConfigPath: cfg.tsconfig ? resolve(cfg.tsconfig) : undefined,
+              session,
+            });
+
+      const emitter = new OutputEmitter({
+        settings,
+        layout: cfg,
+        rootDir: cfg.rootDir,
+        cache,
+        manifest,
+        tsConfigPath: cfg.tsconfig,
+        emitOnError: opts.emitOnError,
+        takeOwnership: opts.takeOwnership,
       });
-
       if (!noEmit) {
-        // ── Write mode ───────────────────────────────────��─────
+        // ── Write mode ────────────────────────────────────────
+        const [environment, isBroken] = withRestart(() => {
+          const program = getProgram();
+          return [typeEnvironment(program, settings), hasSyntaxErrors(program)];
+        });
+        const printDiagnosticsNow = (
+          diagnostics: TransformDiagnostic[],
+        ): void => {
+          // The post-convert check prints the converter's diagnostics (from
+          // the cache or a conversion of its own). Without it they would go
+          // unseen.
+          if (!noCheck) return;
+          for (const diag of diagnostics) {
+            if (diag.severity === 'info') continue;
+            console.error(
+              `[CONV:${diag.severity}] ${diag.file}:${diag.line}:${diag.column} - ${diag.message}`,
+            );
+          }
+        };
         for (const filePath of resolvedFiles) {
-          const outputPath = tsToGdPath(filePath, cfg);
-
-          if (useCacheReads && cache?.isTsToGdFresh(filePath, outputPath)) {
-            debugLog(`Skipped (cache): ${outputPath}`);
+          if (!existsSync(filePath)) {
+            blocked.set(filePath, []); // deleted since this run began
+            continue;
+          }
+          const heldFor = blocked.get(filePath);
+          if (heldFor) {
+            hasErrors = true;
+            printDiagnosticsNow(heldFor);
+            continue;
+          }
+          const isFresh =
+            useCacheReads && emitter.isFresh(filePath, environment);
+          // A file that doesn't parse leaves the types it exports to
+          // guesswork, so what didn't change itself keeps its output.
+          if (isFresh || (isBroken && emitter.isUntouched(filePath))) {
+            debugLog(`Skipped (cache): ${emitter.gdPath(filePath)}`);
             skipped++;
             continue;
           }
 
-          if (useCacheReads && cache?.hasFreshCachedGd(filePath)) {
-            const promoted = cache.promoteCachedGd(filePath, outputPath);
-            if (promoted && cache.isTsToGdFresh(filePath, outputPath)) {
-              debugLog(`Promoted (cache-folder): ${outputPath}`);
-              skipped++;
-              continue;
-            }
-          }
+          const result = emitter.emitWithRestart(filePath, () => ({
+            program: getProgram(),
+            environment,
+          }));
 
-          const result = convertTsToGd({
-            filePath,
-            rootDir: cfg.tsDir,
-            tsDir: cfg.tsDir,
-            gdDir: cfg.gdDir,
-            gdSubdir: cfg.gdSubdir,
-            projectRoot,
-            lib: cfg.lib,
-            externalPackages,
-            tsConfigPath: cfg.tsconfig ? resolve(cfg.tsconfig) : undefined,
-            sourceMap: true,
-            program: sharedProgram,
-          });
-
-          // When the post-convert checker runs, it will print converter diagnostics
-          // (from cache or fresh re-convert). Only print here when --no-check is set,
-          // so users with --no-check still see errors.
-          if (noCheck) {
-            for (const diag of result.diagnostics) {
-              if (diag.severity === 'info') continue;
-              console.error(
-                `[CONV:${diag.severity}] ${diag.file}:${diag.line}:${diag.column} - ${diag.message}`,
-              );
-            }
-          }
-
+          printDiagnosticsNow(result.diagnostics);
+          if (result.note) console.log(result.note);
           if (
             result.diagnostics.some((d) =>
               isConversionErrorSeverity(d.severity),
             )
           ) {
             hasErrors = true;
-            if (!opts.emitOnError) continue;
           }
 
-          mkdirSync(dirname(outputPath), { recursive: true });
-          writeFileSync(outputPath, result.code);
-          debugLog(`Written: ${outputPath}`);
-
-          if (cache && result.sourceMap) {
-            cache.updateTsToGd(
-              filePath,
-              outputPath,
-              result.sourceMap,
-              result.diagnostics,
-              {
-                gdContent: result.code,
-              },
-            );
+          if (result.status === 'written' || result.status === 'unchanged') {
+            const note = result.status === 'unchanged' ? ' (unchanged)' : '';
+            debugLog(`Written: ${result.gdPath}${note}`);
+          } else {
+            blocked.set(filePath, result.diagnostics);
           }
         }
 
         if (skipped > 0) debugLog(`Skipped ${skipped} unchanged file(s)`);
 
-        if (cache) {
-          const currentFiles = new Set(
-            resolvedFiles.map((f) => f.replace(/\\/g, '/')),
+        try {
+          manifest.save();
+        } catch (err) {
+          // Without it the next run may take these files for the user's.
+          hasErrors = true;
+          console.error(
+            `Couldn't write ${manifest.path}: ${describeFileError(err)}`,
           );
-          cache.cleanStale(currentFiles);
+        }
+        if (cache) {
+          // A run over some files knows nothing about the others.
+          if (!isPartial) {
+            const currentFiles = new Set(
+              resolvedFiles.map((f) => f.replace(/\\/g, '/')),
+            );
+            cache.cleanStale(currentFiles);
+          }
           cache.save();
         }
       }
@@ -234,7 +356,8 @@ export function registerConvertCommand(program: Command): void {
           `Diagnostic check: godotPath=${godotPath ?? '(skipped)'}, tsConfig=${cfg.tsconfig ?? '(none)'}, projectRoot=${projectRoot}`,
         );
 
-        const checkResult = await collectProjectDiagnostics({
+        if (godotPath) trustProject(cfg, godotPath);
+        const checkOptions = {
           tsDir: cfg.tsDir,
           gdDir: cfg.gdDir,
           gdSubdir: cfg.gdSubdir,
@@ -245,11 +368,12 @@ export function registerConvertCommand(program: Command): void {
           tsConfigPath: cfg.tsconfig ? resolve(cfg.tsconfig) : undefined,
           cache,
           godotPath,
-          cacheDir: cfg.cacheDir,
           noEmit,
-          program: sharedProgram,
+          explainStale: (file: string) => emitter.explainRefusal(file),
+          program: getProgram(),
           onDebug: debugLog,
-        });
+        };
+        const checkResult = await checkOutputs(checkOptions, blocked);
 
         printDiagnostics(checkResult.tsDiagnostics, 'TS');
         printDiagnostics(checkResult.converterDiagnostics, 'CONV');
@@ -266,7 +390,11 @@ export function registerConvertCommand(program: Command): void {
           console.log('\nCheck complete:');
           console.log(summary);
         } else {
-          console.log('\nCheck complete: no issues found.');
+          console.log(
+            hasErrors
+              ? '\nCheck complete: nothing beyond the errors above.'
+              : '\nCheck complete: no issues found.',
+          );
         }
       } else {
         // Addon diagnostics come from typings generation, not the check

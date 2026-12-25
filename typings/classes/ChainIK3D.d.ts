@@ -4,7 +4,8 @@
 /**
  * A {@link SkeletonModifier3D} to apply inverse kinematics to bone chains containing an arbitrary number of bones.
  */
-declare class ChainIK3D extends IKModifier3D {
+declare abstract class ChainIK3D extends IKModifier3D {
+  private __is_ChainIK3D: true;
   /** Returns the end bone index of the bone chain. */
   get_end_bone(index: int): int;
   /**

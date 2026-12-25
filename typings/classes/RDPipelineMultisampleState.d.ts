@@ -3,6 +3,7 @@
 
 /** Pipeline multisample state (used by {@link RenderingDevice}). */
 declare class RDPipelineMultisampleState extends RefCounted {
+  private __is_RDPipelineMultisampleState: true;
   /**
    * If `true`, alpha to coverage is enabled. This generates a temporary coverage value based on the alpha component of the fragment's first color output. This allows alpha transparency to make use of multisample antialiasing.
    */

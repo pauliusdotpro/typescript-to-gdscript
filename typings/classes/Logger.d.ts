@@ -3,6 +3,7 @@
 
 /** Custom logger to receive messages from the internal error/warning stream. */
 declare class Logger extends RefCounted {
+  private __is_Logger: true;
   /**
    * Called when an error is logged. The error provides the `function`, `file`, and `line` that it originated from, as well as either the `code` that generated the error or a `rationale`.
    * The type of error provided by `error_type` is described in the {@link ErrorType} enumeration.

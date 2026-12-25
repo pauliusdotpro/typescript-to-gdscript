@@ -3,6 +3,7 @@
 
 /** Texture view (used by {@link RenderingDevice}). */
 declare class RDTextureView extends RefCounted {
+  private __is_RDTextureView: true;
   /**
    * Optional override for the data format to return sampled values in. The corresponding {@link RDTextureFormat} must have had this added as a shareable format. The default value of {@link RenderingDevice.DATA_FORMAT_MAX} does not override the format.
    */

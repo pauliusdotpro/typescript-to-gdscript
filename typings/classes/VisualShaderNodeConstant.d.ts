@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** A base type for the constants within the visual shader graph. */
-declare class VisualShaderNodeConstant extends VisualShaderNode {
+declare abstract class VisualShaderNodeConstant extends VisualShaderNode {
+  private __is_VisualShaderNodeConstant: true;
 }
 
 declare namespace VisualShaderNodeConstant {

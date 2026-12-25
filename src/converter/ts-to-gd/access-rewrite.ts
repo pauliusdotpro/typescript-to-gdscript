@@ -15,8 +15,9 @@
  * difference, less output churn).
  */
 
-import ts from 'typescript';
+import * as ts from '../../typescript/index.ts';
 import type { GodotClassRegistry } from '../../typings/godot-registry.ts';
+import { effectiveNode } from './effective-parent.ts';
 
 /**
  * True when every non-nullish union constituent of `type` is a plain
@@ -35,11 +36,14 @@ export function isPlainObjectType(
   checker: ts.TypeChecker,
   registry?: GodotClassRegistry,
 ): boolean {
-  const constituents = type.isUnion()
-    ? type.types.filter(
-        (u) =>
-          !(u.flags & ts.TypeFlags.Null) && !(u.flags & ts.TypeFlags.Undefined),
-      )
+  const constituents = type.isUnionType()
+    ? type
+        .getTypes()
+        .filter(
+          (u) =>
+            !(u.flags & ts.TypeFlags.Null) &&
+            !(u.flags & ts.TypeFlags.Undefined),
+        )
     : [type];
   if (constituents.length === 0) return false;
   return constituents.every((c) =>
@@ -52,12 +56,12 @@ function isPlainObjectConstituent(
   checker: ts.TypeChecker,
   registry?: GodotClassRegistry,
 ): boolean {
-  if (type.isIntersection()) {
-    const alias = type.aliasSymbol?.getName();
+  if (type.isIntersectionType()) {
+    const alias = type.getAliasSymbol()?.name;
     if (alias === 'Dictionary' || alias === 'TSOnly') return false;
-    return type.types.every((part) =>
-      isPlainObjectConstituent(part, checker, registry),
-    );
+    return type
+      .getTypes()
+      .every((part) => isPlainObjectConstituent(part, checker, registry));
   }
   // Only structural object types qualify. Excludes any/unknown/error,
   // primitives, enums, and type parameters (all unprovable or wrong).
@@ -66,18 +70,17 @@ function isPlainObjectConstituent(
   if (checker.isArrayType(type) || checker.isTupleType(type)) return false;
   // Callables / constructor types (incl. `typeof Class` statics access).
   if (
-    type.getCallSignatures().length > 0 ||
-    type.getConstructSignatures().length > 0
+    ts.getCallSignatures(type).length > 0 ||
+    ts.getConstructSignatures(type).length > 0
   ) {
     return false;
   }
 
   // Check both the alias name and the target symbol name, so a type
   // alias can't smuggle an excluded type past the name checks.
-  const names = [
-    type.aliasSymbol?.getName(),
-    type.getSymbol()?.getName(),
-  ].filter((n): n is string => !!n);
+  const names = [type.getAliasSymbol()?.name, type.getSymbol()?.name].filter(
+    (n): n is string => !!n,
+  );
   for (const name of names) {
     // A type NAMED `Dictionary` keeps its existing (optionality-based)
     // semantics. The typings' own `Dictionary` never arrives under that name:
@@ -110,7 +113,7 @@ function isPlainObjectConstituent(
   // Class instances (user classes, scene-typing shadow classes) are GD
   // Objects with real properties — keep dot access. Enum objects and
   // namespaces in value position are not Dictionaries either.
-  const decls = type.getSymbol()?.getDeclarations() ?? [];
+  const decls = ts.getDeclarations(type.getSymbol());
   if (
     decls.some(
       (d) =>
@@ -127,25 +130,35 @@ function isPlainObjectConstituent(
 }
 
 /**
+ * True when `node` is followed by a `.`, a `[` or a call, so that it is a step
+ * on the way to something else: `obj.prop.x`, `(obj['prop']!).x = 1`,
+ * `(obj.prop as Vector2).y`. Such a step stays `obj.prop`: `get` hands out a
+ * copy of a value type, and a write to the copy is lost.
+ */
+export function isChainedAccess(node: ts.Expression): boolean {
+  const current = effectiveNode(node);
+  const { parent } = current;
+  return (
+    !!parent &&
+    (ts.isCallExpression(parent) ||
+      ts.isPropertyAccessExpression(parent) ||
+      ts.isElementAccessExpression(parent)) &&
+    parent.expression === current
+  );
+}
+
+/**
  * True when `node` is the target of an assignment: LHS of `=` or any
- * compound assignment (`+=`, `||=`, …), or the operand of `++`/`--`.
- * Walks through parentheses and non-null assertions wrapping the node
- * (`(obj.prop) = v`, `obj.prop! += 1`).
+ * compound assignment (`+=`, `||=`, …), or the operand of `++`/`--`, through
+ * everything that leaves no trace in GDScript (`(obj.prop as int) += 1`).
  *
  * Assignment targets must keep plain dot/index form — `obj.get("p") = v`
  * is invalid GDScript, while `obj.prop = v` is valid on both Dictionary
  * and Object.
  */
 export function isAssignmentTarget(node: ts.Expression): boolean {
-  let current: ts.Node = node;
-  let parent = current.parent;
-  while (
-    parent &&
-    (ts.isParenthesizedExpression(parent) || ts.isNonNullExpression(parent))
-  ) {
-    current = parent;
-    parent = parent.parent;
-  }
+  const current = effectiveNode(node);
+  const { parent } = current;
   if (!parent) return false;
 
   if (

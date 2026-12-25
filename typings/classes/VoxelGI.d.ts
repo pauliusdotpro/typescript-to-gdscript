@@ -3,6 +3,7 @@
 
 /** Real-time global illumination (GI) probe. */
 declare class VoxelGI extends VisualInstance3D {
+  private __is_VoxelGI: true;
   /**
    * The {@link CameraAttributes} resource that specifies exposure levels to bake at. Auto-exposure and non exposure properties will be ignored. Exposure settings should be used to reduce the dynamic range present when baking. If exposure is too high, the {@link VoxelGI} will have banding artifacts or may have over-exposure artifacts.
    */
@@ -32,7 +33,7 @@ declare class VoxelGI extends VisualInstance3D {
    * **Note:** {@link bake} works from the editor and in exported projects. This makes it suitable for procedurally generated or user-built levels. Baking a {@link VoxelGI} node generally takes from 5 to 20 seconds in most scenes. Reducing {@link subdiv} can speed up baking.
    * **Note:** {@link GeometryInstance3D}s and {@link Light3D}s must be fully ready before {@link bake} is called. If you are procedurally creating those and some meshes or lights are missing from your baked {@link VoxelGI}, use `call_deferred("bake")` instead of calling {@link bake} directly.
    */
-  bake(from_node?: Node, create_visual_debug?: boolean): void;
+  bake(from_node?: Node | null, create_visual_debug?: boolean): void;
   /** Calls {@link bake} with `create_visual_debug` enabled. */
   debug_bake(): void;
 

@@ -3,6 +3,7 @@
 
 /** Linearly interpolates between two values within the visual shader graph. */
 declare class VisualShaderNodeMix extends VisualShaderNode {
+  private __is_VisualShaderNodeMix: true;
   /** A type of operands and returned value. */
   op_type: VisualShaderNodeMix.OpType;
   set_op_type(value: VisualShaderNodeMix.OpType): void;

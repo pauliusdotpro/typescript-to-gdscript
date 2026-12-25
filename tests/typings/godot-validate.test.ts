@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach, beforeAll } from 'vitest';
+import { describe, it, expect, afterEach } from 'bun:test';
 import {
   parseGodotErrors,
   remapError,
@@ -13,12 +13,9 @@ import { convertTsToGd } from '../../src/converter/ts-to-gd/index.ts';
 import { writeFileSync, mkdirSync, rmSync } from 'fs';
 import { join, resolve } from 'path';
 import { dirname } from 'path';
-import { execFile } from 'child_process';
-import { promisify } from 'util';
-import ts from 'typescript';
+import * as ts from '../../src/typescript/index.ts';
 import { tmpdir } from 'os';
 
-const execFileAsync = promisify(execFile);
 const TMP_DIR = join(tmpdir(), '__tmp__' + Math.random().toString(36));
 import { resolveGodotPath } from '../../src/config/index.ts';
 
@@ -292,7 +289,7 @@ describe('isAutoloadFalsePositive', () => {
     expect(isAutoloadFalsePositive(error, autoloads)).toBe(true);
   });
 
-  it('should detect "Identifier \"Globals\" not declared in the current scope."', () => {
+  it('should detect "Identifier "Globals" not declared in the current scope."', () => {
     const error: GodotRawError = {
       file: '/project/test.gd',
       line: 10,

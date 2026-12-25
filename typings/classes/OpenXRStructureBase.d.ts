@@ -3,6 +3,7 @@
 
 /** Object for storing OpenXR structure data. */
 declare class OpenXRStructureBase extends RefCounted {
+  private __is_OpenXRStructureBase: true;
   /**
    * Setting another structure object here chains these structures together to extend the API functionality. Consult the OpenXR documentation for which structures can be used with a given API call.
    */

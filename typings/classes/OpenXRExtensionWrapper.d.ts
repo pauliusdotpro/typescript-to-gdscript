@@ -3,6 +3,7 @@
 
 /** Allows implementing OpenXR extensions with GDExtension. */
 declare class OpenXRExtensionWrapper extends GodotObject {
+  private __is_OpenXRExtensionWrapper: true;
   /**
    * Returns an array of offsets for each view rendered for the given camera, if this camera is handled by this extension. `tracker_name` refers to the camera tracker for which we're retrieving this.
    */

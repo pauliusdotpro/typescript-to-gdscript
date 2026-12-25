@@ -3,6 +3,7 @@
 
 /** This class allows for a RenderSceneBuffer implementation to be made in GDExtension. */
 declare class RenderSceneBuffersExtension extends RenderSceneBuffers {
+  private __is_RenderSceneBuffersExtension: true;
   /** Implement this in GDExtension to handle the (re)sizing of a viewport. */
   _configure(config: RenderSceneBuffersConfiguration): void;
   /** Implement this in GDExtension to change the anisotropic filtering level. */

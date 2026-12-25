@@ -3,6 +3,7 @@
 
 /** Base class for syntax highlighters. Provides syntax highlighting data to a {@link TextEdit}. */
 declare class SyntaxHighlighter extends Resource {
+  private __is_SyntaxHighlighter: true;
   /** Virtual method which can be overridden to clear any local caches. */
   _clear_highlighting_cache(): void;
   /**

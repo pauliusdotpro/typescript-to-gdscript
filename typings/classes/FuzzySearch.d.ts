@@ -3,6 +3,7 @@
 
 /** Provides fuzzy string searching and matching capabilities. */
 declare class FuzzySearch extends RefCounted {
+  private __is_FuzzySearch: true;
   /** Whether the query character casing should be matched exactly or not. */
   case_sensitive: boolean;
   /** Minimum score for filtering results returned by {@link search_all}. */

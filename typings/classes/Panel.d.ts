@@ -3,6 +3,7 @@
 
 /** A GUI control that displays a {@link StyleBox}. */
 declare class Panel extends Control {
+  private __is_Panel: true;
 }
 
 declare namespace Panel {

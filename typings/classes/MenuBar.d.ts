@@ -3,6 +3,7 @@
 
 /** A horizontal menu bar that creates a menu for each {@link PopupMenu} child. */
 declare class MenuBar extends Control {
+  private __is_MenuBar: true;
   /** Flat {@link MenuBar} don't display item decoration. */
   flat: boolean;
   focus_mode: Control.FocusMode;

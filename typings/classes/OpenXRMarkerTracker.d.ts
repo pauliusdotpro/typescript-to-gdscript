@@ -3,6 +3,7 @@
 
 /** Spatial entity tracker for our spatial entity marker tracking extension. */
 declare class OpenXRMarkerTracker extends OpenXRSpatialEntityTracker {
+  private __is_OpenXRMarkerTracker: true;
   /** The bounds size for this marker. */
   bounds_size: Vector2;
   /**

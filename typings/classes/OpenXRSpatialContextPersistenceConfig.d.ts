@@ -3,6 +3,7 @@
 
 /** Configuration header for spatial persistence. */
 declare class OpenXRSpatialContextPersistenceConfig extends OpenXRStructureBase {
+  private __is_OpenXRSpatialContextPersistenceConfig: true;
   /**
    * Adds a persistence context to this configuration. You must add at least one persistence context to create a valid configuration. You can create a persistence context by calling {@link OpenXRSpatialAnchorCapability.create_persistence_context}.
    */

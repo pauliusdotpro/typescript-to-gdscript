@@ -3,6 +3,7 @@
 
 /** Creates packages that can be loaded into a running project. */
 declare class PCKPacker extends RefCounted {
+  private __is_PCKPacker: true;
   /**
    * Adds the `source_path` file to the current PCK package at the `target_path` internal path. The `res://` prefix for `target_path` is optional and stripped internally. File content is immediately written to the PCK.
    */

@@ -3,6 +3,7 @@
 
 /** Configuration object used to setup a {@link RenderSceneBuffers} object. */
 declare class RenderSceneBuffersConfiguration extends RefCounted {
+  private __is_RenderSceneBuffersConfiguration: true;
   /** Level of the anisotropic filter. */
   anisotropic_filtering_level: RenderingServer.ViewportAnisotropicFiltering;
   /** FSR Sharpness applicable if FSR upscaling is used. */

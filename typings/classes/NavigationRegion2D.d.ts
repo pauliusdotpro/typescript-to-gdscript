@@ -3,6 +3,7 @@
 
 /** A traversable 2D region that {@link NavigationAgent2D}s can use for pathfinding. */
 declare class NavigationRegion2D extends Node2D {
+  private __is_NavigationRegion2D: true;
   /** Determines if the {@link NavigationRegion2D} is enabled or disabled. */
   enabled: boolean;
   /**

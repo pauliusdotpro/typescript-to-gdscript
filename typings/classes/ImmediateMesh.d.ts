@@ -3,6 +3,7 @@
 
 /** Mesh optimized for creating geometry manually. */
 declare class ImmediateMesh extends Mesh {
+  private __is_ImmediateMesh: true;
   /** Clear all surfaces. */
   clear_surfaces(): void;
   /** Add a 3D vertex using the current attributes previously set. */
@@ -10,7 +11,7 @@ declare class ImmediateMesh extends Mesh {
   /** Add a 2D vertex using the current attributes previously set. */
   surface_add_vertex_2d(vertex: Vector2 | Vector2i): void;
   /** Begin a new surface. */
-  surface_begin(primitive: Mesh.PrimitiveType, material?: Material): void;
+  surface_begin(primitive: Mesh.PrimitiveType, material?: Material | null): void;
   /**
    * End and commit current surface. Note that surface being created will not be visible until this function is called.
    */

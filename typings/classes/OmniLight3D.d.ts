@@ -3,6 +3,7 @@
 
 /** Omnidirectional light, such as a light bulb or a candle. */
 declare class OmniLight3D extends Light3D {
+  private __is_OmniLight3D: true;
   light_specular: float;
   /**
    * Controls the distance attenuation function for omnilights.

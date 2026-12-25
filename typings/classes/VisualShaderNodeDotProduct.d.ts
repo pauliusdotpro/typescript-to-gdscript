@@ -3,6 +3,7 @@
 
 /** Calculates a dot product of two vectors within the visual shader graph. */
 declare class VisualShaderNodeDotProduct extends VisualShaderNode {
+  private __is_VisualShaderNodeDotProduct: true;
 }
 
 declare namespace VisualShaderNodeDotProduct {

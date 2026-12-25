@@ -6,17 +6,15 @@
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "exports": {
-    ".": "./dist/index.js",
-    "./ts-plugin": "./dist/ts-plugin/index.js"
+    ".": "./dist/index.js"
   },
   "files": [
     "dist",
-    "ts-plugin",
     "typings",
     "typings-overrides",
     "SYNTAX.md"
   ],
-  "packageManager": "yarn@1.22.22",
+  "packageManager": "bun@1.5.0",
   "typesVersions": {
     "*": {
       "typings": [
@@ -28,47 +26,38 @@
     "tstogd": "dist/cli/index.js"
   },
   "scripts": {
-    "build": "tsc",
-    "watch": "tsc --watch",
-    "test": "vitest",
-    "test:run": "vitest run",
-    "lint": "tsc --noEmit",
-    "format": "prettier . --write",
-    "format:check": "prettier . --check",
+    "build": "node node_modules/typescript/bin/tsc",
+    "watch": "node node_modules/typescript/bin/tsc --watch",
+    "check": "bun check",
+    "lint": "bun lint",
+    "fmt": "bun fmt",
+    "fmt:check": "bun fmt --check",
+    "test": "bun test --parallel",
+    "test:watch": "bun test --watch --isolate",
     "changelog": "conventional-changelog -p conventionalcommits -i CHANGELOG.md -s",
-    "version": "yarn changelog && git add CHANGELOG.md",
-    "prepublishOnly": "yarn build",
-    "release": "git push --atomic --follow-tags && npm publish",
-    "release:patch": "npm version patch && npm run release",
-    "release:minor": "npm version minor && npm run release",
-    "release:major": "npm version major && npm run release",
-    "generate:ast-types": "dts-tree-sitter tree-sitter-gdscript > src/parser/gdscript/types.ts && node scripts/fix-tree-sitter-types.js src/parser/gdscript/types.ts",
-    "generate:resource-ast-types": "dts-tree-sitter tree-sitter-godot-resource > src/parser/godot-resource/types.ts && node scripts/fix-tree-sitter-types.js src/parser/godot-resource/types.ts",
-    "generate:godot-typings": "tsx src/cli/index.ts generate-gdscript-global-typings --output-dir typings --godot-source vendor/godot",
-    "test:tstogd": "vitest run tests/converter/ts-to-gd.test.ts",
-    "test:gdtots": "vitest run tests/converter/gd-to-ts.test.ts",
-    "test:diag": "vitest run tests/converter/converter-diag.test.ts",
-    "test:ts-plugin": "vitest run tests/ts-plugin/ts-plugin.test.ts",
-    "test:scene-typings": "vitest run tests/typings/scene-typings.test.ts",
-    "test:type-checks": "vitest run tests/typings/type-checks.test.ts",
-    "test:class-typings": "vitest run tests/typings/class-typings.test.ts",
-    "test:godot-docs": "vitest run tests/typings/godot-docs.test.ts",
-    "test:godot-registry": "vitest run tests/typings/godot-registry.test.ts",
-    "test:godot-validate": "vitest run tests/typings/godot-validate.test.ts",
-    "test:sourcemap": "vitest run tests/typings/ts-to-gd-sourcemap.test.ts",
-    "test:gd-registry": "vitest run tests/typings/gd-to-ts-registry.test.ts",
-    "test:typecheck": "vitest run tests/typecheck.test.ts",
-    "test:cli": "vitest run tests/cli/cli.test.ts",
-    "prepare": "husky && tsc"
-  },
-  "prettier": {
-    "trailingComma": "all",
-    "tabWidth": 2,
-    "semi": true,
-    "singleQuote": true
-  },
-  "lint-staged": {
-    "*": "prettier --write --ignore-unknown"
+    "generate:ast-types": "dts-tree-sitter tree-sitter-gdscript > src/parser/gdscript/types.ts && bun scripts/fix-tree-sitter-types.js src/parser/gdscript/types.ts",
+    "generate:resource-ast-types": "dts-tree-sitter tree-sitter-godot-resource > src/parser/godot-resource/types.ts && bun scripts/fix-tree-sitter-types.js src/parser/godot-resource/types.ts",
+    "generate:godot-typings": "bun src/cli/index.ts generate-gdscript-global-typings --output-dir typings --godot-source vendor/godot",
+    "version": "bun run changelog && git add CHANGELOG.md",
+    "prepublishOnly": "bun run build",
+    "release": "git push --atomic --follow-tags && bun publish",
+    "release:patch": "bun pm version patch --message \"chore(release): v%s\" && bun run release",
+    "release:minor": "bun pm version minor --message \"chore(release): v%s\" && bun run release",
+    "release:major": "bun pm version major --message \"chore(release): v%s\" && bun run release",
+    "test:tstogd": "bun test tests/converter/ts-to-gd.test.ts",
+    "test:gdtots": "bun test tests/converter/gd-to-ts.test.ts",
+    "test:diag": "bun test tests/converter/converter-diag.test.ts",
+    "test:lsp": "bun test --parallel tests/lsp",
+    "test:scene-typings": "bun test tests/typings/scene-typings.test.ts",
+    "test:type-checks": "bun test tests/typings/type-checks.test.ts",
+    "test:godot-docs": "bun test tests/typings/godot-docs.test.ts",
+    "test:godot-registry": "bun test tests/typings/godot-registry.test.ts",
+    "test:godot-validate": "bun test tests/typings/godot-validate.test.ts",
+    "test:sourcemap": "bun test tests/typings/ts-to-gd-sourcemap.test.ts",
+    "test:gd-registry": "bun test tests/typings/gd-to-ts-registry.test.ts",
+    "test:typecheck": "bun test tests/typecheck.test.ts",
+    "test:cli": "bun test tests/cli/cli.test.ts",
+    "prepare": "husky && bun run build"
   },
   "keywords": [
     "typescript",
@@ -88,34 +77,32 @@
     "url": "https://github.com/nnn3d/typescript-to-gdscript/issues"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=22.12.0"
   },
   "dependencies": {
-    "chokidar": "^4.0.0",
-    "commander": "^13.0.0",
-    "glob": "^13.0.6",
-    "minimatch": "^10.2.4",
-    "source-map": "^0.7.4",
-    "tree-sitter": "^0.22.0",
+    "chokidar": "^6.0.1",
+    "commander": "^15.1.0",
+    "minimatch": "^11.0.22",
+    "source-map": "^0.8.0",
+    "tree-sitter": "^0.22.4",
     "tree-sitter-gdscript": "^6.1.0",
-    "tree-sitter-godot-resource": "^0.7.0"
-  },
-  "peerDependencies": {
-    "typescript": ">=5.5.0 <6"
+    "tree-sitter-godot-resource": "^0.7.0",
+    "typescript": "~7.1.2"
   },
   "devDependencies": {
     "@asgerf/dts-tree-sitter": "^0.21.0",
-    "@commitlint/cli": "^21.0.2",
-    "@commitlint/config-conventional": "^21.0.2",
-    "@types/glob": "^9.0.0",
-    "@types/node": "^22.0.0",
-    "conventional-changelog-cli": "^5.0.0",
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
+    "@types/bun": "^1.5.0",
+    "@types/node": "^22.19.15",
+    "@typescript/typescript-wasip1-wasm": "~7.1.2",
+    "conventional-changelog": "^8.1.3",
     "husky": "^9.1.7",
-    "jiti": "^2.6.1",
-    "lint-staged": "^17.0.7",
-    "prettier": "^3.8.1",
-    "tsx": "^4.21.0",
-    "typescript": "^5.9.0",
-    "vitest": "^3.0.0"
-  }
+    "typescript-6": "npm:typescript@^6.0.3"
+  },
+  "trustedDependencies": [
+    "tree-sitter",
+    "tree-sitter-gdscript",
+    "tree-sitter-godot-resource"
+  ]
 }

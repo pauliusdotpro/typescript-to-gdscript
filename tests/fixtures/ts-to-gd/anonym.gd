@@ -17,6 +17,15 @@ func get_health():
 func set_mode(m: Mode, c: Config):
 	var mode: Mode = self.Mode.EASY
 
+# `is` and `as` take a bare name only, not `self.Config`.
+func is_config(value: RefCounted) -> bool:
+	print(value as Config)
+	return value is Config
+
+# A coroutine keeps its return type, `void` included.
+func wait() -> void:
+	await self.get_tree().process_frame
+
 # Anonymous class: no `class_name` to reference, and no `self` inside
 # `static func` — class-level members resolve as bare identifiers.
 static func max_health() -> int:

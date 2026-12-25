@@ -3,6 +3,7 @@
 
 /** A material defined by a custom {@link Shader} program and the values of its shader parameters. */
 declare class ShaderMaterial extends Material {
+  private __is_ShaderMaterial: true;
   /** The {@link Shader} program used to render this material. */
   shader: Shader | null;
   set_shader(value: Shader | null): void;

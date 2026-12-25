@@ -3,6 +3,7 @@
 
 /** Represents a class from the Java Native Interface. */
 declare class JavaClass extends RefCounted {
+  private __is_JavaClass: true;
   /** Returns the Java class name. */
   get_java_class_name(): string;
   /**

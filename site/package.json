@@ -3,24 +3,24 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "bundle-typings": "tsx scripts/bundle-typings.ts",
-    "predev": "yarn bundle-typings",
+    "bundle": "bun scripts/bundle-typings.ts && bun scripts/bundle-compiler.ts",
+    "predev": "bun run bundle",
     "dev": "astro dev",
-    "prebuild": "yarn bundle-typings",
+    "prebuild": "bun run bundle",
     "build": "astro build",
     "preview": "astro preview"
   },
   "dependencies": {
-    "@astrojs/preact": "^6.0.5",
-    "@astrojs/starlight": "^0.42.4",
-    "astro": "^7.3.5",
+    "@astrojs/preact": "^6.1.7",
+    "@astrojs/starlight": "^0.43.4",
+    "astro": "^7.5.3",
     "lz-string": "^1.5.0",
     "monaco-editor": "0.52.2",
     "path-browserify": "^1.0.1",
     "preact": "^10.29.8"
   },
   "devDependencies": {
-    "@types/path-browserify": "^1.0.3",
-    "tsx": "^4.23.15"
-  }
+    "@types/path-browserify": "^1.0.3"
+  },
+  "packageManager": "bun@1.5.0"
 }

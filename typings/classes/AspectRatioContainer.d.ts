@@ -3,6 +3,7 @@
 
 /** A container that preserves the proportions of its child controls. */
 declare class AspectRatioContainer extends Container {
+  private __is_AspectRatioContainer: true;
   /** Specifies the horizontal relative position of child controls. */
   alignment_horizontal: AspectRatioContainer.AlignmentMode;
   /** Specifies the vertical relative position of child controls. */

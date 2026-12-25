@@ -1,9 +1,9 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'bun:test';
 import { existsSync, readFileSync, readdirSync } from 'fs';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
-import { createBrowserConverter } from '../../src/browser/index.js';
-import { readTypingsBundle } from '../../src/browser/read-typings.js';
+import { createBrowserConverter } from '../../src/browser/index.ts';
+import { readTypingsBundle } from '../../src/browser/read-typings.ts';
 import { normalize } from '../converter/fixture-harness.js';
 
 /**
@@ -131,4 +131,26 @@ describe('doc examples convert as shown', () => {
       });
     });
   }
+
+  // The reference's cheat sheet shows its output in a collapsed block.
+  it('the full cheat sheet of the transform rules', () => {
+    const page = join(PAGES_DIR, 'reference', 'transform-rules.md');
+    const all = fences(readFileSync(page, 'utf-8').split(/\r?\n/));
+    const sheet = all.find((f) => f.lang === 'typescript')!;
+    const generated = all.find((f) => f.lang === 'gdscript')!;
+    // What it imports; the converter keeps the files it was given.
+    const imported = {
+      Enemy: 'export class Enemy extends Node {}',
+      types: 'export type DamageInfo = { amount: int };',
+      hud: 'export class _Hud extends Control {}',
+    };
+    for (const [name, source] of Object.entries(imported)) {
+      converter.convert(source, `/cheat-sheet/${name}.ts`);
+    }
+    const result = converter.convert(sheet.body, '/cheat-sheet/Player.ts');
+    expect(result.diagnostics.filter((d) => !NO_SCENE.test(d.message))).toEqual(
+      [],
+    );
+    expect(normalize(result.code)).toBe(normalize(generated.body));
+  });
 });

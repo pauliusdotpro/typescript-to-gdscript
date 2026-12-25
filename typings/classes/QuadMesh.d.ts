@@ -3,6 +3,7 @@
 
 /** Class representing a square mesh facing the camera. */
 declare class QuadMesh extends PlaneMesh {
+  private __is_QuadMesh: true;
   orientation: PlaneMesh.Orientation;
   size: Vector2;
 }

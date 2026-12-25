@@ -3,6 +3,7 @@
 
 /** Stores the result of a ray intersection query. */
 declare class PhysicsIntersectRayResult2D extends RefCounted {
+  private __is_PhysicsIntersectRayResult2D: true;
   /** The colliding object. */
   readonly collider: GodotObject | null;
   /** The colliding object's ID. */

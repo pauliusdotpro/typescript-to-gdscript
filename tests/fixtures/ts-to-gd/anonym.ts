@@ -27,6 +27,17 @@ export class __CLASS__ extends Node {
     let mode: __CLASS__.Mode = __CLASS__.Mode.EASY;
   }
 
+  // `is` and `as` take a bare name only, not `self.Config`.
+  is_config(value: RefCounted): boolean {
+    print(gd.as(value, __CLASS__.Config));
+    return value instanceof __CLASS__.Config;
+  }
+
+  // A coroutine keeps its return type, `void` included.
+  async wait(): Promise<void> {
+    await this.get_tree().process_frame;
+  }
+
   // Anonymous class: no `class_name` to reference, and no `self` inside
   // `static func` — class-level members resolve as bare identifiers.
   static max_health(): int {

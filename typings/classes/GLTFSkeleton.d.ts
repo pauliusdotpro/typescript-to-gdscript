@@ -2,8 +2,15 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 declare class GLTFSkeleton extends Resource {
-  joints: PackedInt32Array;
-  roots: PackedInt32Array;
+  private __is_GLTFSkeleton: true;
+  get joints(): PackedInt32Array;
+  set joints(value: PackedInt32Array | Array<int>);
+  get roots(): PackedInt32Array;
+  set roots(value: PackedInt32Array | Array<int>);
+  /** An internal property, not documented by Godot. */
+  unique_names: Array<unknown>;
+  /** An internal property, not documented by Godot. */
+  godot_bone_node: Dictionary;
   set_joints(value: PackedInt32Array | Array<unknown>): void;
   get_joints(): PackedInt32Array;
   set_roots(value: PackedInt32Array | Array<unknown>): void;

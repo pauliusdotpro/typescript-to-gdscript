@@ -3,6 +3,7 @@
 
 /** A joint used with {@link Skeleton2D} to control and animate other nodes. */
 declare class Bone2D extends Node2D {
+  private __is_Bone2D: true;
   /**
    * Rest transform of the bone. You can reset the node's transforms to this value using {@link apply_rest}.
    */

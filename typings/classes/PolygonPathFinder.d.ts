@@ -2,6 +2,10 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 declare class PolygonPathFinder extends Resource {
+  private __is_PolygonPathFinder: true;
+  /** An internal property, not documented by Godot. */
+  data: Dictionary;
+
   find_path(from_: Vector2 | Vector2i, to: Vector2 | Vector2i): PackedVector2Array;
   get_bounds(): Rect2;
   get_closest_point(point: Vector2 | Vector2i): Vector2;

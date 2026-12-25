@@ -3,6 +3,7 @@
 
 /** A physics joint that allows for complex movement and rotation between two 3D physics bodies. */
 declare class Generic6DOFJoint3D extends Joint3D {
+  private __is_Generic6DOFJoint3D: true;
   /**
    * The maximum torque the joint can apply around the X angular axis. Used by both the spring drive and the angular motor; supersedes {@link angular_motor_x/force_limit} when explicitly set.
    * **Note:** Only for Jolt backend. Other 3D physics backends may ignore this value.

@@ -109,6 +109,9 @@ func untyped(x) -> void:
 	(x).call()
 	self.registry["fn"].call()
 
+# A Callable reached through an ACCESSOR is still a value. The
+# declaration is what settles it: `Callable` is an interface with
+# no call signature, so the type alone says nothing here.
 var handler: Callable:
 	get:
 		return self.on_ready

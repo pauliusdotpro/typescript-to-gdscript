@@ -3,6 +3,7 @@
 
 /** A box-shaped attractor that influences particles from {@link GPUParticles3D} nodes. */
 declare class GPUParticlesAttractorBox3D extends GPUParticlesAttractor3D {
+  private __is_GPUParticlesAttractorBox3D: true;
   /** The attractor box's size in 3D units. */
   size: Vector3;
   set_size(value: Vector3 | Vector3i): void;

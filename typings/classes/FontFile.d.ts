@@ -3,12 +3,14 @@
 
 /** Holds font source data and prerendered glyph cache, imported from a dynamic or a bitmap font. */
 declare class FontFile extends Font {
+  private __is_FontFile: true;
   /** If set to `true`, system fonts can be automatically used as fallbacks. */
   allow_system_fallback: boolean;
   /** Font anti-aliasing mode. */
   antialiasing: TextServer.FontAntialiasing;
   /** Contents of the dynamic font source file. */
-  data: PackedByteArray;
+  get data(): PackedByteArray;
+  set data(value: PackedByteArray | Array<int>);
   /**
    * If set to `true`, embedded font bitmap loading is disabled (bitmap-only and color fonts ignore this property).
    */
@@ -272,7 +274,7 @@ declare class FontFile extends Font {
   /** Adds override for {@link Font.is_script_supported}. */
   set_script_support_override(script: string | NodePath, supported: boolean): void;
   /** Sets font cache texture image. */
-  set_texture_image(cache_index: int, size: Vector2i | Vector2, texture_index: int, image: Image): void;
+  set_texture_image(cache_index: int, size: Vector2i | Vector2, texture_index: int, image: Image | null): void;
   /** Sets array containing glyph packing data. */
   set_texture_offsets(cache_index: int, size: Vector2i | Vector2, texture_index: int, offset: PackedInt32Array | Array<unknown>): void;
   /**

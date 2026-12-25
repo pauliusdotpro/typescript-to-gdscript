@@ -3,6 +3,7 @@
 
 /** A vector function to be used within the visual shader graph. */
 declare class VisualShaderNodeVectorFunc extends VisualShaderNodeVectorBase {
+  private __is_VisualShaderNodeVectorFunc: true;
   /** The function to be performed. */
   function: VisualShaderNodeVectorFunc.Function;
   set_function(value: VisualShaderNodeVectorFunc.Function): void;

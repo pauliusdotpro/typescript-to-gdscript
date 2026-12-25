@@ -3,6 +3,7 @@
 
 /** Node that instances a {@link MultiMesh}. */
 declare class MultiMeshInstance3D extends GeometryInstance3D {
+  private __is_MultiMeshInstance3D: true;
   /**
    * The {@link MultiMesh} resource that will be used and shared among all instances of the {@link MultiMeshInstance3D}.
    */

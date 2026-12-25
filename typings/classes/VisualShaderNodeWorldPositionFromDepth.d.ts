@@ -5,6 +5,7 @@
  * A visual shader node that calculates the position of the pixel in world space using the depth texture.
  */
 declare class VisualShaderNodeWorldPositionFromDepth extends VisualShaderNode {
+  private __is_VisualShaderNodeWorldPositionFromDepth: true;
 }
 
 declare namespace VisualShaderNodeWorldPositionFromDepth {

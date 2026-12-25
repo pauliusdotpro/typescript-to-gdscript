@@ -3,10 +3,12 @@
 
 /** A 2D polyline shape used for physics collision. */
 declare class ConcavePolygonShape2D extends Shape2D {
+  private __is_ConcavePolygonShape2D: true;
   /**
    * The array of points that make up the {@link ConcavePolygonShape2D}'s line segments. The array (of length divisible by two) is naturally divided into pairs (one pair for each segment); each pair consists of the starting point of a segment and the endpoint of a segment.
    */
-  segments: PackedVector2Array;
+  get segments(): PackedVector2Array;
+  set segments(value: PackedVector2Array | Array<Vector2>);
   set_segments(value: PackedVector2Array | Array<unknown>): void;
   get_segments(): PackedVector2Array;
 }

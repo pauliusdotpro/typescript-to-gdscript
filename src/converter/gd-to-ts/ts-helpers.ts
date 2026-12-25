@@ -6,15 +6,20 @@
  * GDScript parsing (e.g. operator overloads on inherited types).
  */
 
-import ts from 'typescript';
+import * as ts from '../../typescript/index.ts';
 import { readFileSync, writeFileSync } from 'fs';
 import { resolve } from 'path';
 import { createTsProgram } from '../../parser/typescript/index.ts';
+import { ProgramSession } from '../../parser/typescript/program-session.ts';
 import type { GodotClassRegistry } from '../../typings/godot-registry.ts';
 
 import { collectOperatorFixes } from './helpers/operator-fix.ts';
 import { collectExplicitConvertFixes } from './helpers/explicit-convert.ts';
 import { collectEmptyDictFixes } from './helpers/empty-dict.ts';
+import { collectContainerFixes } from './helpers/container-ops.ts';
+import { collectImplicitCastFixes } from './helpers/implicit-cast.ts';
+import { collectInferredTypeFixes } from './helpers/inferred-types.ts';
+import { INFERRED_TYPE_MARKER } from './members.ts';
 import { collectReadyFieldTypeFixes } from './helpers/ready-field-types.ts';
 import {
   collectExtendsTypeFixes,
@@ -112,6 +117,18 @@ type NamedCollector = {
 };
 
 export function runTsHelpers(options: TsHelperOptions): TsHelperResult {
+  const session = new ProgramSession();
+  try {
+    return runInSession(options, session);
+  } finally {
+    session.dispose();
+  }
+}
+
+function runInSession(
+  options: TsHelperOptions,
+  session: ProgramSession,
+): TsHelperResult {
   const { files, rootDir, tsConfigPath, registry } = options;
   const unsafeUseAny = !!options.unsafeUseAny;
   const addonMode = !!options.addonMode;
@@ -127,8 +144,12 @@ export function runTsHelpers(options: TsHelperOptions): TsHelperResult {
   );
 
   /** Run a set of fix collectors in a multi-pass loop until convergence. */
-  const runFixLoop = (collectors: NamedCollector[], label?: string) => {
-    for (let pass = 0; pass < MAX_FIX_PASSES; pass++) {
+  const runFixLoop = (
+    collectors: NamedCollector[],
+    label?: string,
+    maxPasses = MAX_FIX_PASSES,
+  ) => {
+    for (let pass = 0; pass < maxPasses; pass++) {
       // Addon sources sit in a temp dir outside the project, so the
       // tsconfig's own file set can't reach them — they have to be added
       // as roots or every fix collector silently sees nothing. The same
@@ -141,13 +162,14 @@ export function runTsHelpers(options: TsHelperOptions): TsHelperResult {
         tsConfigPath,
         includeFilesAsRoots: addonMode || extraFiles.length > 0,
         filterConfigRoots: options.filterConfigRoots,
+        session,
       });
 
       const filePaths = new Set<string>();
-      for (const sf of program.getSourceFiles()) {
-        const normalizedSf = resolve(sf.fileName).replace(/\\/g, '/');
+      for (const name of program.getSourceFileNames()) {
+        const normalizedSf = resolve(name).replace(/\\/g, '/');
         if (normalizedInputFiles.has(normalizedSf)) {
-          filePaths.add(sf.fileName);
+          filePaths.add(name);
         }
       }
 
@@ -229,11 +251,30 @@ export function runTsHelpers(options: TsHelperOptions): TsHelperResult {
           },
         ]
       : []),
+    ...(registry
+      ? [
+          {
+            name: 'container-ops',
+            collect: (program: ts.Program, filePaths: Set<string>) =>
+              collectContainerFixes(program, filePaths, registry),
+          },
+        ]
+      : []),
     {
       name: 'empty-dict',
       collect: (program, filePaths) =>
         collectEmptyDictFixes(program, filePaths),
     },
+    // Not for addons: only their signatures count, and casts change none.
+    ...(addonMode
+      ? []
+      : [
+          {
+            name: 'implicit-cast',
+            collect: (program: ts.Program, filePaths: Set<string>) =>
+              collectImplicitCastFixes(program, filePaths),
+          },
+        ]),
     ...(registry
       ? [
           {
@@ -295,6 +336,30 @@ export function runTsHelpers(options: TsHelperOptions): TsHelperResult {
       ],
       'non-null',
     );
+  }
+
+  // Last, so each type is read from the finished declaration. The markers are
+  // comments; one in a file the program does not cover is only taken out.
+  runFixLoop(
+    [
+      {
+        name: 'inferred-types',
+        collect: (program, filePaths) =>
+          collectInferredTypeFixes(
+            program,
+            filePaths,
+            registry,
+            result.diagnostics,
+          ),
+      },
+    ],
+    'inferred types',
+    1,
+  );
+  for (const file of files) {
+    const source = readFileSync(file, 'utf-8');
+    if (!source.includes(INFERRED_TYPE_MARKER)) continue;
+    writeFileSync(file, source.replaceAll(INFERRED_TYPE_MARKER, ''));
   }
 
   result.fixedFiles = [...allFixedFiles];

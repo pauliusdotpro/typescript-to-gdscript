@@ -3,6 +3,7 @@
 
 /** Efficiently packs and serializes {@link Array} or {@link Dictionary}. */
 declare class PackedDataContainer extends Resource {
+  private __is_PackedDataContainer: true;
   /**
    * Packs the given container into a binary representation. The `value` must be either {@link Array} or {@link Dictionary}, any other type will result in invalid data error.
    * **Note:** Subsequent calls to this method will overwrite the existing data.

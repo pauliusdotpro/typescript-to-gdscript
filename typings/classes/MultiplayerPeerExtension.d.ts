@@ -3,6 +3,7 @@
 
 /** Class that can be inherited to implement custom multiplayer API networking layers via GDExtension. */
 declare class MultiplayerPeerExtension extends MultiplayerPeer {
+  private __is_MultiplayerPeerExtension: true;
   /** Called when the multiplayer peer should be immediately closed (see {@link MultiplayerPeer.close}). */
   _close(): void;
   /**

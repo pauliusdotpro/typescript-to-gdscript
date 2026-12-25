@@ -5,6 +5,7 @@
  * A simple interface to create a peer-to-peer mesh network composed of {@link WebRTCPeerConnection} that is compatible with the {@link MultiplayerAPI}.
  */
 declare class WebRTCMultiplayerPeer extends MultiplayerPeer {
+  private __is_WebRTCMultiplayerPeer: true;
   /**
    * Add a new peer to the mesh with the given `peer_id`. The {@link WebRTCPeerConnection} must be in state {@link WebRTCPeerConnection.STATE_NEW}.
    * Three channels will be created for reliable, unreliable, and ordered transport. The value of `unreliable_lifetime` will be passed to the `"maxPacketLifeTime"` option when creating unreliable and ordered channels (see {@link WebRTCPeerConnection.create_data_channel}).

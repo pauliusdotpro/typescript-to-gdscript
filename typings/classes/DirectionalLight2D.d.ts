@@ -3,6 +3,7 @@
 
 /** Directional 2D light from a distance. */
 declare class DirectionalLight2D extends Light2D {
+  private __is_DirectionalLight2D: true;
   /**
    * The height of the light. Used with 2D normal mapping. Ranges from 0 (parallel to the plane) to 1 (perpendicular to the plane).
    */

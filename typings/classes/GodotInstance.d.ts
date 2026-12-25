@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** Provides access to an embedded Godot instance. */
-declare class GodotInstance extends GodotObject {
+declare abstract class GodotInstance extends GodotObject {
+  private __is_GodotInstance: true;
   /** Notifies the instance that it is now in focus. */
   focus_in(): void;
   /** Notifies the instance that it is now not in focus. */

@@ -3,6 +3,7 @@
 
 /** Import FBX files using the ufbx library. */
 declare class EditorSceneFormatImporterUFBX extends EditorSceneFormatImporter {
+  private __is_EditorSceneFormatImporterUFBX: true;
 }
 
 declare namespace EditorSceneFormatImporterUFBX {

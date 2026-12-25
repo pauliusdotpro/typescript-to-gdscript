@@ -3,6 +3,7 @@
 
 /** A countdown timer. */
 declare class Timer extends Node {
+  private __is_Timer: true;
   /**
    * If `true`, the timer will start immediately when it enters the scene tree.
    * **Note:** After the timer enters the tree, this property is automatically set to `false`.

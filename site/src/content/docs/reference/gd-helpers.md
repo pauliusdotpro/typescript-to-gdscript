@@ -35,9 +35,9 @@ These live at the top level (not under `gd.*`) but are part of the helper surfac
 | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | `int(x)` / `float(x)` | GDScript primitive cast — truncates / converts to the named numeric type.                                                           |
 | `bool(x)`             | Converts to GDScript `bool`. Also used to wrap `\|\|` / `&&` value-context expressions.                                             |
-| `String(x)`           | Converts to GDScript `String`.                                                                                                      |
-| `StringName(s)`       | Constructs a GDScript `StringName`. Round-trips as `&"..."` shorthand.                                                              |
-| `NodePath(s)`         | Constructs a GDScript `NodePath`. Round-trips as `^"..."` shorthand.                                                                |
+| `String(x)`           | Converts to a GDScript `String`. Becomes `str(x)` when `x` is no string, as `String()` doesn't take a number in GDScript.           |
+| `StringName(s)`       | Constructs a GDScript `StringName`, the same as `&"..."`.                                                                           |
+| `NodePath(s)`         | Constructs a GDScript `NodePath`, the same as `^"..."`.                                                                             |
 | `TSOnly<T>`           | Type-level only — stripped at conversion. Use to mark types that have no GD counterpart and must not survive into the emitted code. |
 
 ## `undefined` as `null` (`gd.orNull`)
@@ -108,13 +108,13 @@ var dict = {
 
 The key and value types come from where the result goes, whatever the key type, and the entries are checked against them. `let d: Dictionary<Node, int> = gd.dict([[node, 1]])` is typed, and a string value there is an error; `Dictionary<string, int>` and `Dictionary<int, V>` destinations work the same way. That also makes `gd.dict([])` the empty dictionary for a class key, where `{}` does not type-check: an object literal only fits a dictionary whose keys are strings or numbers. Where nothing typed receives it, the result is an untyped `Dictionary`, so mixed keys work as before.
 
-The key and value types can also be given in the call: `gd.dict<Vector2, int>([[Vector2.ZERO, 1]])` is a `Dictionary<Vector2, int>` wherever it goes, and a key or value of another type is an error. The type arguments leave the GDScript output unchanged. For an empty dictionary, `Dictionary<Vector2, int>()` does the same and becomes `Dictionary()`.
+The key and value types can also be given in the call: `gd.dict<Vector2, int>([[Vector2.ZERO, 1]])` is a `Dictionary<Vector2, int>` wherever it goes, and a key or value of another type is an error. A variable or field that starts with it gets the GDScript type `Dictionary[Vector2, int]`. For an empty dictionary, `Dictionary<Vector2, int>()` does the same and becomes `{}`.
 
 Constraints (enforced by the converter):
 
 - Exactly one argument, which must be an **array literal**.
 - Each entry is a 2-tuple `[key, value]`.
-- Keys must be identifiers, string literals, or member access — not arbitrary expressions like `key + 1` or function calls. Pre-compute into a variable first.
+- Keys must be names, string or number literals, or member access — not other expressions like `key + 1`, `-1` or function calls. Compute them into a variable first.
 
 ## Math operations
 
@@ -127,6 +127,10 @@ let remainder = gd.ops.rem(Vector2i(10, 20), Vector2i(3, 7));
 let concat = gd.ops.add([1, 2], [3, 4]); // Array concatenation
 ```
 
+`Vector2i * int` is a `Vector2i` and `Vector2i * float` a `Vector2` (the same for `/`, `Vector3i` and `Vector4i`), but `int` and `float` are both `number` in TypeScript. The result takes the type of the place it goes to, if the operator can give it: `const v: Vector2i = gd.ops.mul(cell, n)`. Without one, a literal decides (`2` gives `Vector2i`, `2.5` gives `Vector2`; `2.0` looks like `2`), and a variable leaves `Vector2 | Vector2i`.
+
+`eq` and `ne` also compare with an `unknown` value.
+
 Available operators: `add`, `sub`, `mul`, `div`, `rem`, `eq`, `ne`, `gt`, `gte`, `lt`, `lte`, `plus` (unary), `minus` (unary).
 
 ## Type casting (`as`)
@@ -138,6 +142,9 @@ let sprite = gd.as(get_node('Sprite'), Sprite2D);
 // Variant conversion between primitive value types (Vector2 ↔ Vector2i, Rect2 ↔ Rect2i, etc.)
 let v2: Vector2 = Vector2(1, 2);
 let v2i: Vector2i = gd.as(v2, Vector2i); // Vector2 → Vector2i
+
+// A value of unknown type, out of a plain Dictionary for example
+let pos: Vector2 = gd.as(data['pos'], Vector2);
 
 // Array conversion (PackedColorArray ↔ Array, etc.)
 let packed: PackedColorArray = PackedColorArray();
@@ -187,6 +194,15 @@ const fun1 = gd.eval<(x: string) => void>(`func (x: string):
 ```
 
 The first non-empty line becomes the RHS of the variable declaration; subsequent lines are emitted as the body with their relative indentation preserved.
+
+Anywhere else in an expression, `gd.eval()` takes one line, and is put in parentheses next to an operator:
+
+```typescript
+print(gd.eval<int>('a if b else c') + 1);
+// becomes: print((a if b else c) + 1)
+```
+
+The argument must be a string literal or a template without `${}`.
 
 For contexts where `gd.eval()` can't be used directly (e.g., before the class declaration or between members), use `// @gd.eval:` magic comments:
 
@@ -301,7 +317,13 @@ class GetsetExample extends Node {
 }
 ```
 
-Inside accessor bodies, `this.<propName>` is rewritten to a bare identifier in GDScript to reference the backing field (avoiding the infinite recursion that `self.x` would cause inside `get x`/`set x`).
+A getter that reads `this.<propName>` and a setter that writes it reach the backing field: both go out as the bare name. GDScript has no other spelling for it: it refuses `self.x` there, and `ClassName.x` runs the accessor again. The same goes for a function named by `gd.getset({ set: this.set_x })`, and for an override of it in a subclass.
+
+- **A parameter or local named like the property** would hide the bare name, so it goes out renamed: `set hp(hp) { this.hp = hp; }` becomes `set(hp_local): hp = hp_local`.
+- **The other accessor.** A read in the setter runs the getter, and a write in the getter runs the setter, as in TypeScript. When that one uses the backing field too and does more than return or store it, this is an error (`get hp() { return this.hp * 2; }` with `set hp(v) { this.hp = this.hp + v; }`): keep the value in a separate field.
+- **A lambda** inside the accessor has no access to the field in GDScript and would run the accessor again. That is an error, unless it only reads a property without a getter of its own (or writes one without a setter). Copy the value into a local before the lambda.
+- **Decorators** can be on either accessor (TypeScript wants them on the first one), and on a `gd.getset` property. They go above the `var`, and so does the comment of the accessor written first. `static` accessors become a `static var`.
+- **Overriding** a property is an error, and so is an `abstract` one: GDScript overrides only functions. Use the function-reference form below in the parent and override the function. `speed: int = gd.getset({ get: this.get_speed, set: null })` calls the `get_speed()` of the child.
 
 For cases that TS accessors can't express — a default value, or the `get = fn_name, set = fn_name` function-reference syntax — use the `gd.getset()` helper. An explicit **property type annotation** (`b: int = gd.getset({...})`) is **required**: the inline arrow functions reference `this.b` inside the initializer, which fires `TS7022: 'b' implicitly has type 'any' because it does not have a type annotation and is referenced directly or indirectly in its own initializer`. The annotation breaks the binding-resolution cycle and also supplies the contextual type for `gd.getset`, so the generic `<T>` is inferred and can be omitted. The GD→TS converter emits the annotation automatically.
 
@@ -355,7 +377,7 @@ f: typeof this.e = gd.getset({
 //           return f
 ```
 
-When the type comes from the value expression rather than from a written annotation, only a primitive or an engine type survives — so an `int` member yields `float`, because TypeScript spells `int` and `float` alike and only the written annotation tells them apart. Anything else is dropped, leaving a plain `var`: your own types, and arrays of any kind (Godot's `Array[T]` is invariant, so a guessed element type would be rejected outright rather than converted). Annotate the property (or pass `gd.getset<T>`) when you want a specific type.
+When the type comes from the value expression rather than from a written annotation, only a primitive or an engine type survives — so an `int` member yields `float`, because TypeScript spells `int` and `float` alike and only the written annotation tells them apart. Anything else is dropped, leaving a plain `var`: your own types, and arrays of any kind (Godot's `Array[T]` is invariant, so a guessed element type would be rejected outright rather than converted). Annotate the property (or pass `gd.getset<T>`) when you want a specific type. Exported without a type and a value, it goes out as `Variant`, since Godot can't export a property without a type.
 
 Without a GDScript type annotation, a `get = fn` getter gives its function's return type. The value's type is taken only when reading the property gives the value back: with no getter, or one that just returns the property; any other getter may return something else. When the value expression is not typeof-able either (a literal like `10`, a call, an operator expression, etc.), the fallback is `unknown` by default, or `any` when `--unsafe-use-any` is passed to `initial-convert-gd-to-ts`, also as the type argument: `gd.getset<unknown>({ … })`.
 

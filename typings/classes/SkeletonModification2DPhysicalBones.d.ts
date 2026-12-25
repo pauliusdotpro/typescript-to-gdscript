@@ -3,6 +3,7 @@
 
 /** A modification that applies the transforms of {@link PhysicalBone2D} nodes to {@link Bone2D} nodes. */
 declare class SkeletonModification2DPhysicalBones extends SkeletonModification2D {
+  private __is_SkeletonModification2DPhysicalBones: true;
   /** The number of {@link PhysicalBone2D} nodes linked in this modification. */
   physical_bone_chain_length: int;
   set_physical_bone_chain_length(value: int): void;

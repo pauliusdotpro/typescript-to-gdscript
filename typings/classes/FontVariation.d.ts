@@ -3,6 +3,7 @@
 
 /** A variation of a font with additional settings. */
 declare class FontVariation extends Font {
+  private __is_FontVariation: true;
   /** Base font used to create a variation. If not set, default {@link Theme} font is used. */
   base_font: Font | null;
   /** Extra baseline offset (as a fraction of font height). */
@@ -14,7 +15,8 @@ declare class FontVariation extends Font {
   /**
    * An array of colors to override predefined palette. Use `Color(0, 0, 0, 0)`, to keep predefined palette color at specific position.
    */
-  palette_custom_colors: PackedColorArray;
+  get palette_custom_colors(): PackedColorArray;
+  set palette_custom_colors(value: PackedColorArray | Array<Color>);
   /** A palette index. */
   palette_index: int;
   /** Extra spacing at the bottom of the line in pixels. */

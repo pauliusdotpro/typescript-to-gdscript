@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest';
-import ts from 'typescript';
+import { describe, it, expect } from 'bun:test';
+import * as ts from '../../src/typescript/index.ts';
 import {
   isLabeledJump,
   isSwitchBreak,
@@ -7,19 +7,14 @@ import {
 } from '../../src/converter/ts-to-gd/statement-body.js';
 
 function parse(code: string): ts.SourceFile {
-  return ts.createSourceFile(
-    'a.ts',
-    code,
-    ts.ScriptTarget.ES2022,
-    /* setParentNodes */ true,
-  );
+  return ts.parseSourceFile('a.ts', code);
 }
 
 function collect(sf: ts.SourceFile, pred: (n: ts.Node) => boolean): ts.Node[] {
   const out: ts.Node[] = [];
   const walk = (n: ts.Node): void => {
     if (pred(n)) out.push(n);
-    ts.forEachChild(n, walk);
+    n.forEachChild(walk);
   };
   walk(sf);
   return out;

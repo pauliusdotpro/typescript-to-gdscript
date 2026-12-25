@@ -3,6 +3,7 @@
 
 /** Calculates a derivative within the visual shader graph. */
 declare class VisualShaderNodeDerivativeFunc extends VisualShaderNode {
+  private __is_VisualShaderNodeDerivativeFunc: true;
   /** A derivative function type. */
   function: VisualShaderNodeDerivativeFunc.Function;
   /** A type of operands and returned value. */

@@ -1,4 +1,4 @@
-import ts from 'typescript';
+import * as ts from '../../../typescript/index.ts';
 import { dirname, isAbsolute, relative } from 'path';
 import {
   godotEnumIdentifier,
@@ -23,15 +23,10 @@ export function publicEnumTypeText(
     ts.SymbolFlags.Namespace,
     false,
   );
-  if (!namespace?.getDeclarations()?.some(isNativeEnumNamespace)) return text;
+  if (!ts.getDeclarations(namespace).some(isNativeEnumNamespace)) return text;
 
   const prefix = 'type T = ';
-  const source = ts.createSourceFile(
-    'type.ts',
-    prefix + text,
-    ts.ScriptTarget.Latest,
-    true,
-  );
+  const source = ts.parseSourceFile('type.ts', prefix + text);
   const edits: Array<{ start: number; end: number; replacement: string }> = [];
   function visit(node: ts.Node): void {
     if (ts.isQualifiedName(node) && ts.isQualifiedName(node.left)) {
@@ -66,7 +61,7 @@ export function publicEnumTypeText(
         return;
       }
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   }
   visit(source);
   for (const { start, end, replacement } of edits.reverse()) {

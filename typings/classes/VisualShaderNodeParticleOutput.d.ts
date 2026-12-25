@@ -3,6 +3,7 @@
 
 /** Visual shader node that defines output values for particle emitting. */
 declare class VisualShaderNodeParticleOutput extends VisualShaderNodeOutput {
+  private __is_VisualShaderNodeParticleOutput: true;
 }
 
 declare namespace VisualShaderNodeParticleOutput {

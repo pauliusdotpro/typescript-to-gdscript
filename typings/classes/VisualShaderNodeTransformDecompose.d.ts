@@ -3,6 +3,7 @@
 
 /** Decomposes a {@link Transform3D} into four {@link Vector3}s within the visual shader graph. */
 declare class VisualShaderNodeTransformDecompose extends VisualShaderNode {
+  private __is_VisualShaderNodeTransformDecompose: true;
 }
 
 declare namespace VisualShaderNodeTransformDecompose {

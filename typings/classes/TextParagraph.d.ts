@@ -3,6 +3,7 @@
 
 /** Holds a paragraph of text. */
 declare class TextParagraph extends RefCounted {
+  private __is_TextParagraph: true;
   /** Paragraph horizontal alignment. */
   alignment: HorizontalAlignment;
   /** Line breaking rules. For more info see {@link TextServer}. */
@@ -154,7 +155,7 @@ declare class TextParagraph extends RefCounted {
   /**
    * Sets drop cap, overrides previously set drop cap. Drop cap (dropped capital) is a decorative element at the beginning of a paragraph that is larger than the rest of the text.
    */
-  set_dropcap(text: string | NodePath, font: Font, font_size: int, dropcap_margins?: Rect2 | Rect2i, language?: string | NodePath): boolean;
+  set_dropcap(text: string | NodePath, font: Font | null, font_size: int, dropcap_margins?: Rect2 | Rect2i, language?: string | NodePath): boolean;
   /** Aligns paragraph to the given tab-stops. */
   tab_align(tab_stops: PackedFloat32Array | Array<unknown>): void;
 }

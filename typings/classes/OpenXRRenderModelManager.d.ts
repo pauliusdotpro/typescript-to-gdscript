@@ -3,6 +3,7 @@
 
 /** Helper node that will automatically manage displaying render models. */
 declare class OpenXRRenderModelManager extends Node3D {
+  private __is_OpenXRRenderModelManager: true;
   /**
    * Position render models local to this pose (this will adjust the position of the render models container node).
    */

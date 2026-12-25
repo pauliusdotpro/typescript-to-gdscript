@@ -3,6 +3,7 @@
 
 /** This class allows for a RenderData implementation to be made in GDExtension. */
 declare class RenderDataExtension extends RenderData {
+  private __is_RenderDataExtension: true;
   /**
    * Implement this in GDExtension to return the {@link RID} for the implementation's camera attributes object.
    */

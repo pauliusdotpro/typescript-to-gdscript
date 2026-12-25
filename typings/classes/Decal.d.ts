@@ -3,6 +3,7 @@
 
 /** Node that projects a texture onto a {@link MeshInstance3D}. */
 declare class Decal extends VisualInstance3D {
+  private __is_Decal: true;
   /**
    * Blends the albedo {@link Color} of the decal with albedo {@link Color} of the underlying mesh. This can be set to `0.0` to create a decal that only affects normal or ORM. In this case, an albedo texture is still required as its alpha channel will determine where the normal and ORM will be overridden. See also {@link modulate}.
    */
@@ -104,7 +105,7 @@ declare class Decal extends VisualInstance3D {
    * For example, instead of `$Decal.set_texture(Decal.TEXTURE_ALBEDO, albedo_tex)`, use `$Decal.texture_albedo = albedo_tex`.
    * One case where this is better than accessing the texture directly is when you want to copy one Decal's textures to another. For example:
    */
-  set_texture(type_: Decal.DecalTexture, texture: Texture2D): void;
+  set_texture(type_: Decal.DecalTexture, texture: Texture2D | null): void;
 
   // enum DecalTexture
   /** {@link Texture2D} corresponding to {@link texture_albedo}. */

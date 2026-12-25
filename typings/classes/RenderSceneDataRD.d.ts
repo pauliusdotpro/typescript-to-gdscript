@@ -3,6 +3,7 @@
 
 /** Render scene data implementation for the RenderingDevice based renderers. */
 declare class RenderSceneDataRD extends RenderSceneData {
+  private __is_RenderSceneDataRD: true;
 }
 
 declare namespace RenderSceneDataRD {

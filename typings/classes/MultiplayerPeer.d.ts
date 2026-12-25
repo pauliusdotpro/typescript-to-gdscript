@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** Abstract class for specialized {@link PacketPeer}s used by the {@link MultiplayerAPI}. */
-declare class MultiplayerPeer extends PacketPeer {
+declare abstract class MultiplayerPeer extends PacketPeer {
+  private __is_MultiplayerPeer: true;
   /** If `true`, this {@link MultiplayerPeer} refuses new connections. */
   refuse_new_connections: boolean;
   /**

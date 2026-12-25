@@ -3,6 +3,7 @@
 
 /** Abstract base class for the game's main loop. */
 declare class MainLoop extends GodotObject {
+  private __is_MainLoop: true;
   /** Called before the program exits. */
   _finalize(): void;
   /** Called once during initialization. */

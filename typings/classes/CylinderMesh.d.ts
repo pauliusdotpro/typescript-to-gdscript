@@ -3,6 +3,7 @@
 
 /** Class representing a cylindrical {@link PrimitiveMesh}. */
 declare class CylinderMesh extends PrimitiveMesh {
+  private __is_CylinderMesh: true;
   /**
    * Bottom radius of the cylinder. If set to `0.0`, the bottom faces will not be generated, resulting in a conic shape. See also {@link cap_bottom}.
    */

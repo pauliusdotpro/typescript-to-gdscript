@@ -3,6 +3,7 @@
 
 /** A modal window used to display a list of options. */
 declare class PopupMenu extends Popup {
+  private __is_PopupMenu: true;
   /** If `true`, allows navigating {@link PopupMenu} with letter keys. */
   allow_search: boolean;
   canvas_item_default_texture_filter: Viewport.DefaultCanvasItemTextureFilter;
@@ -19,42 +20,42 @@ declare class PopupMenu extends Popup {
    * The checkable item type of the item at `index`.
    * **Note:** `index` is a value in the `0 .. item_count - 1` range.
    */
-  'item_{index}/checkable': int;
+  [key: `item_${number}/checkable`]: int;
   /**
    * If `true`, the item at `index` is checked.
    * **Note:** `index` is a value in the `0 .. item_count - 1` range.
    */
-  'item_{index}/checked': boolean;
+  [key: `item_${number}/checked`]: boolean;
   /**
    * If `true`, the item at `index` is disabled.
    * **Note:** `index` is a value in the `0 .. item_count - 1` range.
    */
-  'item_{index}/disabled': boolean;
+  [key: `item_${number}/disabled`]: boolean;
   /**
    * The icon of the item at `index`.
    * **Note:** `index` is a value in the `0 .. item_count - 1` range.
    */
-  'item_{index}/icon': Texture2D | null;
+  [key: `item_${number}/icon`]: Texture2D | null;
   /**
    * The ID of the item at `index`.
    * **Note:** `index` is a value in the `0 .. item_count - 1` range.
    */
-  'item_{index}/id': int;
+  [key: `item_${number}/id`]: int;
   /**
    * If `true`, the item at `index` is in an indeterminate state.
    * **Note:** `index` is a value in the `0 .. item_count - 1` range.
    */
-  'item_{index}/indeterminate': boolean;
+  [key: `item_${number}/indeterminate`]: boolean;
   /**
    * If `true`, the item at `index` is a separator.
    * **Note:** `index` is a value in the `0 .. item_count - 1` range.
    */
-  'item_{index}/separator': boolean;
+  [key: `item_${number}/separator`]: boolean;
   /**
    * The text of the item at `index`.
    * **Note:** `index` is a value in the `0 .. item_count - 1` range.
    */
-  'item_{index}/text': string;
+  [key: `item_${number}/text`]: string;
   /**
    * If `true`, {@link MenuBar} will use native menu when supported.
    * **Note:** If {@link PopupMenu} is linked to {@link StatusIndicator}, {@link MenuBar}, or another {@link PopupMenu} item it can use native menu regardless of this property, use {@link is_native_menu} to check it.
@@ -340,7 +341,7 @@ declare class PopupMenu extends Popup {
    */
   set_item_disabled(index: int, disabled: boolean): void;
   /** Replaces the {@link Texture2D} icon of the item at the given `index`. */
-  set_item_icon(index: int, icon: Texture2D): void;
+  set_item_icon(index: int, icon: Texture2D | null): void;
   /**
    * Sets the maximum allowed width of the icon for the item at the given `index`. This limit is applied on top of the default size of the icon and on top of . The height is adjusted according to the icon's ratio.
    */
@@ -377,7 +378,7 @@ declare class PopupMenu extends Popup {
   /** Sets the max states of a multistate item. See {@link add_multistate_item} for details. */
   set_item_multistate_max(index: int, max_states: int): void;
   /** Sets a {@link Shortcut} for the item at the given `index`. */
-  set_item_shortcut(index: int, shortcut: Shortcut, global?: boolean): void;
+  set_item_shortcut(index: int, shortcut: Shortcut | null, global?: boolean): void;
   /** Disables the {@link Shortcut} of the item at the given `index`. */
   set_item_shortcut_disabled(index: int, disabled: boolean): void;
   /**
@@ -387,7 +388,7 @@ declare class PopupMenu extends Popup {
   /**
    * Sets the submenu of the item at the given `index`. The submenu is a {@link PopupMenu} node that would be shown when the item is clicked. It must either be a child of this {@link PopupMenu} or has no parent (in which case it will be automatically added as a child). If the `submenu` popup has another parent, this method will fail.
    */
-  set_item_submenu_node(index: int, submenu: PopupMenu): void;
+  set_item_submenu_node(index: int, submenu: PopupMenu | null): void;
   /** Sets the text of the item at the given `index`. */
   set_item_text(index: int, text: string | NodePath): void;
   /** Sets item's text base writing direction. */

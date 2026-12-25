@@ -3,6 +3,7 @@
 
 /** Binding modifier that applies directly on an interaction profile. */
 declare class OpenXRIPBindingModifier extends OpenXRBindingModifier {
+  private __is_OpenXRIPBindingModifier: true;
 }
 
 declare namespace OpenXRIPBindingModifier {

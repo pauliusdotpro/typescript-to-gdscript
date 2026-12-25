@@ -3,6 +3,7 @@
 
 /** Settings for a single tile in a {@link TileSet}. */
 declare class TileData extends GodotObject {
+  private __is_TileData: true;
   /** If `true`, the tile will have its texture flipped horizontally. */
   flip_h: boolean;
   /** If `true`, the tile will have its texture flipped vertically. */
@@ -136,13 +137,13 @@ declare class TileData extends GodotObject {
   /** Sets the tile's custom data value for the TileSet custom data layer with index `layer_id`. */
   set_custom_data_by_layer_id(layer_id: int, value: unknown): void;
   /** Sets the navigation polygon for the TileSet navigation layer with index `layer_id`. */
-  set_navigation_polygon(layer_id: int, navigation_polygon: NavigationPolygon): void;
+  set_navigation_polygon(layer_id: int, navigation_polygon: NavigationPolygon | null): void;
   /** Sets the occluder for the TileSet occlusion layer with index `layer_id`. */
-  set_occluder(layer_id: int, occluder_polygon: OccluderPolygon2D): void;
+  set_occluder(layer_id: int, occluder_polygon: OccluderPolygon2D | null): void;
   /**
    * Sets the occluder for polygon with index `polygon_index` in the TileSet occlusion layer with index `layer_id`.
    */
-  set_occluder_polygon(layer_id: int, polygon_index: int, polygon: OccluderPolygon2D): void;
+  set_occluder_polygon(layer_id: int, polygon_index: int, polygon: OccluderPolygon2D | null): void;
   /** Sets the occluder polygon count in the TileSet occlusion layer with index `layer_id`. */
   set_occluder_polygons_count(layer_id: int, polygons_count: int): void;
   /**

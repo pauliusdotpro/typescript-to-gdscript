@@ -3,6 +3,7 @@
 
 /** Draws a stereo correct visibility mask. */
 declare class OpenXRVisibilityMask extends VisualInstance3D {
+  private __is_OpenXRVisibilityMask: true;
 }
 
 declare namespace OpenXRVisibilityMask {

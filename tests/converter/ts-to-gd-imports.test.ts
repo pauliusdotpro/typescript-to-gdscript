@@ -13,7 +13,7 @@
  * appear in nearly every fixture.
  */
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import {
   mkdirSync,
   realpathSync,
@@ -24,7 +24,7 @@ import {
 import { dirname, join, resolve } from 'path';
 import { tmpdir } from 'os';
 import { randomBytes } from 'crypto';
-import ts from 'typescript';
+import * as ts from '../../src/typescript/index.ts';
 import { fileURLToPath } from 'url';
 import { convertTsToGd } from '../../src/converter/ts-to-gd/index.ts';
 import type { ConvertOptions } from '../../src/converter/ts-to-gd/index.ts';
@@ -490,5 +490,158 @@ describe('TS→GD imports — inner-class native enum access', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('TS→GD imports — plain modules', () => {
+  const MATH = 'export function half(n: int): int {\n  return n;\n}\n';
+  const errors = (result: ReturnType<typeof convertTsToGd>) =>
+    result.diagnostics.filter((d) => d.severity === 'error');
+
+  it('goes through a constant named after the file, unless that is taken', () => {
+    project.write('math.ts', MATH);
+    project.write('other/math.ts', 'export let n = 1;\n');
+    project.write(
+      'main.ts',
+      "import { half as h } from './math.ts';\n" +
+        "import { n } from './other/math.ts';\n" +
+        'export class Main extends Node {\n  a: int = h(n);\n  _Math2: int = 1;\n}\n',
+    );
+    const result = project.convert('main.ts');
+    expect(errors(result)).toEqual([]);
+    expect(normalize(result.code)).toBe(
+      normalize(
+        'class_name Main\nextends Node\n\n' +
+          'const _Math = preload("res://math.gd")\n' +
+          'const _Math3 = preload("res://other/math.gd")\n\n' +
+          'var a: int = _Math.half(_Math3.n)\nvar _Math2: int = 1\n',
+      ),
+    );
+  });
+
+  it('uses relative paths inside a library', () => {
+    project.write('helpers/math.ts', MATH);
+    project.write(
+      'nodes/main.ts',
+      "import * as M from '../helpers/math.ts';\nexport class Main extends Node {\n  a: int = M.half(1);\n}\n",
+    );
+    const { code } = project.convert('nodes/main.ts', { lib: true });
+    expect(code).toContain('const M = preload("../helpers/math.gd")');
+    expect(code).toContain('var a: int = M.half(1)');
+  });
+
+  it('reaches a module of a linked package', () => {
+    const packageRoot = resolve(project.dir, 'shared-package');
+    project.write('shared-package/src/math.ts', MATH);
+    mkdirSync(resolve(project.dir, 'app'), { recursive: true });
+    symlinkSync(
+      packageRoot,
+      resolve(project.dir, 'app/shared-link'),
+      process.platform === 'win32' ? 'junction' : 'dir',
+    );
+    project.write(
+      'app/src/main.ts',
+      "import { half } from '../shared-link/src/math.ts';\nexport class Main extends Node {\n  a: int = half(1);\n}\n",
+    );
+    const rootDir = realpathSync(packageRoot);
+    const { code, diagnostics } = project.convert('app/src/main.ts', {
+      tsDir: resolve(project.dir, 'app/src'),
+      gdDir: resolve(project.dir, 'app/scripts'),
+      projectRoot: resolve(project.dir, 'app'),
+      externalPackages: [
+        {
+          rootDir,
+          tsDir: resolve(rootDir, 'src'),
+          gdDir: resolve(rootDir, 'gd'),
+          mountName: 'shared',
+        },
+      ],
+    });
+    expect(code, JSON.stringify(diagnostics)).toContain(
+      'const _Math = preload("res://tstogd_modules/shared/gd/math.gd")',
+    );
+  });
+
+  it('errors on a module used as a value, and outside tsDir', () => {
+    project.write('math.ts', MATH);
+    project.write(
+      'src/main.ts',
+      "import * as M from '../math.ts';\nexport class Main extends Node {\n  a = M;\n  b = M['half'];\n}\n",
+    );
+    const result = project.convert('src/main.ts', {
+      tsDir: resolve(project.dir, 'src'),
+    });
+    expect(errors(result).map((d) => [d.line, d.message])).toEqual([
+      [1, expect.stringContaining('is outside tsDir')],
+      [3, expect.stringContaining('`M` is a module')],
+      [4, expect.stringContaining('`M` is a module')],
+    ]);
+  });
+
+  it('errors on a member named like the constant of an import', () => {
+    project.write('math.ts', 'export enum Mode {\n  A,\n}\n');
+    project.write(
+      'main.ts',
+      "import { Mode } from './math.ts';\nexport class Main extends Node {\n  Mode: int = 1;\n}\n",
+    );
+    expect(errors(project.convert('main.ts'))[0]?.message).toContain(
+      'conflicts with an imported',
+    );
+  });
+
+  it('follows a file that only re-exports to the declaring script', () => {
+    project.write('modes.ts', 'export enum Mode { A, B }\n');
+    project.write(
+      'unit.ts',
+      'export namespace Unit { export enum Kind { X } }\n' +
+        'export class Unit extends Node {}\n',
+    );
+    project.write('anon.ts', 'export class _Anon extends Node {}\n');
+    project.write(
+      'all.ts',
+      "export * from './modes.ts';\n" +
+        "export * as Modes from './modes.ts';\n" +
+        "export { Unit, Unit as Soldier } from './unit.ts';\n" +
+        "export * from './anon.ts';\n",
+    );
+    project.write(
+      'main.ts',
+      "import * as All from './all.ts';\n" +
+        "import { Modes, Soldier } from './all.ts';\n" +
+        'export class Main extends Node {\n' +
+        '  a: All.Mode = All.Mode.A;\n' +
+        '  b: Modes.Mode = Modes.Mode.B;\n' +
+        '  c: All.Unit.Kind = All.Unit.Kind.X;\n' +
+        '  d: All.Soldier | null = new All.Unit();\n' +
+        '  e: Soldier | null = null;\n' +
+        '  f: All._Anon = new All._Anon();\n}\n',
+    );
+    const result = project.convert('main.ts');
+    expect(errors(result)).toEqual([]);
+    expect(normalize(result.code)).toBe(
+      normalize(
+        'class_name Main\nextends Node\n\n' +
+          'const Soldier = preload("res://unit.gd")\n' +
+          'const _Modes = preload("res://modes.gd")\n' +
+          'const _Anon = preload("res://anon.gd")\n\n' +
+          'var a: _Modes.Mode = _Modes.Mode.A\n' +
+          'var b: _Modes.Mode = _Modes.Mode.B\n' +
+          'var c: Unit.Kind = Unit.Kind.X\n' +
+          'var d: Unit = Unit.new()\n' +
+          'var e: Soldier = null\n' +
+          'var f: _Anon = _Anon.new()\n',
+      ),
+    );
+  });
+
+  it('erases a renamed type, module or not', () => {
+    project.write('types.ts', 'export interface Shape {\n  size: int;\n}\n');
+    project.write(
+      'main.ts',
+      "import { Shape as S } from './types.ts';\nexport class Main extends Node {\n  s: S | null = null;\n}\n",
+    );
+    const result = project.convert('main.ts');
+    expect(errors(result)).toEqual([]);
+    expect(result.code).not.toContain('preload');
   });
 });

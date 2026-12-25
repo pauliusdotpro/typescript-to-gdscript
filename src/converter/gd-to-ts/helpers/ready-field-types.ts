@@ -4,7 +4,7 @@
  * that add `!` and infer types from `_ready()` assignments.
  */
 
-import ts from 'typescript';
+import * as ts from '../../../typescript/index.ts';
 import type { GodotClassRegistry } from '../../../typings/godot-registry.ts';
 import type { SourceFix } from '../ts-helpers.ts';
 import { findNodeAt } from './explicit-convert.ts';
@@ -62,15 +62,21 @@ export function findReadyAssignment(
       result = node.right;
       return;
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   }
   visit(readyMethod.body);
   return result;
 }
 
+/** True for what `typeof` takes in a type: `get_rect().size` is no name. */
+function isDottedName(expr: ts.Expression): boolean {
+  if (ts.isPropertyAccessExpression(expr)) return isDottedName(expr.expression);
+  return ts.isIdentifier(expr) || expr.kind === ts.SyntaxKind.ThisKeyword;
+}
+
 /**
  * Infer a type annotation text from an expression.
- * Uses `typeof <text>` for identifiers and property accesses, otherwise
+ * Uses `typeof <text>` for names (`foo`, `this.foo.bar`), otherwise
  * falls back to the TS type checker's string representation.
  */
 export function inferTypeFromExpression(
@@ -78,7 +84,7 @@ export function inferTypeFromExpression(
   checker: ts.TypeChecker,
   sourceFile: ts.SourceFile,
 ): string {
-  if (ts.isIdentifier(expr) || ts.isPropertyAccessExpression(expr)) {
+  if (isDottedName(expr)) {
     return `typeof ${expr.getText(sourceFile)}`;
   }
   // Fall back to the TS checker for literals / calls / new expressions.
@@ -138,6 +144,22 @@ function isEnumLikeType(
   return !!(type.flags & ts.TypeFlags.EnumLike);
 }
 
+/** True for a field with `@exports` or one of the `@export_*` that show it. */
+export function isExportedField(field: ts.PropertyDeclaration): boolean {
+  return (ts.getDecorators(field) ?? []).some((decorator) => {
+    const { expression } = decorator;
+    const name = ts.isCallExpression(expression)
+      ? expression.expression
+      : expression;
+    return (
+      ts.isIdentifier(name) &&
+      /^export(s$|_)/.test(name.text) &&
+      // These open a section in the inspector, or only store the value.
+      !/^export_(category|group|subgroup|storage)$/.test(name.text)
+    );
+  });
+}
+
 /**
  * Collect TS7008/TS2564 errors on class properties that are assigned in
  * `_ready()` and produce fixes:
@@ -151,16 +173,16 @@ export function collectReadyFieldTypeFixes(
   program: ts.Program,
   filePaths: Set<string>,
   registry: GodotClassRegistry | undefined,
-  unsafeUseAny: boolean,
+  _unsafeUseAny: boolean,
 ): Map<string, SourceFix[]> {
   const fixesByFile = new Map<string, SourceFix[]>();
-  const checker = program.getTypeChecker();
+  const checker = ts.getTypeChecker(program);
 
-  for (const sourceFile of program.getSourceFiles()) {
+  for (const sourceFile of ts.getCodeFiles(program)) {
     const fileName = sourceFile.fileName;
     if (!filePaths.has(fileName)) continue;
 
-    const diagnostics = program.getSemanticDiagnostics(sourceFile);
+    const diagnostics = program.getSemanticDiagnostics(sourceFile.fileName);
     const fixedRanges: Array<{ start: number; end: number }> = [];
 
     function overlapsExisting(start: number, end: number): boolean {
@@ -174,10 +196,9 @@ export function collectReadyFieldTypeFixes(
 
     for (const diag of diagnostics) {
       if (!TS_CLASS_READY_ERROR_CODES.has(diag.code)) continue;
-      if (diag.start === undefined || diag.length === undefined) continue;
 
       // Find the PropertyDeclaration at the diagnostic position
-      const node = findNodeAt(sourceFile, diag.start, diag.length);
+      const node = findNodeAt(sourceFile, diag.pos, diag.end - diag.pos);
       if (!node) continue;
 
       let propDecl: ts.PropertyDeclaration | undefined;
@@ -197,7 +218,7 @@ export function collectReadyFieldTypeFixes(
 
       // Already has a `!` (definite-assignment assertion) or a `?` (optional)
       // -- skip in either case.
-      if (propDecl.exclamationToken || propDecl.questionToken) continue;
+      if (propDecl.postfixToken) continue;
 
       const cls = findEnclosingClass(propDecl);
       if (!cls) continue;
@@ -206,13 +227,14 @@ export function collectReadyFieldTypeFixes(
       let insertText: string;
       if (diag.code === 2564) {
         // Property has a type but no initializer.
-        //  - Assigned in _ready  -> `!` (definite-assignment assertion)
+        //  - Assigned in _ready, or an `@export`, which the editor sets
+        //    -> `!` (definite-assignment assertion)
         //  - GDScript primitive / value type / enum -> `!` (non-null runtime default)
         //  - Otherwise -> skip (the nullable helper handles non-primitive
         //    unassigned fields by rewriting them to `field: T | null = null`;
         //    any that remain here lack a type the nullable helper recognized
         //    as reference, so we can't make a safe decision).
-        if (rhs) {
+        if (rhs || isExportedField(propDecl)) {
           insertText = '!';
         } else {
           const declaredType = propDecl.type

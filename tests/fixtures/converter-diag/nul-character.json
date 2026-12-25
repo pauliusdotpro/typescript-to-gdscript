@@ -1,0 +1,6 @@
+[
+  { "message": "A GDScript string cannot hold a NUL character", "severity": "error", "line": 3, "column": 11 },
+  { "message": "A GDScript string cannot hold a NUL character", "severity": "error", "line": 3, "column": 19 },
+  { "message": "A GDScript string cannot hold a NUL character", "severity": "error", "line": 3, "column": 27 },
+  { "message": "A GDScript string cannot hold a NUL character", "severity": "error", "line": 3, "column": 37 }
+]

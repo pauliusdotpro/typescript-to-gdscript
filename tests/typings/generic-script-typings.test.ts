@@ -7,12 +7,12 @@
  * entry it is in into `any`.
  */
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import { mkdirSync, rmSync, writeFileSync } from 'fs';
 import { basename, join } from 'path';
 import { tmpdir } from 'os';
 import { randomBytes } from 'crypto';
-import ts from 'typescript';
+import * as ts from '../../src/typescript/index.ts';
 import {
   generateFileTypings,
   generateTypings,
@@ -88,17 +88,17 @@ function generate(
     tsConfigPath: options.tsConfigPath,
   });
   const diagnostics: string[] = [];
-  for (const sf of program.getSourceFiles()) {
+  for (const sf of ts.getCodeFiles(program)) {
     if (!sf.fileName.includes(basename(root))) continue;
     for (const d of [
-      ...program.getSyntacticDiagnostics(sf),
-      ...program.getSemanticDiagnostics(sf),
+      ...program.getSyntacticDiagnostics(sf.fileName),
+      ...program.getSemanticDiagnostics(sf.fileName),
     ]) {
       if (NOISE_CODES.has(d.code)) continue;
-      const line = sf.getLineAndCharacterOfPosition(d.start ?? 0).line + 1;
+      const line = sf.getLineAndCharacterOfPosition(d.pos).line + 1;
       diagnostics.push(
         `${basename(sf.fileName)}:${line} TS${d.code} ` +
-          ts.flattenDiagnosticMessageText(d.messageText, '\n'),
+          ts.flattenDiagnosticMessage(d, '\n'),
       );
     }
   }
@@ -365,7 +365,7 @@ export class Holder<T> extends Node {
     expect(diagnostics).toEqual([]);
     const result = convertTsToGd({
       filePath: join(root, 'user.ts'),
-      source: file,
+      rootDir: root,
       program,
     });
     expect(result.diagnostics).toEqual([]);
@@ -414,7 +414,7 @@ describe('Typings: type parameter named like an engine type', () => {
     expect(diagnostics).toEqual([]);
     const result = convertTsToGd({
       filePath: join(root, 'registry.ts'),
-      source: file,
+      rootDir: root,
       program,
     });
     expect(result.diagnostics).toEqual([]);
@@ -471,7 +471,7 @@ describe('a class with a namespace', () => {
       const file = program.getSourceFile(join(root, 'squad.ts'))!;
       const { code } = convertTsToGd({
         filePath: file.fileName,
-        source: file,
+        rootDir: root,
         program,
       });
       expect(code).toContain('var mode: Unit.Mode = Unit.Mode.BUSY');

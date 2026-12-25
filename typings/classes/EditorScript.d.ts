@@ -3,6 +3,7 @@
 
 /** Base script that can be used to add extension functions to the editor. */
 declare class EditorScript extends RefCounted {
+  private __is_EditorScript: true;
   /** This method is executed by the Editor when **File > Run** is used. */
   _run(): void;
   /**

@@ -3,6 +3,7 @@
 
 /** A floating-point scalar operator to be used within the visual shader graph. */
 declare class VisualShaderNodeFloatOp extends VisualShaderNode {
+  private __is_VisualShaderNodeFloatOp: true;
   /** An operator to be applied to the inputs. */
   operator: VisualShaderNodeFloatOp.Operator;
   set_operator(value: VisualShaderNodeFloatOp.Operator): void;

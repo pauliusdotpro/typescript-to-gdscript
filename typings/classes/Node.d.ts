@@ -3,6 +3,7 @@
 
 /** Base class for all scene objects. */
 declare class Node extends GodotObject {
+  private __is_Node: true;
   /**
    * Defines if any text should automatically change to its translated version depending on the current locale (for nodes such as {@link Label}, {@link RichTextLabel}, {@link Window}, etc.). Also decides if the node's strings should be parsed for translation template generation.
    * **Note:** For the root node, auto translate mode can also be set via {@link ProjectSettings.internationalization/rendering/root_node_auto_translate}.
@@ -258,7 +259,7 @@ declare class Node extends GodotObject {
    * **Note:** For nodes with a {@link Script} attached, if {@link Object._init} has been defined with required parameters, the duplicated node will not have a {@link Script}.
    * **Note:** By default, this method will duplicate only properties marked for serialization (i.e. using {@link @GlobalScope.PROPERTY_USAGE_STORAGE}, or in GDScript, ). If you want to duplicate all properties, use {@link DUPLICATE_INTERNAL_STATE}.
    */
-  duplicate(flags?: int): Node | null;
+  duplicate(flags?: int): this;
   /**
    * Finds the first descendant of this node whose {@link name} matches `pattern`, returning `null` if no match is found. The matching is done against node names, *not* their paths, through {@link String.match}. As such, it is case-sensitive, `"*"` matches zero or more characters, and `"?"` matches any single character.
    * If `recursive` is `false`, only this node's direct children are checked. Nodes are checked in tree order, so this node's first direct child is checked first, then its own direct children, etc., before moving to the second direct child, and so on. Internal children are also included in the search (see `internal` parameter in {@link add_child}).

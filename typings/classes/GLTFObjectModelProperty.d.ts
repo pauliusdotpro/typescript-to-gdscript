@@ -3,6 +3,7 @@
 
 /** Describes how to access a property as defined in the glTF object model. */
 declare class GLTFObjectModelProperty extends RefCounted {
+  private __is_GLTFObjectModelProperty: true;
   /**
    * If set, this {@link Expression} will be used to convert the property value from the glTF object model to the value expected by the Godot property. This is useful when the glTF object model uses a different unit system, or when the data needs to be transformed in some way. If `null`, the value will be copied as-is.
    */

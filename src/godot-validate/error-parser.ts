@@ -71,7 +71,7 @@ export function collectDeclaredClassNames(
     } catch {
       continue;
     }
-    for (const m of source.matchAll(/^class_name[ 	]+(\w+)/gm)) {
+    for (const m of source.matchAll(/^class_name[ \t]+(\w+)/gm)) {
       names.add(m[1]!);
     }
   }
@@ -114,6 +114,9 @@ export function collectDeclaredClassNamesUnder(gdDir: string): Set<string> {
  * Godot's index lagging rather than a real error. Narrow by
  * construction: a not-found for a name nothing declares still
  * surfaces.
+ *
+ * Callers that may touch the project update the index instead
+ * (`class-index.ts`) and only need this for what that leaves over.
  */
 export function isUnindexedOwnClassFalsePositive(
   error: GodotRawError,
@@ -123,10 +126,17 @@ export function isUnindexedOwnClassFalsePositive(
   return [
     /Identifier not found: (\w+)/,
     /Identifier "(\w+)" not declared/,
+    /Could not find (?:type|base class) "(\w+)"/,
+    /Could not parse global class "(\w+)"/,
   ].some((re) => {
     const name = error.message.match(re)?.[1];
     return name !== undefined && declaredClassNames.has(name);
   });
+}
+
+/** Reported for a script because a script it uses doesn't compile. */
+export function isDependencyError(error: GodotRawError): boolean {
+  return error.message === 'Failed to compile depended scripts.';
 }
 
 /**
@@ -134,52 +144,27 @@ export function isUnindexedOwnClassFalsePositive(
  * tmp copy of a GD file while the original still exists in the project.
  * Godot reports: 'Class "Foo" hides a global script class.'
  *
- * Suppresses when the file is EITHER:
- *   - outside `projectRoot` (a temp copy on a different path, e.g. a
- *     CLI scratch dir under `os.tmpdir()`), OR
- *   - inside `cacheDir` (the `<cacheDir>/gd-output/…` mirror). The
- *     cache dir may live under the project tree when the user
- *     configures it there, so the outside-project check alone doesn't
- *     catch it.
- *
- * `cacheDir` is resolved upfront by the caller from the project's
- * `tstogd.json` — we don't walk the filesystem per-error.
- *
- * Any remaining match is a real conflict between two first-class files
- * inside the project and must surface to the user.
+ * Suppresses it for a file outside `projectRoot`, such as the language
+ * server's copy in the temp folder. Any remaining match is a real conflict
+ * between two files of the project and must surface to the user.
  */
 export function isDuplicateClassFalsePositive(
   error: GodotRawError,
   projectRoot: string,
-  cacheDir?: string,
 ): boolean {
   if (!/^Class ".*" hides a global script class/.test(error.message))
     return false;
-  return isUnderScratchDir(error.file, projectRoot, cacheDir);
+  return isOutsideProject(error.file, projectRoot);
 }
 
-/**
- * True when `filePath` lives outside `projectRoot` (a temp dir) OR
- * inside `cacheDir` (the ProjectCache's gd-output mirror). Shared by
- * the parsed-error filter and the unparsed-output fallback so both
- * paths agree on what counts as a throwaway mirror.
- */
-export function isUnderScratchDir(
+export function isOutsideProject(
   filePath: string,
   projectRoot: string,
-  cacheDir?: string,
 ): boolean {
-  // Outside-project check. On Windows, `relative()` returns an
-  // absolute path when the two paths are on different drives.
+  // On Windows, `relative()` returns an absolute path when the two paths are
+  // on different drives.
   const relProj = relative(projectRoot, filePath);
-  if (relProj.startsWith('..') || isAbsolute(relProj)) return true;
-  // Inside the configured cache dir (if any).
-  if (cacheDir) {
-    const relCache = relative(cacheDir, filePath);
-    if (relCache === '') return true;
-    if (!relCache.startsWith('..') && !isAbsolute(relCache)) return true;
-  }
-  return false;
+  return relProj.startsWith('..') || isAbsolute(relProj);
 }
 
 // ─── Error Parsing ───────────────────────────────────────────
@@ -287,4 +272,18 @@ export function parseGodotErrors(
   }
 
   return errors;
+}
+
+/**
+ * `res://` paths of the scripts Godot reports as not loaded. Each should
+ * come with an error `parseGodotErrors` understands; one that doesn't must
+ * not pass for a script without errors.
+ */
+export function parseFailedScripts(output: string): string[] {
+  return [
+    ...output.matchAll(/^\s*ERROR: Failed to load script "(res:\/\/[^"]+)"/gm),
+    ...output.matchAll(
+      /^\s*ERROR: Failed loading resource: (res:\/\/.+?)\.\r?$/gm,
+    ),
+  ].map((m) => m[1]!);
 }

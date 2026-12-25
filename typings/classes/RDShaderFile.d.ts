@@ -5,6 +5,7 @@
  * Compiled shader file in SPIR-V form (used by {@link RenderingDevice}). Not to be confused with Godot's own {@link Shader}.
  */
 declare class RDShaderFile extends Resource {
+  private __is_RDShaderFile: true;
   /**
    * The base compilation error message, which indicates errors not related to a specific shader stage if non-empty. If empty, shader compilation is not necessarily successful (check {@link RDShaderSPIRV}'s error message members).
    */
@@ -17,7 +18,7 @@ declare class RDShaderFile extends Resource {
   /** Returns the list of compiled versions for this shader. */
   get_version_list(): Array<string>;
   /** Sets the SPIR-V `bytecode` that will be compiled for the specified `version`. */
-  set_bytecode(bytecode: RDShaderSPIRV, version?: string): void;
+  set_bytecode(bytecode: RDShaderSPIRV | null, version?: string): void;
 }
 
 declare namespace RDShaderFile {

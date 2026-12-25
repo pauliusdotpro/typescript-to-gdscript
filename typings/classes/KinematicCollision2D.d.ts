@@ -3,6 +3,7 @@
 
 /** Holds collision data from the movement of a {@link PhysicsBody2D}. */
 declare class KinematicCollision2D extends RefCounted {
+  private __is_KinematicCollision2D: true;
   /**
    * Returns the collision angle according to `up_direction`, which is {@link Vector2.UP} by default. This value is always positive.
    */

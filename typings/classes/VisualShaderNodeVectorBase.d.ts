@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** A base type for the nodes that perform vector operations within the visual shader graph. */
-declare class VisualShaderNodeVectorBase extends VisualShaderNode {
+declare abstract class VisualShaderNodeVectorBase extends VisualShaderNode {
+  private __is_VisualShaderNodeVectorBase: true;
   /** A vector type that this operation is performed on. */
   op_type: VisualShaderNodeVectorBase.OpType;
   set_op_type(value: VisualShaderNodeVectorBase.OpType): void;

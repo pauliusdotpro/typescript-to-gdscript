@@ -1,4 +1,4 @@
-import { SourceMapper, type Mapping } from '../../sourcemap/index.ts';
+import { SourceMapper } from '../../sourcemap/index.ts';
 
 /**
  * GDScript code emitter with source map support.
@@ -105,6 +105,16 @@ export class GDScriptEmitter {
     return `\0block:${id}\0`;
   }
 
+  /**
+   * Give up the blocks reserved in a text that is not going to be written,
+   * because something around it was reported and replaced.
+   */
+  discardBlocks(text: string): void {
+    for (const [, id] of text.matchAll(new RegExp(BLOCK_MARKER, 'g'))) {
+      this.blocks.delete(Number(id));
+    }
+  }
+
   /** Write text followed by a newline, with mapping at column 0 (line start). */
   writeLine(text: string, originalLine: number, originalColumn: number): void {
     const indent = this.indentStr.repeat(this.indentLevel);
@@ -146,6 +156,14 @@ export class GDScriptEmitter {
     this.write('\n');
   }
 
+  /** Add text to the end of the line written last. */
+  appendToLastLine(text: string): void {
+    if (this.output.at(-1) !== '\n') return this.write(text);
+    this.output.pop();
+    this.currentLine--;
+    this.write(text + '\n');
+  }
+
   /** Write an empty line */
   writeEmptyLine(): void {
     this.write('\n');
@@ -159,12 +177,6 @@ export class GDScriptEmitter {
   /** Get indentation string for a given level */
   getIndentStr(level?: number): string {
     return this.indentStr.repeat(level ?? this.indentLevel);
-  }
-
-  /** Write current indentation */
-  writeIndent(): void {
-    const indent = this.indentStr.repeat(this.indentLevel);
-    this.write(indent);
   }
 
   /**

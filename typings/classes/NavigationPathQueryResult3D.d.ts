@@ -3,20 +3,24 @@
 
 /** Represents the result of a 3D pathfinding query. */
 declare class NavigationPathQueryResult3D extends RefCounted {
+  private __is_NavigationPathQueryResult3D: true;
   /**
    * The resulting path array from the navigation query. All path array positions are in global coordinates. Without customized query parameters this is the same path as returned by {@link NavigationServer3D.map_get_path}.
    */
-  path: PackedVector3Array;
+  get path(): PackedVector3Array;
+  set path(value: PackedVector3Array | Array<Vector3>);
   /** Returns the length of the path. */
   path_length: float;
   /**
    * The `ObjectID`s of the {@link Object}s which manage the regions and links each point of the path goes through.
    */
-  path_owner_ids: PackedInt64Array;
+  get path_owner_ids(): PackedInt64Array;
+  set path_owner_ids(value: PackedInt64Array | Array<int>);
   /** The {@link RID}s of the regions and links that each point of the path goes through. */
   path_rids: Array<RID>;
   /** The type of navigation primitive (region or link) that each point of the path goes through. */
-  path_types: PackedInt32Array;
+  get path_types(): PackedInt32Array;
+  set path_types(value: PackedInt32Array | Array<int>);
   set_path(value: PackedVector3Array | Array<unknown>): void;
   get_path(): PackedVector3Array;
   set_path_length(value: float): void;

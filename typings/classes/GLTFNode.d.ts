@@ -3,6 +3,7 @@
 
 /** glTF node class. */
 declare class GLTFNode extends Resource {
+  private __is_GLTFNode: true;
   /**
    * If this glTF node is a camera, the index of the {@link GLTFCamera} in the {@link GLTFState} that describes the camera's properties. If `-1`, this node is not a camera.
    */
@@ -10,7 +11,8 @@ declare class GLTFNode extends Resource {
   /**
    * The indices of the child nodes in the {@link GLTFState}. If this glTF node has no children, this will be an empty array.
    */
-  children: PackedInt32Array;
+  get children(): PackedInt32Array;
+  set children(value: PackedInt32Array | Array<int>);
   /**
    * How deep into the node hierarchy this node is. A root node will have a height of 0, its children will have a height of 1, and so on. If -1, the height has not been calculated.
    */

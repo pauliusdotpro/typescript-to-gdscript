@@ -3,6 +3,7 @@
 
 /** Class representing a spherical {@link PrimitiveMesh}. */
 declare class SphereMesh extends PrimitiveMesh {
+  private __is_SphereMesh: true;
   /** Full height of the sphere. */
   height: float;
   /**

@@ -3,6 +3,7 @@
 
 /** Importer for the `.fbx` scene file format. */
 declare class EditorSceneFormatImporterFBX2GLTF extends EditorSceneFormatImporter {
+  private __is_EditorSceneFormatImporterFBX2GLTF: true;
 }
 
 declare namespace EditorSceneFormatImporterFBX2GLTF {

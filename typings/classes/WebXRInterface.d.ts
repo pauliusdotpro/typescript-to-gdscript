@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** XR interface using WebXR. */
-declare class WebXRInterface extends XRInterface {
+declare abstract class WebXRInterface extends XRInterface {
+  private __is_WebXRInterface: true;
   /**
    * If `true`, the WebXR Layers API won't be used even when the browser supports it.
    * Godot falls back to this mode automatically when the browser doesn't support WebXR Layers and the polyfill isn't in use.

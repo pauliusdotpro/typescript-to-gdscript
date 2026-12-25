@@ -3,6 +3,7 @@
 
 /** Pipeline rasterization state (used by {@link RenderingDevice}). */
 declare class RDPipelineRasterizationState extends RefCounted {
+  private __is_RDPipelineRasterizationState: true;
   /**
    * The cull mode to use when drawing polygons, which determines whether front faces or backfaces are hidden.
    */

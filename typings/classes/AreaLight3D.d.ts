@@ -3,6 +3,7 @@
 
 /** An area light, such as a neon light tube or a screen. */
 declare class AreaLight3D extends Light3D {
+  private __is_AreaLight3D: true;
   /**
    * Controls the distance attenuation function for this area light.
    * A value of `0.0` will maintain a constant brightness through most of the range, but will smoothly attenuate the light at the edge of the range. Use a value of `2.0` for physically accurate lights as it results in the proper inverse square attenuation.

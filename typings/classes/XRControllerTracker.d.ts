@@ -3,6 +3,7 @@
 
 /** A tracked controller. */
 declare class XRControllerTracker extends XRPositionalTracker {
+  private __is_XRControllerTracker: true;
   type: XRServer.TrackerType;
 }
 

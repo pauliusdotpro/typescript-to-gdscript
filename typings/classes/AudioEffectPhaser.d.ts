@@ -6,6 +6,7 @@
  * Creates several notch and peak filters that sweep across the spectrum.
  */
 declare class AudioEffectPhaser extends AudioEffect {
+  private __is_AudioEffectPhaser: true;
   /** Intensity of the effect. Value can range from 0.1 to 4.0. */
   depth: float;
   /**

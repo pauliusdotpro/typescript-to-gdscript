@@ -3,6 +3,7 @@
 
 /** An automatically scalable {@link Texture2D} based on an SVG image. */
 declare class DPITexture extends Texture2D {
+  private __is_DPITexture: true;
   /** Texture scale. `1.0` is the original SVG size. Higher values result in a larger image. */
   base_scale: float;
   /** If set, remaps texture colors according to {@link Color}-{@link Color} map. */

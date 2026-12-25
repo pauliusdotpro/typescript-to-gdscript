@@ -3,6 +3,7 @@
 
 /** Workspace related language server functionality. */
 declare class GDScriptWorkspace extends RefCounted {
+  private __is_GDScriptWorkspace: true;
   apply_new_signal(obj: GodotObject, function_: string | NodePath, args: PackedStringArray | Array<unknown>): void;
   didDeleteFiles(params: Dictionary): void;
   /** Returns the interface of the script in a machine-readable format. */

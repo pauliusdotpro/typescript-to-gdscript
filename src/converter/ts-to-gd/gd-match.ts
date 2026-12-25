@@ -6,9 +6,13 @@
  * this is the one `gd.*` helper that carries a whole statement form
  * rather than rewriting a single expression.
  */
-import ts from 'typescript';
+import * as ts from '../../typescript/index.ts';
+import { resolvedDeclarations } from '../common/gd-names.ts';
+import { emitPropertyKey } from './dictionary-keys.ts';
 import { withoutOuterWrappers } from './operator-tokens.ts';
+import { getEnclosingClass, isShadowedByLocal } from './own-class-ref.ts';
 import type { TransformerDelegate } from './transformer-types.ts';
+import { isLocalRenamed, localName } from './accessor-field.ts';
 
 // ---- gd.match() -> match ----
 
@@ -80,8 +84,7 @@ function emitGdMatchCase(t: TransformerDelegate, element: ts.Expression): void {
 
   const parts = readGdMatchCase(t, obj);
   const bindings =
-    arrow &&
-    new Set(arrow.parameters.map((p) => p.name.getText(t.ctx.sourceFile)));
+    arrow && new Set(arrow.parameters.map((p) => p.name.getText()));
   const patterns = emitCasePatterns(t, parts, bindings);
   if (patterns === null) {
     t.addDiagnostic(obj, 'error', CASE_PATTERN_ERROR);
@@ -102,7 +105,7 @@ function readGdMatchCase(
 ): GdMatchCase {
   const parts: GdMatchCase = {};
   for (const prop of obj.properties) {
-    const name = prop.name?.getText(t.ctx.sourceFile);
+    const name = ts.getNameOfDeclaration(prop)?.getText();
     if (ts.isMethodDeclaration(prop) && name === 'do') {
       parts.doMember = prop;
       parts.body = prop.body;
@@ -188,7 +191,7 @@ export function emitMatchPatternExpr(
 
   // Binding variable: becomes `var name`
   if (bindings && ts.isIdentifier(node) && bindings.has(node.text)) {
-    return `var ${node.text}`;
+    return `var ${localName(t, node)}`;
   }
 
   // Array literal -> array pattern
@@ -216,9 +219,7 @@ export function emitMatchPatternExpr(
         continue;
       }
       if (ts.isPropertyAssignment(prop)) {
-        const key = ts.isStringLiteral(prop.name)
-          ? t.emitStringLiteral(prop.name)
-          : `"${t.escapeGdString(prop.name.getText(t.ctx.sourceFile))}"`;
+        const key = emitPropertyKey(t, prop.name, node);
         const val = emitMatchPatternExpr(
           t,
           prop.initializer,
@@ -246,25 +247,59 @@ export function emitMatchPatternExpr(
     return `{${entries.join(', ')}}`;
   }
 
-  // Own-class member in pattern position. Godot accepts a bare
-  // identifier as a pattern unconditionally, but an attribute access
-  // (`self.X`, `MyClass.X`) only when it resolves to a CONSTANT. So a
-  // plain field has to shed its prefix, while enum members and
-  // consts — which are constant — keep theirs and stay shadow-proof.
-  if (ts.isPropertyAccessExpression(node)) {
-    let root: ts.Expression = node;
-    while (ts.isPropertyAccessExpression(root)) root = root.expression;
-    const isOwnClass =
-      root.kind === ts.SyntaxKind.ThisKeyword ||
-      (ts.isIdentifier(root) && root.text === t.currentClassName);
-    if (isOwnClass) {
-      const decl = t.ctx.checker
-        .getSymbolAtLocation(node)
-        ?.getDeclarations()?.[0];
-      if (decl && ts.isPropertyDeclaration(decl)) return node.name.text;
-    }
-  }
+  const field = emitOwnFieldPattern(t, node);
+  if (field !== null) return field;
 
   // Everything else: regular expression
   return t.emitExpression(node);
+}
+
+/**
+ * An own field in pattern position, or something reached through one. Godot
+ * takes a name there, or an attribute of a name (`cfg.limit`), but `self.x`
+ * and `MyClass.x` only when they are constants. So a field loses its prefix,
+ * while enum members and consts keep theirs. Without it a local, a parameter
+ * or a loop variable of the same name would be compared instead, and Godot
+ * accepts that too. Null for any other expression.
+ */
+function emitOwnFieldPattern(
+  t: TransformerDelegate,
+  node: ts.Expression,
+): string | null {
+  const names: string[] = [];
+  let access = withoutOuterWrappers(node);
+  while (ts.isPropertyAccessExpression(access)) {
+    const root = withoutOuterWrappers(access.expression);
+    names.unshift(access.name.text);
+    if (isOwnClassRoot(t, root)) break;
+    access = root;
+  }
+  if (!ts.isPropertyAccessExpression(access)) return null;
+  const isVariable = resolvedDeclarations(t.ctx.checker, access).some(
+    (d) => ts.isPropertyDeclaration(d) || ts.isAccessorDeclaration(d),
+  );
+  if (!isVariable) return null;
+
+  const field = names[0]!;
+  if (isShadowedByLocal(node, field) && !isLocalRenamed(t, node, field)) {
+    t.addDiagnostic(
+      node,
+      'error',
+      `\`${field}\` is a field, and also a local or a parameter in scope here. ` +
+        'A `match` pattern can only name a field without `self`, which would ' +
+        'be the local. Rename the local, or compare with `if`.',
+    );
+    return 'null';
+  }
+  return names.join('.');
+}
+
+/** `this`, or the name of the class the expression is in. */
+function isOwnClassRoot(t: TransformerDelegate, root: ts.Expression): boolean {
+  if (root.kind === ts.SyntaxKind.ThisKeyword) return true;
+  return (
+    ts.isIdentifier(root) &&
+    root.text === t.currentClassName &&
+    getEnclosingClass(root)?.name?.text === root.text
+  );
 }

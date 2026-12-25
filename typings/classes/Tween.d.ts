@@ -3,6 +3,7 @@
 
 /** Lightweight object used for general-purpose animation via script, using {@link Tweener}s. */
 declare class Tween extends RefCounted {
+  private __is_Tween: true;
   /**
    * Binds this {@link Tween} with the given `node`. {@link Tween}s are processed directly by the {@link SceneTree}, so they run independently of the animated nodes. When you bind a {@link Node} with the {@link Tween}, the {@link Tween} will halt the animation when the object is not inside tree and the {@link Tween} will be automatically killed when the bound object is freed. Also {@link TWEEN_PAUSE_BOUND} will make the pausing behavior dependent on the bound node.
    * For a shorter way to create and bind a {@link Tween}, you can use {@link Node.create_tween}.
@@ -143,7 +144,7 @@ declare class Tween extends RefCounted {
    */
   tween_property<T>(
   object: GodotObject,
-  property: string,
+  property: string | NodePath,
   final_val: T,
   duration: float,
   ): PropertyTweener;

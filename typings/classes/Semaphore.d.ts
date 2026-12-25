@@ -3,6 +3,7 @@
 
 /** A synchronization mechanism used to control access to a shared resource by {@link Thread}s. */
 declare class Semaphore extends RefCounted {
+  private __is_Semaphore: true;
   /** Lowers the {@link Semaphore}, allowing one thread in, or more if `count` is specified. */
   post(count?: int): void;
   /**

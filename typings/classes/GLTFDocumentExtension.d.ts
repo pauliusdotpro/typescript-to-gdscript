@@ -3,6 +3,7 @@
 
 /** {@link GLTFDocument} extension class. */
 declare class GLTFDocumentExtension extends Resource {
+  private __is_GLTFDocumentExtension: true;
   /**
    * Part of the export process. This method is run after {@link _export_preflight} and before {@link _export_post_convert}.
    * Runs when converting the data from a Godot scene node. This method can be used to process the Godot scene node data into a format that can be used by {@link _export_node}.

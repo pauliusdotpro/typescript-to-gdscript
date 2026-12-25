@@ -3,6 +3,7 @@
 
 /** Used by the editor to extend its functionality. */
 declare class EditorPlugin extends Node {
+  private __is_EditorPlugin: true;
   /**
    * This method is called when the editor is about to save the project, switch to another tab, etc. It asks the plugin to apply any pending state changes to ensure consistency.
    * This is used, for example, in shader editors to let the plugin know that it must apply the shader code being written by the user to the object.
@@ -138,7 +139,7 @@ declare class EditorPlugin extends Node {
    * `shortcut` is a shortcut that, when activated, will toggle the bottom panel's visibility. The shortcut object is only set when this control is added to the bottom panel.
    * **Note:** See the default editor bottom panel shortcuts in the Editor Settings for inspiration. By convention, they all use the `Alt` modifier.
    */
-  add_control_to_bottom_panel(control: Control, title: string | NodePath, shortcut?: Shortcut): Button;
+  add_control_to_bottom_panel(control: Control, title: string | NodePath, shortcut?: Shortcut | null): Button;
   /**
    * Adds a custom control to a container in the editor UI.
    * Please remember that you have to manage the visibility of your custom controls yourself (and likely hide it after adding it).
@@ -151,7 +152,7 @@ declare class EditorPlugin extends Node {
    * When your plugin is deactivated, make sure to remove your custom control with {@link remove_control_from_docks} and free it with {@link Node.queue_free}.
    * Optionally, you can specify a shortcut parameter. When pressed, this shortcut will open and focus the dock.
    */
-  add_control_to_dock(slot: EditorPlugin.DockSlot, control: Control, shortcut?: Shortcut): void;
+  add_control_to_dock(slot: EditorPlugin.DockSlot, control: Control, shortcut?: Shortcut | null): void;
   /**
    * Adds a custom type, which will appear in the list of nodes or resources.
    * When a given node or resource is selected, the base type will be instantiated (e.g. "Node3D", "Control", "Resource"), then the script will be loaded and set to this object.
@@ -293,7 +294,7 @@ declare class EditorPlugin extends Node {
   /** Removes a callback previously added by {@link add_undo_redo_inspector_hook_callback}. */
   remove_undo_redo_inspector_hook_callback(callable: Callable): void;
   /** Sets the tab icon for the given control in a dock slot. Setting to `null` removes the icon. */
-  set_dock_tab_icon(control: Control, icon: Texture2D): void;
+  set_dock_tab_icon(control: Control | null, icon: Texture2D | null): void;
   /**
    * Enables calling of {@link _forward_canvas_force_draw_over_viewport} for the 2D editor and {@link _forward_3d_force_draw_over_viewport} for the 3D editor when their viewports are updated. You need to call this method only once and it will work permanently for this plugin.
    */

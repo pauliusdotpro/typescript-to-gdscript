@@ -3,6 +3,7 @@
 
 /** Base class for custom {@link EditorExportPlatform} implementations (plugins). */
 declare class EditorExportPlatformExtension extends EditorExportPlatform {
+  private __is_EditorExportPlatformExtension: true;
   /**
    * Returns `true` if the specified `preset` is valid and can be exported. Use {@link set_config_error} and {@link set_config_missing_templates} to set error details.
    * Usual implementations call {@link _has_valid_export_configuration} and {@link _has_valid_project_configuration} to determine if exporting is possible.

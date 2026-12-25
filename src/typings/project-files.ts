@@ -17,7 +17,7 @@ export const ASSET_EXTENSION_MAP: Record<string, string> = {
   '.wav': 'AudioStream', '.ogg': 'AudioStream', '.mp3': 'AudioStream',
   // 3D models
   '.glb': 'PackedScene', '.gltf': 'PackedScene', '.obj': 'Resource',
-  '.fbx': 'PackedScene', '.dae': 'PackedScene',
+  '.fbx': 'PackedScene', '.dae': 'PackedScene', '.blend': 'PackedScene',
   // Fonts
   '.ttf': 'Font', '.otf': 'Font', '.woff': 'Font', '.woff2': 'Font',
   '.fnt': 'Font',

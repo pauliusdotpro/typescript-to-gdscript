@@ -6,6 +6,8 @@
  * 1. `export class` → `export declare class` (ambient declarations)
  * 2. `export const enum SyntaxType` → const object + type alias (erasableSyntaxOnly)
  * 3. `SyntaxType.Foo` in type positions → `typeof SyntaxType.Foo`
+ * 4. A grammar rule and its hidden supertype (`parameters`, `_parameters`) get
+ *    the same name: the supertype's union becomes `ParameterChildNode`
  */
 const fs = require('fs');
 
@@ -44,7 +46,14 @@ source = source.replace(
 // 3. Fix SyntaxType member access in type positions
 // e.g., `type: SyntaxType.ERROR` → `type: typeof SyntaxType.ERROR`
 // Also handles generic params like `UnnamedNode<SyntaxType.Foo>` and union members `| SyntaxType.Foo`
-source = source.replace(/(?<=[:|\<,]\s*)SyntaxType\./g, 'typeof SyntaxType.');
+source = source.replace(/(?<=[:|<,]\s*)SyntaxType\./g, 'typeof SyntaxType.');
+
+// 4. Rename the union of a supertype that shares its name with a node
+source = source.replace(/^export type (\w+)Node =/gm, (match, name) =>
+  source.includes(`export interface ${name}Node `)
+    ? `export type ${name.replace(/s$/, '')}ChildNode =`
+    : match,
+);
 
 fs.writeFileSync(filePath, source);
 console.log(`Fixed: ${filePath}`);

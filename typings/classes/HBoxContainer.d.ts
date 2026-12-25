@@ -3,6 +3,7 @@
 
 /** A container that arranges its child controls horizontally. */
 declare class HBoxContainer extends BoxContainer {
+  private __is_HBoxContainer: true;
 }
 
 declare namespace HBoxContainer {

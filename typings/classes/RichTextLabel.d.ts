@@ -3,6 +3,7 @@
 
 /** A control for displaying text that can contain different font styles, images, and basic formatting. */
 declare class RichTextLabel extends Control {
+  private __is_RichTextLabel: true;
   /**
    * If set to something other than {@link TextServer.AUTOWRAP_OFF}, the text gets wrapped inside the node's bounding rectangle.
    * **Note:** RichTextLabels with autowrapping and {@link fit_content} enabled must have a custom maximum width configured to work correctly, either through the RichTextLabel's own {@link Control.custom_maximum_size} or as a result of a propagated maximum size from a parent Control with {@link Control.propagate_maximum_size} enabled.
@@ -94,7 +95,8 @@ declare class RichTextLabel extends Control {
    */
   tab_size: int;
   /** Aligns text to the given tab-stops. */
-  tab_stops: PackedFloat32Array;
+  get tab_stops(): PackedFloat32Array;
+  set tab_stops(value: PackedFloat32Array | Array<float>);
   /**
    * The label's text in BBCode format. Is not representative of manual modifications to the internal tag stack. Erases changes made by other methods when edited.
    * **Note:** If {@link bbcode_enabled} is `true`, it is recommended not to use the `+=` operator with {@link text} (e.g., `text += "some string"`) as it replaces the whole text and can cause slowdowns. It will also erase all BBCode that was added to the stack using the `push_*` methods. Use {@link append_text} for adding text instead, unless you absolutely need to close a tag that was opened in an earlier method call.

@@ -3,6 +3,7 @@
 
 /** A themed button that can contain text and an icon. */
 declare class Button extends BaseButton {
+  private __is_Button: true;
   /** Text alignment policy for the button's text. */
   alignment: HorizontalAlignment;
   /**

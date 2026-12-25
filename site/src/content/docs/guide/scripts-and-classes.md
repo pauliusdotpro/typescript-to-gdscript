@@ -56,7 +56,7 @@ Use `this.queue_free()` to remove the current node at the end of the frame. Godo
 
 ## Comments
 
-`//` comments become `#`, and a `/** … */` comment becomes a `##` doc comment, which Godot shows in inspector tooltips, as for `speed` above.
+`//` comments become `#`, and a `/** … */` comment becomes a `##` doc comment, which Godot shows in inspector tooltips, as for `speed` above. `// #region Name` and `// #endregion` fold in Godot's editor, too.
 
 ## One class per file
 
@@ -168,7 +168,34 @@ func take_damage(amount: int):
 
 `new _HitFlash()` becomes `_HitFlash.new()`, and `super.take_damage()` calls the parent's method as in GDScript.
 
-A renamed import (`import { Unit as BaseUnit } from './unit'`) becomes a `preload` too, and extending a `_Name` class extends it by path: `extends "res://scripts/effects/hit_flash.gd"`. Default imports (`import Unit from …`) and `import * as` have no GDScript equivalent and are errors.
+A renamed import (`import { Unit as BaseUnit } from './unit'`) becomes a `preload` too, and extending a `_Name` class extends it by path: `extends "res://scripts/effects/hit_flash.gd"`. Default imports (`import Unit from …`) and `import * as` a file with a class have no GDScript equivalent and are errors.
+
+## Files without a class
+
+A file that exports functions, constants and enums, and no class, becomes a script of static members:
+
+```ts
+export const MAX_HITS = 3;
+export let rounds = 0;
+
+export function next_round(): int {
+  rounds += 1;
+  return rounds;
+}
+```
+
+```gdscript
+extends RefCounted
+
+const MAX_HITS = 3
+static var rounds = 0
+
+static func next_round() -> int:
+	rounds += 1
+	return rounds
+```
+
+Import them by name, `import { next_round } from './rounds'`, or all at once, `import * as Rounds from './rounds'`. The importing script preloads the file and calls `_Rounds.next_round()`. A class, or code to run right away, has no place in such a file.
 
 ## Constructors
 

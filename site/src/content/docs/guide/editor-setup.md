@@ -1,13 +1,13 @@
 ---
 title: 'Editor setup'
-description: 'This page sets up two things. The TypeScript plugin shows converter and Godot errors while you type, and tstogd open-editor makes Godot open your .ts file…'
+description: 'See converter and Godot errors while you type, in VS Code or any editor that speaks the Language Server Protocol, and make Godot open your .ts file…'
 ---
 
-This page sets up two things. The TypeScript plugin shows converter and Godot errors while you type, and `tstogd open-editor` makes Godot open your `.ts` file when you double-click a script.
+This page sets up two things. A language server shows converter and Godot errors while you type, and `tstogd open-editor` makes Godot open your `.ts` file when you double-click a script.
 
 ## Errors as you type
 
-typescript-to-gdscript ships a plugin for the TypeScript service that your editor already runs. It converts the file you are editing, even before you save, and shows two more kinds of errors next to the usual TypeScript ones:
+Your editor's TypeScript support already shows TypeScript's own errors. `tstogd lsp` adds two more kinds. It checks the file you are editing, even before you save:
 
 - **Converter errors**: code GDScript can't express. For example, `??` doesn't exist in GDScript:
 
@@ -16,40 +16,63 @@ typescript-to-gdscript ships a plugin for the TypeScript service that your edito
   // Nullish coalescing (`??`) is not supported in GDScript
   ```
 
-- **Godot errors**: Godot checks the generated script in the background, and its errors show up a moment later on the matching `.ts` line.
+- **Godot errors**: Godot checks the generated script in the background, and its errors show up a moment later on the matching `.ts` line. They start once you have run `tstogd convert` or `tstogd watch` in the project: checking a script runs some of its code, and that shouldn't happen just because you opened a file.
 
-`tstogd init` turns the plugin on in `tsconfig.json`:
+To check that it works, write `??` in a method, as in the example above.
 
-```json
-{
-  "compilerOptions": {
-    "plugins": [{ "name": "typescript-to-gdscript/ts-plugin" }]
-  }
-}
+### VS Code
+
+1. Install Microsoft's [TypeScript 7](https://marketplace.visualstudio.com/items?itemName=TypeScriptTeam.native-preview) extension, 1.1 or newer. It also gives you the same TypeScript as tstogd.
+2. Install the **TypeScript to GDScript** extension. It isn't in the Marketplace yet: [build `tstogd.vsix`](https://github.com/nnn3d/typescript-to-gdscript/tree/HEAD/editors/vscode#development), then run **Extensions: Install from VSIX…** from the Command Palette.
+
+The extension starts the `tstogd` installed in your project, so the project needs `typescript-to-gdscript` in its `node_modules`, and VS Code has to trust the folder. It also hides a few errors of TypeScript that mean nothing in Godot scripts, such as a missing `super()` call.
+
+To keep the converter errors but skip the Godot check in the editor only, set `"tstogd.godotErrors": "off"` in the VS Code settings.
+
+### Neovim
+
+For Neovim 0.11 or newer, in `init.lua`:
+
+```lua
+vim.lsp.config('tstogd', {
+  cmd = { vim.fn.has('win32') == 1 and 'npx.cmd' or 'npx', '--no', 'tstogd', 'lsp' },
+  filetypes = { 'typescript' },
+  root_markers = { 'tstogd.json' },
+  workspace_required = true,
+})
+vim.lsp.enable('tstogd')
 ```
 
-## Make sure the plugin is loaded
+### Helix
 
-The plugin only loads when the editor uses the project's own TypeScript from `node_modules/typescript`, not the copy bundled with the editor.
+In `languages.toml`:
 
-- **VS Code:** open any `.ts` file, run **TypeScript: Select TypeScript Version…** from the Command Palette, and choose **Use Workspace Version**.
-- **WebStorm:** in **Settings → Languages & Frameworks → TypeScript**, set **TypeScript** to `node_modules/typescript` and keep **TypeScript Language Service** on. Then restart the TypeScript service (**File → Invalidate Caches → Just Restart** always works).
+```toml
+[language-server.tstogd]
+command = "npx"
+args = ["--no", "tstogd", "lsp"]
+required-root-patterns = ["tstogd.json"]
 
-To check it works, write `??` in a method, as in the example above. If the converter error appears under it, the plugin is running.
-
-> **Note:** Changes to `tsconfig.json`, including the plugin options, take effect only after the TypeScript service restarts. In VS Code, run **TypeScript: Restart TS Server**.
-
-To keep the converter errors but skip the Godot check in the editor only, add `"disableGodotLint": true` to the plugin entry:
-
-```json
-{
-  "compilerOptions": {
-    "plugins": [
-      { "name": "typescript-to-gdscript/ts-plugin", "disableGodotLint": true }
-    ]
-  }
-}
+[[language]]
+name = "typescript"
+language-servers = ["typescript-language-server", "tstogd"]
 ```
+
+### WebStorm and other JetBrains IDEs
+
+Install the [LSP4IJ](https://plugins.jetbrains.com/plugin/23257-lsp4ij) plugin. In **Settings → Languages & Frameworks → Language Servers (LSP4IJ)**, press **+** and enter:
+
+- **Server → Name:** `tstogd`
+- **Server → Command:** `npx --no tstogd lsp`
+- **Mappings → File name patterns:** `*.ts`, with the language ID `typescript`
+
+> **Note:** This follows the plugin's documentation; we haven't tried it in WebStorm yet.
+
+### Other editors
+
+Any editor that can run a language server for TypeScript files next to its own can run `npx --no tstogd lsp`, with the folder of `tstogd.json` as the working directory. Keep the `--no`: without it, `npx` looks for a package of that name on the internet when the project has none installed.
+
+Zed starts only language servers that an extension brings along, and there is none for tstogd yet. Run `tstogd watch` in its terminal instead.
 
 ## Open your `.ts` from Godot
 
@@ -87,4 +110,4 @@ The external-editor setting covers double-clicks in the FileSystem dock, but not
 
 ## Details
 
-[IDE integration](/typescript-to-gdscript/reference/ide-integration/) covers the plugin options and diagnostics in full, and the [`open-editor` reference](/typescript-to-gdscript/reference/cli/#tstogd-open-editor) lists its flags.
+[IDE integration](/typescript-to-gdscript/reference/ide-integration/) covers the language server and its diagnostics in full, and the [`open-editor` reference](/typescript-to-gdscript/reference/cli/#tstogd-open-editor) lists its flags.

@@ -3,6 +3,7 @@
 
 /** Base class for all texture types. */
 declare class Texture extends Resource {
+  private __is_Texture: true;
 }
 
 declare namespace Texture {

@@ -3,6 +3,7 @@
 
 /** Six square textures representing the faces of a cube. Commonly used as a skybox. */
 declare class Cubemap extends ImageTextureLayered {
+  private __is_Cubemap: true;
   /** Creates a placeholder version of this resource ({@link PlaceholderCubemap}). */
   create_placeholder(): Resource;
 }

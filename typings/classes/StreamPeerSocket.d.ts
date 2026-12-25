@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** Abstract base class for interacting with socket streams. */
-declare class StreamPeerSocket extends StreamPeer {
+declare abstract class StreamPeerSocket extends StreamPeer {
+  private __is_StreamPeerSocket: true;
   /** Disconnects from host. */
   disconnect_from_host(): void;
   /** Returns the status of the connection. */

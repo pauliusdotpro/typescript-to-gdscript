@@ -324,7 +324,7 @@ declare interface NativeMenu extends GodotObject {
    * **Note:** This method is implemented on macOS and Windows.
    * **Note:** This method is not supported by macOS Dock menu items.
    */
-  set_item_icon(rid: RID, idx: int, icon: Texture2D): void;
+  set_item_icon(rid: RID, idx: int, icon: Texture2D | null): void;
   /**
    * Sets the horizontal offset of the item at the given `idx`.
    * **Note:** This method is implemented only on macOS.

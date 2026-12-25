@@ -3,6 +3,7 @@
 
 /** High-level multiplayer API implementation. */
 declare class SceneMultiplayer extends MultiplayerAPI {
+  private __is_SceneMultiplayer: true;
   /**
    * If `true`, the MultiplayerAPI will allow encoding and decoding of object during RPCs.
    * **Warning:** Deserialized objects can contain code which gets executed. Do not use this option if the serialized object comes from untrusted sources to avoid potential security threat such as remote code execution.

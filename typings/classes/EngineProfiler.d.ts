@@ -3,6 +3,7 @@
 
 /** Base class for creating custom profilers. */
 declare class EngineProfiler extends RefCounted {
+  private __is_EngineProfiler: true;
   /** Called when data is added to profiler using {@link EngineDebugger.profiler_add_frame_data}. */
   _add_frame(data: Array<unknown> | PackedByteArray | PackedColorArray | PackedFloat32Array | PackedFloat64Array | PackedInt32Array | PackedInt64Array | PackedStringArray | PackedVector2Array | PackedVector3Array | PackedVector4Array): void;
   /**

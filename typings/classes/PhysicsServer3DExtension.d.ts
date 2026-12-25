@@ -5,6 +5,7 @@
  * Provides virtual methods that can be overridden to create custom {@link PhysicsServer3D} implementations.
  */
 declare class PhysicsServer3DExtension extends PhysicsServer3D {
+  private __is_PhysicsServer3DExtension: true;
   _area_add_shape(area: RID, shape: RID, transform: Transform3D | Projection, disabled: boolean): void;
   _area_attach_object_instance_id(area: RID, id: int): void;
   _area_clear_shapes(area: RID): void;

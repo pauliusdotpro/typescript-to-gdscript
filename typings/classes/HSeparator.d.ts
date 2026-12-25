@@ -3,6 +3,7 @@
 
 /** A horizontal line used for separating other controls. */
 declare class HSeparator extends Separator {
+  private __is_HSeparator: true;
 }
 
 declare namespace HSeparator {

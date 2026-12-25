@@ -3,6 +3,7 @@
 
 /** A node for audio playback. */
 declare class AudioStreamPlayer extends Node {
+  private __is_AudioStreamPlayer: true;
   /** If `true`, this node calls {@link play} when entering the tree. */
   autoplay: boolean;
   /**

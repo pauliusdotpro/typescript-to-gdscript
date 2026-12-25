@@ -1,5 +1,3 @@
-import { execFile } from 'child_process';
-import { promisify } from 'util';
 import { existsSync } from 'fs';
 import { resolve, relative, normalize, isAbsolute } from 'path';
 import type { TransformDiagnostic } from '../converter/common/index.ts';
@@ -12,10 +10,16 @@ import {
   isUnindexedOwnClassFalsePositive,
   collectDeclaredClassNames,
   collectDeclaredClassNamesUnder,
-  isUnderScratchDir,
+  isDependencyError,
+  isOutsideProject,
+  parseFailedScripts,
+  resolveResPath,
+  type GodotRawError,
 } from './error-parser.ts';
-import { remapError, remapErrorSync } from './source-map-remap.ts';
+import { remapError } from './source-map-remap.ts';
 import { compileGdScripts } from './project-check.ts';
+import { blamesIndex, readIndexState, updateIndex } from './class-index.ts';
+import { describeFailure, runGodot, type GodotRun } from './run-godot.ts';
 
 // Re-export everything that external consumers need
 export {
@@ -26,12 +30,18 @@ export {
   isUnindexedOwnClassFalsePositive,
   collectDeclaredClassNames,
   collectDeclaredClassNamesUnder,
-  isUnderScratchDir,
+  isOutsideProject,
 } from './error-parser.ts';
 export type { GodotRawError } from './error-parser.ts';
 export { remapError, remapErrorSync } from './source-map-remap.ts';
 
-const execFileAsync = promisify(execFile);
+export {
+  createLimiter,
+  godotLimiter,
+  killRunningGodot,
+  runGodot,
+} from './run-godot.ts';
+export type { GodotRun, Limiter } from './run-godot.ts';
 
 // ─── Types ───────────────────────────────────────────────────
 
@@ -55,20 +65,14 @@ export interface GodotValidateOptions {
    * diagnostics had been collected so far (typically none). The
    * remaining files in the batch, output parsing, and source-map
    * remapping are all skipped — useful for callers that supersede
-   * their own requests (e.g. the ts-plugin firing a fresh validation
-   * on every keystroke).
+   * their own requests (e.g. the language server, which starts
+   * another one after an edit).
    */
   signal?: AbortSignal;
-  /**
-   * Optional `ProjectCache` directory. Any diagnostic pointing at a
-   * file inside here is treated as a throwaway mirror (the cache's
-   * `gd-output/<…>.gd`) and Godot's `Class "X" hides a global script
-   * class.` error for such files is suppressed — the real file is
-   * what's already registered in the project. Callers that already
-   * have a `ResolvedConfig` should pass `cfg.cacheDir`; otherwise
-   * leave unset.
-   */
-  cacheDir?: string;
+  /** See `IndexOptions.updateProject`. */
+  updateProject?: boolean;
+  /** See `IndexOptions.notice`. */
+  notice?: (message: string) => void;
 }
 
 export interface GodotValidateResult {
@@ -81,40 +85,85 @@ export interface GodotValidateResult {
 // ─── Godot availability ─────────────────────────────────────
 
 /**
- * Whether `godotPath` runs. The headless args are mandatory: on Windows, a
- * bare `godot --version` pops the "couldn't detect mode" GUI dialog because
- * Godot briefly initializes its display server before reading `--version`.
+ * Whether `godotPath` runs and is Godot. The headless args are mandatory: on
+ * Windows, a bare `godot --version` pops the "couldn't detect mode" GUI dialog
+ * because Godot briefly initializes its display server before reading
+ * `--version`.
  */
 export async function isGodotAvailable(
   godotPath: string,
   signal?: AbortSignal,
 ): Promise<boolean> {
   try {
-    await execFileAsync(godotPath, ['--headless', '--version'], {
-      timeout: 10000,
-      signal,
-    });
-    return true;
+    return (await probeGodot(godotPath, signal)) === undefined;
   } catch {
     return false;
   }
 }
 
-function godotNotFound(godotPath: string): GodotValidateResult {
-  return {
-    diagnostics: [
-      {
-        message:
-          `Godot executable not found at "${godotPath}". ` +
-          'Set --godot-path, godotPath in tstogd.json, or GODOT_PATH env variable.',
-        severity: 'warning',
-        file: '',
-        line: 0,
-        column: 0,
-      },
-    ],
-    godotAvailable: false,
-  };
+/** Why `godotPath` can't check anything, or `undefined` when it can. */
+async function probeGodot(
+  godotPath: string,
+  signal?: AbortSignal,
+): Promise<string | undefined> {
+  const run = await runGodot(godotPath, ['--version'], {
+    timeoutMs: 10000,
+    signal,
+  });
+  const hint =
+    'Set --godot-path, godotPath in tstogd.json, or GODOT_PATH env variable, ' +
+    'or turn the Godot check off with disableGodotLint in tstogd.json.';
+  if (run.notStarted)
+    return `Godot executable not found at "${godotPath}" (it ${run.failure}). ${hint}`;
+  // "4.8.stable.official.<hash>"
+  const isGodot = /^\d+\.\d+(?:\.\d+)*\.[a-z]/m.test(run.stdout);
+  if (run.failure || run.code !== 0 || !isGodot)
+    return `"${godotPath}" does not work as a Godot executable. ${hint}\n${describeFailure('when asked for its version', run)}`;
+  return undefined;
+}
+
+function failed(message: string, file = ''): TransformDiagnostic {
+  return { message, severity: 'error', file, line: 0, column: 0 };
+}
+
+// ─── Class index ─────────────────────────────────────────────
+
+interface IndexOptions {
+  projectRoot: string;
+  godotPath: string;
+  signal?: AbortSignal;
+  /**
+   * When Godot's class list is behind the scripts, bring it up to date and
+   * check again (default): `godot --import` in a project Godot never opened,
+   * otherwise an update of the list alone. With `false` the project folder
+   * stays as it is, and errors that only come from the list are dropped.
+   */
+  updateProject?: boolean;
+  /** Told what is done to the project folder. Default: `console.error`. */
+  notice?: (message: string) => void;
+}
+
+/**
+ * Run `check`, and once more when its errors may come from an outdated class
+ * list (`class-index.ts`). A clean check never looks at the list.
+ */
+async function withCurrentIndex<T extends { errors: GodotRawError[] }>(
+  check: () => Promise<T>,
+  options: IndexOptions,
+): Promise<{ result: T; unindexed: Set<string>; problem?: string }> {
+  const result = await check();
+  if (result.errors.length === 0) return { result, unindexed: new Set() };
+  const { projectRoot, notice = (m) => console.error(`[godot] ${m}`) } =
+    options;
+  const state = await readIndexState(projectRoot);
+  if (!blamesIndex(result.errors, state, projectRoot))
+    return { result, unindexed: new Set() };
+  if (options.updateProject === false)
+    return { result, unindexed: state.outdated };
+  const problem = await updateIndex(state, { ...options, notice });
+  return problem === undefined
+    ? { result: await check(), unindexed: new Set() }
+    : { result, unindexed: new Set(), problem };
 }
 
 // ─── Main Validation ─────────────────────────────────────────
@@ -126,162 +175,140 @@ function godotNotFound(godotPath: string): GodotValidateResult {
 export async function validateGdFiles(
   options: GodotValidateOptions,
 ): Promise<GodotValidateResult> {
-  const { signal } = options;
-
-  // If the caller aborted before we even started, bail immediately —
-  // no point probing Godot.
-  if (signal?.aborted) {
-    return { diagnostics: [], godotAvailable: true };
-  }
-
-  if (!(await isGodotAvailable(options.godotPath, signal))) {
-    // Abort during the --version probe: treat like a no-op, caller's
-    // signal.aborted check will gate downstream work.
-    if (signal?.aborted) {
+  try {
+    return await validateFiles(options);
+  } catch (err) {
+    // The caller superseded this request: no output parsing, no source-map
+    // remapping, no further files.
+    if (options.signal?.aborted)
       return { diagnostics: [], godotAvailable: true };
-    }
-    return godotNotFound(options.godotPath);
+    throw err;
   }
+}
+
+async function validateFiles(
+  options: GodotValidateOptions,
+): Promise<GodotValidateResult> {
+  const { signal, projectRoot, godotPath } = options;
+  signal?.throwIfAborted();
+
+  const unavailable = await probeGodot(godotPath, signal);
+  if (unavailable !== undefined)
+    return { diagnostics: [failed(unavailable)], godotAvailable: false };
 
   // Collect autoload names to filter false-positive errors (Godot bug #80319)
-  const autoloadNames = getAutoloadNames(options.projectRoot);
-  // `class_name`s declared by the very files being validated. Scripts
-  // reference their own class name (the only form valid in a `static
-  // func`), and `--check-only` doesn't run the import pass that
-  // populates Godot's global class cache — so these resolve to
-  // "Identifier not found" against correct code.
+  const autoloadNames = getAutoloadNames(projectRoot);
+  // `class_name`s declared by the very files being validated: they may live
+  // outside the project (the language server's copy), where no index covers them.
   const declaredClassNames = collectDeclaredClassNames(
     options.gdFiles.map((f) => (typeof f === 'string' ? f : f.path)),
   );
-  // `cacheDir` (if supplied) marks the `ProjectCache` gd-output mirror
-  // — diagnostics from files under there are treated as scratch, not
-  // real project files. Callers that don't have a resolved config
-  // simply pass nothing and the outside-project heuristic handles it.
-  const { cacheDir } = options;
 
   const allDiagnostics: TransformDiagnostic[] = [];
 
   for (const gdFileEntry of options.gdFiles) {
-    // Stop between iterations as well — don't keep validating the
-    // remaining batch once the caller has moved on.
-    if (signal?.aborted) return { diagnostics: [], godotAvailable: true };
-    const gdFile =
-      typeof gdFileEntry === 'string' ? gdFileEntry : gdFileEntry.path;
-    const sourceMapJson =
-      typeof gdFileEntry === 'string' ? undefined : gdFileEntry.sourceMapJson;
-    const tsFilePath =
-      typeof gdFileEntry === 'string' ? undefined : gdFileEntry.tsFilePath;
+    signal?.throwIfAborted();
+    const {
+      path: gdFile,
+      sourceMapJson,
+      tsFilePath,
+    } = typeof gdFileEntry === 'string'
+      ? { path: gdFileEntry, sourceMapJson: undefined, tsFilePath: undefined }
+      : gdFileEntry;
     const resolvedFile = resolve(gdFile);
 
     if (!existsSync(resolvedFile)) {
-      allDiagnostics.push({
-        message: `GDScript file not found: ${resolvedFile}`,
-        severity: 'error',
-        file: resolvedFile,
-        line: 0,
-        column: 0,
-      });
+      allDiagnostics.push(
+        failed(`GDScript file not found: ${resolvedFile}`, resolvedFile),
+      );
       continue;
     }
 
-    // Convert to res:// path for Godot CLI
-    const relToProject = relative(options.projectRoot, resolvedFile).replace(
-      /\\/g,
-      '/',
-    );
-    const resPath = `res://${relToProject}`;
+    // Convert to res:// path for Godot CLI. A file on another Windows drive
+    // has no relative path.
+    const relToProject = relative(projectRoot, resolvedFile);
+    const script = isAbsolute(relToProject)
+      ? resolvedFile
+      : `res://${relToProject.replace(/\\/g, '/')}`;
 
-    try {
-      await execFileAsync(
-        options.godotPath,
-        [
-          '--headless',
-          '--check-only',
-          '--path',
-          options.projectRoot,
-          '--script',
-          resPath,
-        ],
-        {
-          timeout: 30000,
-          cwd: options.projectRoot,
-          signal,
-        },
+    const check = async (): Promise<FileCheck> => {
+      const run = await runGodot(
+        godotPath,
+        ['--check-only', '--path', projectRoot, '--script', script],
+        { timeoutMs: 30000, signal },
       );
       // Exit code 0 = no errors
-    } catch (err: any) {
-      // The exec was aborted (caller superseded this request) — drop
-      // everything we might have started and return immediately. No
-      // output parsing, no source-map remapping, no further files.
-      if (signal?.aborted) {
-        return { diagnostics: [], godotAvailable: true };
-      }
+      return {
+        run,
+        errors:
+          run.code === 0
+            ? []
+            : parseGodotErrors(run.stderr + '\n' + run.stdout, projectRoot),
+      };
+    };
+    const { result, unindexed, problem } = await withCurrentIndex(
+      check,
+      options,
+    );
+    const { run, errors } = result;
+    const file = tsFilePath ?? resolvedFile;
+    if (problem !== undefined) allDiagnostics.push(failed(problem, file));
+    if (run.code === 0) continue;
 
-      const stderr: string = err.stderr ?? '';
-      const stdout: string = err.stdout ?? '';
-      const output = stderr + '\n' + stdout;
-
-      let rawErrors = parseGodotErrors(output, options.projectRoot);
-      // Filter false-positive errors
-      rawErrors = rawErrors.filter(
-        (e) =>
-          !isAutoloadFalsePositive(e, autoloadNames) &&
-          !isUnindexedOwnClassFalsePositive(e, declaredClassNames) &&
-          !isDuplicateClassFalsePositive(e, options.projectRoot, cacheDir),
+    const known = new Set([...declaredClassNames, ...unindexed]);
+    for (const rawError of errors) {
+      if (
+        isAutoloadFalsePositive(rawError, autoloadNames) ||
+        isUnindexedOwnClassFalsePositive(rawError, known) ||
+        isDuplicateClassFalsePositive(rawError, projectRoot)
+      )
+        continue;
+      allDiagnostics.push(
+        await remapError(rawError, sourceMapJson, tsFilePath),
       );
-
-      if (rawErrors.length === 0 && output.trim()) {
-        // Unparsed error output -- report first meaningful line
-        // But first check if it's a known false positive
-        let isFalsePositive = false;
-        // Same two shapes for both name sets: an autoload Godot didn't
-        // load, or a class_name Godot hasn't indexed yet.
-        for (const known of [...autoloadNames, ...declaredClassNames]) {
-          if (
-            output.includes('Identifier not found: ' + known) ||
-            output.includes('Identifier "' + known + '" not declared')
-          ) {
-            isFalsePositive = true;
-            break;
-          }
-        }
-        const isTmpFile = isUnderScratchDir(
-          resolvedFile,
-          options.projectRoot,
-          cacheDir,
-        );
-        if (
-          !isFalsePositive &&
-          isTmpFile &&
-          /Class ".*" hides a global script class/.test(output)
-        ) {
-          isFalsePositive = true;
-        }
-        if (!isFalsePositive) {
-          const firstLine = output
-            .trim()
-            .split('\n')
-            .find((l) => l.trim().length > 0);
-          if (firstLine) {
-            allDiagnostics.push({
-              message: `[Godot] ${firstLine.trim()}`,
-              severity: 'error',
-              file: resolvedFile,
-              line: 0,
-              column: 0,
-            });
-          }
-        }
-      }
-
-      for (const rawError of rawErrors) {
-        const diag = await remapError(rawError, sourceMapJson, tsFilePath);
-        allDiagnostics.push(diag);
-      }
     }
+
+    // Godot exits with 1 when it reports errors. Any other end, or no error
+    // this parser understands, means the file was not checked.
+    const isScratch = isOutsideProject(resolvedFile, projectRoot);
+    if (
+      run.failure !== undefined ||
+      run.code !== 1 ||
+      (errors.length === 0 &&
+        !isKnownFalsePositive(run, [...autoloadNames, ...known], isScratch))
+    )
+      allDiagnostics.push(
+        failed(describeFailure('while checking this script', run), file),
+      );
   }
 
   return { diagnostics: allDiagnostics, godotAvailable: true };
+}
+
+interface FileCheck {
+  run: GodotRun;
+  errors: GodotRawError[];
+}
+
+/**
+ * The false positives of the parsed errors, looked for in output without a
+ * parsed error: an autoload Godot didn't load, a class it hasn't indexed, a
+ * copy of a script that is also in the project.
+ */
+function isKnownFalsePositive(
+  run: GodotRun,
+  names: string[],
+  isScratch: boolean,
+): boolean {
+  const output = run.stderr + '\n' + run.stdout;
+  return (
+    names.some(
+      (name) =>
+        output.includes('Identifier not found: ' + name) ||
+        output.includes('Identifier "' + name + '" not declared'),
+    ) ||
+    (isScratch && /Class ".*" hides a global script class/.test(output))
+  );
 }
 
 // ─── Whole-Project Validation ─────────────────────────────────
@@ -297,8 +324,11 @@ export interface GodotValidateProjectOptions {
    * Value: { sourceMapJson, tsFilePath } — both optional.
    */
   sourceMapTable: Map<string, { sourceMapJson?: string; tsFilePath?: string }>;
-  cacheDir?: string;
   signal?: AbortSignal;
+  /** See `IndexOptions.updateProject`. */
+  updateProject?: boolean;
+  /** See `IndexOptions.notice`. */
+  notice?: (message: string) => void;
 }
 
 /**
@@ -310,9 +340,21 @@ export interface GodotValidateProjectOptions {
 export async function validateGdProject(
   options: GodotValidateProjectOptions,
 ): Promise<GodotValidateResult> {
-  const { signal } = options;
+  try {
+    return await validateProject(options);
+  } catch (err) {
+    // An abort means the caller moved on; anything else is a real failure.
+    if (options.signal?.aborted)
+      return { diagnostics: [], godotAvailable: true };
+    throw err;
+  }
+}
 
-  if (signal?.aborted) return { diagnostics: [], godotAvailable: true };
+async function validateProject(
+  options: GodotValidateProjectOptions,
+): Promise<GodotValidateResult> {
+  const { signal } = options;
+  signal?.throwIfAborted();
 
   // Skip if projectRoot is not a valid Godot project — surface a warning so
   // misconfigured setups don't think their lint is silently passing.
@@ -334,15 +376,11 @@ export async function validateGdProject(
     };
   }
 
-  if (!(await isGodotAvailable(options.godotPath, signal))) {
-    if (signal?.aborted) return { diagnostics: [], godotAvailable: true };
-    return godotNotFound(options.godotPath);
-  }
-
-  if (signal?.aborted) return { diagnostics: [], godotAvailable: true };
+  const unavailable = await probeGodot(options.godotPath, signal);
+  if (unavailable !== undefined)
+    return { diagnostics: [failed(unavailable)], godotAvailable: false };
 
   const autoloadNames = getAutoloadNames(options.projectRoot);
-  const { cacheDir } = options;
   const resolvedGdDir = normalize(resolve(options.gdDir));
   // See the note in `validateGdFiles` — a run outside the editor never
   // populates Godot's global class cache, so a script naming its own class
@@ -360,40 +398,69 @@ export async function validateGdProject(
   }
   if (resPaths.length === 0) return { diagnostics: [], godotAvailable: true };
 
-  // The checker quits with code 0 whatever it finds, so the output is always
-  // parsed.
-  let output: string;
-  try {
-    output = await compileGdScripts(
+  const { result, unindexed, problem } = await withCurrentIndex(async () => {
+    const { run, complete } = await compileGdScripts(
       options.godotPath,
       options.projectRoot,
       resPaths,
       signal,
     );
-  } catch (err) {
-    // An abort means the caller moved on; anything else is a real failure.
-    if (signal?.aborted) return { diagnostics: [], godotAvailable: true };
-    throw err;
-  }
+    // The checker quits with code 0 whatever it finds, so the output is
+    // always parsed.
+    const output = run.stderr + '\n' + run.stdout;
+    return {
+      run,
+      complete,
+      errors: parseGodotErrors(output, options.projectRoot),
+      failedScripts: parseFailedScripts(output),
+    };
+  }, options);
 
-  // Exit code 0 with no parseable errors → all good.
-  if (!output.trim()) return { diagnostics: [], godotAvailable: true };
-
-  let rawErrors = parseGodotErrors(output, options.projectRoot);
-  rawErrors = rawErrors.filter(
+  const known = new Set([...declaredClassNames, ...unindexed]);
+  const realErrors = result.errors.filter(
     (e) =>
       !isAutoloadFalsePositive(e, autoloadNames) &&
-      !isUnindexedOwnClassFalsePositive(e, declaredClassNames) &&
-      !isDuplicateClassFalsePositive(e, options.projectRoot, cacheDir),
+      !isUnindexedOwnClassFalsePositive(e, known) &&
+      !isDuplicateClassFalsePositive(e, options.projectRoot),
   );
 
-  // Filter to errors under gdDir only
-  rawErrors = rawErrors.filter((e) => {
-    if (!e.file) return false;
-    return normalize(resolve(e.file)).startsWith(resolvedGdDir);
-  });
+  // Filter to errors under gdDir only. "Failed to compile depended scripts"
+  // follows from an error in another script: it only says something new when
+  // that one is outside gdDir. Otherwise the cause is reported itself, or it
+  // was a false positive, and so is this.
+  const isUnderGdDir = (e: GodotRawError): boolean =>
+    normalize(resolve(e.file)).startsWith(resolvedGdDir);
+  const causeIsOutside = realErrors.some(
+    (e) => !isDependencyError(e) && !isUnderGdDir(e),
+  );
+  const rawErrors = realErrors.filter(
+    (e) => isUnderGdDir(e) && (causeIsOutside || !isDependencyError(e)),
+  );
 
   const allDiagnostics: TransformDiagnostic[] = [];
+  const projectFile = resolve(options.projectRoot, 'project.godot');
+  if (problem !== undefined) allDiagnostics.push(failed(problem, projectFile));
+  if (!result.complete)
+    allDiagnostics.push(
+      failed(
+        describeFailure('before every script was checked', result.run),
+        projectFile,
+      ),
+    );
+  // A script that didn't load without an error of its own in the output.
+  const explained = new Set(result.errors.map((e) => e.file));
+  for (const resPath of new Set(result.failedScripts)) {
+    const file = resolveResPath(resPath, options.projectRoot);
+    if (!resPaths.includes(resPath) || explained.has(file)) continue;
+    const entry = options.sourceMapTable.get(normalize(file));
+    allDiagnostics.push(
+      failed(
+        `Godot could not load ${resPath}, and gave no reason this check understands. ` +
+          `Run it yourself: godot --headless --check-only --script ${resPath}`,
+        entry?.tsFilePath ?? file,
+      ),
+    );
+  }
 
   for (const rawError of rawErrors) {
     const resolvedGd = normalize(resolve(rawError.file));

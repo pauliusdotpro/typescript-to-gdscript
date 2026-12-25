@@ -3,6 +3,7 @@
 
 /** A 2D axis-aligned bounding box using floating-point coordinates. */
 declare interface Rect2 {
+  readonly [__value_type]: 'Rect2';
   /**
    * The ending point. This is usually the bottom-right corner of the rectangle, and is equivalent to `position + size`. Setting this point affects the {@link size}.
    */

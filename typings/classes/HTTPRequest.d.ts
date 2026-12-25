@@ -3,6 +3,7 @@
 
 /** A node with the ability to send HTTP(S) requests. */
 declare class HTTPRequest extends Node {
+  private __is_HTTPRequest: true;
   /**
    * If `true`, this header will be added to each request: `Accept-Encoding: gzip, deflate` telling servers that it's okay to compress response bodies.
    * Any Response body declaring a `Content-Encoding` of either `gzip` or `deflate` will then be automatically decompressed, and the uncompressed bytes will be delivered via {@link request_completed}.
@@ -95,7 +96,7 @@ declare class HTTPRequest extends Node {
   /**
    * Sets the {@link TLSOptions} to be used when connecting to an HTTPS server. See {@link TLSOptions.client}.
    */
-  set_tls_options(client_options: TLSOptions): void;
+  set_tls_options(client_options: TLSOptions | null): void;
 
   /** Emitted when a request is completed. */
   request_completed: Signal<[int, int, PackedStringArray, PackedByteArray]>;

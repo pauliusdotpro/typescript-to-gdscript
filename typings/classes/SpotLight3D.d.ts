@@ -3,6 +3,7 @@
 
 /** A spotlight, such as a reflector spotlight or a lantern. */
 declare class SpotLight3D extends Light3D {
+  private __is_SpotLight3D: true;
   light_specular: float;
   shadow_bias: float;
   shadow_normal_bias: float;

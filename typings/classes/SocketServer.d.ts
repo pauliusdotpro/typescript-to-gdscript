@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** An abstract class for servers based on sockets. */
-declare class SocketServer extends RefCounted {
+declare abstract class SocketServer extends RefCounted {
+  private __is_SocketServer: true;
   /** Returns `true` if a connection is available for taking. */
   is_connection_available(): boolean;
   /** Returns `true` if the server is currently listening for connections. */

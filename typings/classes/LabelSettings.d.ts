@@ -3,6 +3,7 @@
 
 /** Provides common settings to customize the text in a {@link Label}. */
 declare class LabelSettings extends Resource {
+  private __is_LabelSettings: true;
   /** {@link Font} used for the text. */
   font: Font | null;
   /** Color of the text. */
@@ -31,29 +32,29 @@ declare class LabelSettings extends Resource {
    * The color of the outline at `index`.
    * **Note:** `index` is a value in the `0 .. stacked_outline_count - 1` range.
    */
-  'stacked_outline_{index}/color': Color;
+  [key: `stacked_outline_${number}/color`]: Color;
   /**
    * The size of the outline at `index`.
    * **Note:** `index` is a value in the `0 .. stacked_outline_count - 1` range.
    */
-  'stacked_outline_{index}/size': int;
+  [key: `stacked_outline_${number}/size`]: int;
   /** The number of stacked shadows. */
   stacked_shadow_count: int;
   /**
    * The color of the shadow at `index`.
    * **Note:** `index` is a value in the `0 .. stacked_shadow_count - 1` range.
    */
-  'stacked_shadow_{index}/color': Color;
+  [key: `stacked_shadow_${number}/color`]: Color;
   /**
    * The offset of the shadow at `index`.
    * **Note:** `index` is a value in the `0 .. stacked_shadow_count - 1` range.
    */
-  'stacked_shadow_{index}/offset': Vector2;
+  [key: `stacked_shadow_${number}/offset`]: Vector2;
   /**
    * The size of the shadow outline at `index`.
    * **Note:** `index` is a value in the `0 .. stacked_shadow_count - 1` range.
    */
-  'stacked_shadow_{index}/outline_size': int;
+  [key: `stacked_shadow_${number}/outline_size`]: int;
   set_font(value: Font | null): void;
   get_font(): Font | null;
   set_font_color(value: Color): void;

@@ -19,8 +19,10 @@
  *     classes have no `class_name`, so a `const` alias is the only way
  *     to refer to them at all.
  *
+ *   - A function, constant or enum of a plain module → `module-imports.ts`.
+ *
  *   - `import X from '…'` (default) and `import * as X from '…'`
- *     (namespace) → hard error. GDScript has no equivalent.
+ *     (namespace) of a class file → hard error. GDScript has no equivalent.
  *
  *   - `import type { … }` and per-binding `import { type X }` →
  *     skip silently (TS-only, erased at runtime).
@@ -31,7 +33,7 @@
  * for field-name conflict detection.
  */
 
-import ts from 'typescript';
+import * as ts from '../../typescript/index.ts';
 import { realpathSync } from 'fs';
 import { dirname, isAbsolute, relative, resolve } from 'path';
 import { TSTOGD_MODULES_DIR } from '../../external-packages/index.ts';
@@ -41,6 +43,8 @@ import {
   type TransformContext,
   type TransformDiagnostic,
 } from '../common/index.ts';
+import { resolvedDeclarations } from '../common/gd-names.ts';
+import { moduleDeclaration } from './modules.ts';
 
 /**
  * One entry per LOCAL name in the importing file's scope. Keyed by the
@@ -87,7 +91,7 @@ export function processImports(
     if (!ts.isImportDeclaration(stmt)) continue;
 
     // Whole-import `import type { … }` is TS-only — drop entirely.
-    if (stmt.importClause?.isTypeOnly) continue;
+    if (ts.isTypeOnlyClause(stmt.importClause)) continue;
 
     const clause = stmt.importClause;
     if (!clause) {
@@ -107,13 +111,15 @@ export function processImports(
       // Continue processing named bindings on the same statement, if any.
     }
 
-    // Namespace import: `import * as X from '…'` — unsupported.
+    // Namespace import: `import * as X from '…'` — only of a plain module
+    // (`module-imports.ts`), there is no value for the exports of a class file.
     if (clause.namedBindings && ts.isNamespaceImport(clause.namedBindings)) {
+      if (exportsModuleMembers(stmt.moduleSpecifier, ctx.checker)) continue;
       errors.push(
         diagOf(
           ctx,
           clause.namedBindings,
-          `Namespace imports (\`import * as X\`) are not supported in TS→GD (GDScript has no module namespace).`,
+          `Namespace imports (\`import * as X\`) are not supported in TS→GD (GDScript has no module namespace), except from a file with only functions, constants and enums.`,
         ),
       );
       continue;
@@ -123,49 +129,51 @@ export function processImports(
       continue;
     }
 
-    const pathImports = clause.namedBindings.elements.filter((element) => {
-      if (element.isTypeOnly) return false;
-      const importedName = element.propertyName?.text ?? element.name.text;
-      return (
-        isAnonymousClassName(importedName) || element.propertyName !== undefined
-      );
-    });
-    if (pathImports.length === 0) continue;
-
-    // Resolve the import specifier to an absolute `.ts` path.
     const specifier = stmt.moduleSpecifier;
     if (!ts.isStringLiteral(specifier)) continue;
-    const targetTsPath = resolveImportToTsPath(specifier, ctx.program);
-    if (!targetTsPath) {
-      errors.push(
-        diagOf(
-          ctx,
-          specifier,
-          `Runtime import ${JSON.stringify(specifier.text)} must resolve to a TypeScript source file.`,
-        ),
-      );
-      continue;
-    }
 
-    // Compute the corresponding `.gd` path and `res://` form.
-    const resPath = computeImportPath(targetTsPath, ctx);
-    if (!resPath) {
-      errors.push(
-        diagOf(
-          ctx,
-          specifier,
-          `Runtime import ${JSON.stringify(specifier.text)} is outside tsDir and is not a linked tstogd library.`,
-        ),
-      );
-      continue;
-    }
-
-    for (const element of pathImports) {
+    for (const element of clause.namedBindings.elements) {
+      if (element.isTypeOnly || !isClassImport(element, ctx.checker)) continue;
       // `localName` is what the rest of the TS source uses; `importedName`
-      // is what the target module exports (== localName when no `as`).
+      // is the class's own name, whatever the files in between export it as.
       const localName = element.name.text;
-      const importedName = element.propertyName?.text ?? localName;
+      const declared = resolvedDeclarations(ctx.checker, element.name).find(
+        ts.isClassDeclaration,
+      );
+      const importedName =
+        declared?.name?.text ?? element.propertyName?.text ?? localName;
       const isAnonymous = isAnonymousClassName(importedName);
+      if (!isAnonymous && localName === importedName) continue;
+
+      // The script is the one of the file that declares the class: a file
+      // that only re-exports it has none.
+      const file =
+        declared?.getSourceFile() ??
+        resolveImportedFile(specifier, ctx.checker);
+      const targetTsPath = file && tsSourcePath(file);
+      if (!targetTsPath) {
+        errors.push(
+          diagOf(
+            ctx,
+            specifier,
+            `Runtime import ${JSON.stringify(specifier.text)} must resolve to a TypeScript source file.`,
+          ),
+        );
+        break;
+      }
+
+      // Compute the corresponding `.gd` path and `res://` form.
+      const resPath = computeImportPath(targetTsPath, ctx);
+      if (!resPath) {
+        errors.push(
+          diagOf(
+            ctx,
+            specifier,
+            `Runtime import ${JSON.stringify(specifier.text)} is outside tsDir and is not a linked tstogd library.`,
+          ),
+        );
+        break;
+      }
 
       consts.push(`const ${localName} = preload("${resPath}")`);
       importMap.set(localName, {
@@ -180,25 +188,64 @@ export function processImports(
   return { consts, importMap, errors };
 }
 
+/**
+ * False for an import that names no script: a member of a plain module
+ * (`module-imports.ts`), or a type TypeScript erases. A name that resolves
+ * nowhere is judged by its spelling.
+ */
+function isClassImport(
+  element: ts.ImportSpecifier,
+  checker: ts.TypeChecker,
+): boolean {
+  if (moduleDeclaration(checker, element.name)) return false;
+  const declarations = resolvedDeclarations(checker, element.name);
+  return (
+    declarations.length === 0 ||
+    !declarations.every(
+      (d) => ts.isInterfaceDeclaration(d) || ts.isTypeAliasDeclaration(d),
+    )
+  );
+}
+
+/** True when an import path leads to plain modules, a barrel included. */
+function exportsModuleMembers(
+  specifier: ts.Expression,
+  checker: ts.TypeChecker,
+): boolean {
+  const symbol = checker.getSymbolAtLocation(specifier);
+  if (!symbol) return false;
+  return checker.getExportsOfModule(symbol).some((exported) => {
+    const target =
+      exported.flags & ts.SymbolFlags.Alias
+        ? checker.getAliasedSymbol(exported)
+        : exported;
+    return ts.getDeclarations(target).some((d) => {
+      const { name } = d as Partial<ts.ClassDeclaration>;
+      return !!name && !!moduleDeclaration(checker, name);
+    });
+  });
+}
+
 // ─── Path helpers ───────────────────────────────────────────────
+
+/** The absolute path of a `.ts` file, undefined for a declaration file. */
+function tsSourcePath(file: ts.SourceFile): string | undefined {
+  const path = resolve(file.fileName);
+  return path.endsWith('.ts') && !path.endsWith('.d.ts') ? path : undefined;
+}
 
 /**
  * Resolve an import through the active program's checker, so it follows
  * the program's compiler options and host (no `ts.sys`, which a browser
  * lacks) and only sees files the program holds.
  */
-function resolveImportToTsPath(
-  specifier: ts.StringLiteral,
-  program: ts.Program,
-): string | undefined {
-  const target = program
-    .getTypeChecker()
-    .getSymbolAtLocation(specifier)
-    ?.declarations?.find(ts.isSourceFile)?.fileName;
-  if (!target) return undefined;
-  const path = resolve(target);
-  if (!path.endsWith('.ts') || path.endsWith('.d.ts')) return undefined;
-  return path;
+export function resolveImportedFile(
+  specifier: ts.Expression,
+  checker: ts.TypeChecker,
+): ts.SourceFile | undefined {
+  return ts
+    .getDeclarations(checker.getSymbolAtLocation(specifier))
+    .find((d): d is ts.SourceFile & ts.Declaration => ts.isSourceFile(d));
 }
 
 /**
@@ -207,7 +254,7 @@ function resolveImportToTsPath(
  * layout — separate tree, same dir, `gdSubdir` — agrees with what `convert`
  * writes), taken relative to {@link TransformContext.projectRoot}.
  */
-function computeImportPath(
+export function computeImportPath(
   targetTsPath: string,
   ctx: TransformContext,
 ): string | undefined {
@@ -259,7 +306,7 @@ function isOutside(pathFromRoot: string): boolean {
 
 // ─── Diagnostic helper ──────────────────────────────────────────
 
-function diagOf(
+export function diagOf(
   ctx: TransformContext,
   node: ts.Node,
   message: string,

@@ -19,7 +19,7 @@ typings/
   classes/                  # Per-class .d.ts files
 ```
 
-The `generate-gdscript-global-typings` command outputs the generated `classes/`, `godot-class-registry.json` to `--output-dir`. It also copies the bundled static `globals/` folder and `index.d.ts` from the installed package's `typings/` into `--output-dir` (skipped when `--output-dir` _is_ the package's own bundled folder, e.g. when re-running `yarn generate:godot-typings` in the source tree).
+The `generate-gdscript-global-typings` command outputs the generated `classes/`, `godot-class-registry.json` to `--output-dir`. It also copies the bundled static `globals/` folder and `index.d.ts` from the installed package's `typings/` into `--output-dir` (skipped when `--output-dir` _is_ the package's own bundled folder, e.g. when re-running `bun run generate:godot-typings` in the source tree).
 
 A plain `Dictionary` (no type arguments) is `UntypedDictionary`: the dictionary methods plus a string / number index signature of `unknown`, so it accepts literals with any keys and `d["key"]`, and every typed `Dictionary<K, V>` and object-literal type fits it. A value typed by an `interface` does not, and a `Dictionary` does not cast to one with `as`: TypeScript gives interfaces no implicit index signature, so describe dictionary shapes with `type`. A `Dictionary<unknown, V>` or `Dictionary<any, V>` (keys of any type, a GD `Variant` key) is `AnyKeyDictionary<V>`: it takes literals and `d["key"]` like a string-keyed dictionary, and `get` / `set` take a key of any type with values of type `V`; `d["key"]` reads `V | undefined`. Type errors name the bare type `UntypedDictionary` where the code says `Dictionary`. `Dictionary<K, V>` with string or number keys is an object with an optional index (`{ [P in K]?: V }`), so `d[k]` reads `V | undefined`; with any other key type it offers only the typed methods (`get`, `set`, `keys`, …).
 
@@ -62,7 +62,26 @@ Generated typings distinguish between value types and reference types for nullab
 
 A type is classified as a value type if its Godot XML documentation includes a copy constructor (a constructor with a single parameter of its own type). This is derived automatically from the parsed XML docs at generation time — no hardcoded type lists.
 
+**Object parameters** take `null` where the engine says so: when it is the default (`tree.create_item(null, 0)`), and in setters (`mesh.set_surface_override_material(0, null)`), unless the engine marks the parameter as required (`add_child()`). For the other methods Godot's data doesn't say, and the typings refuse `null`; write `null!` where you know better.
+
 **Overrides**: `typings-overrides/non-nullable.json` restores non-null return types for specific members where `null` is never returned in practice, such as `Node.get_tree()`, `get_viewport()` and `get_window()`. See [`non-nullable.json`](#2-non-nullablejson--opt-members-out-of-t--null).
+
+## Engine classes by name
+
+An engine class is its own type, even when it adds no member to its parent: a `VBoxContainer` doesn't pass for an `HBoxContainer`, nor a `PackedFloat64Array` for a `PackedFloat32Array`. Classes that Godot can't instantiate, such as `CanvasItem`, are `abstract`, so `new CanvasItem()` is an error.
+
+TypeScript can't check everything Godot does. It accepts these, and Godot reports them:
+
+- a `float` where an `int` is expected: both are `number`
+- an `Array<Sprite2D>` where an `Array<Node>` is expected
+- an override with a narrower parameter (`_input(event: InputEventKey)`), or with a result where Godot has none (`_ready(): int`)
+- an array with the wrong elements in a constructor: `PackedInt32Array(['a'])`
+
+And it refuses some conversions Godot does on assignment, such as a string for a `NodePath` or a `Vector2i` for a `Vector2`. A packed array takes a plain one, on engine properties and in engine calls: `line.points = [Vector2(0, 0)]`, `', '.join(names)`. Elsewhere, write the constructor (`NodePath('../Player')`) or [`gd.as`](/typescript-to-gdscript/reference/gd-helpers/#type-casting-as).
+
+## Keys named like a dictionary method
+
+Every object type has Godot's dictionary methods in TypeScript, so a literal that leaves out an optional key with such a name (`{ id: 'x' }` for `{ id: string; size?: int }`) is an error to plain `tsc`. `tstogd` and [the VS Code extension](/typescript-to-gdscript/reference/ide-integration/#errors-of-typescript-that-mean-nothing-here) leave that one out.
 
 ## Generic engine classes
 
@@ -164,7 +183,7 @@ UIDs are read from Godot's own metadata — the `.tscn`/`.tres` header, the `.gd
 
 - **Typed `get_parent()`**: resolves to the parent's type in the same scene, including the parent of an instanced scene seen from the scene that instances it. A scene's root node gets `Node | null`: which scene holds it isn't part of its own scene, and it can be added anywhere at runtime, or not yet. Pass a type when you know it: `get_parent<Level>()` gives `Level | null`.
 
-- **Typed `get_child(idx)`**: resolves to child node type by index
+- **Typed `get_child(idx)`**: resolves to child node type by index. Any other index is `Node | null`
 
 - **Instanced scene support**: instanced scene nodes carry their full tree, enabling deep path traversal
 
@@ -175,6 +194,13 @@ UIDs are read from Godot's own metadata — the `.tscn`/`.tres` header, the `.gd
   ```typescript
   let enemies: Array<Player | Enemy> =
     this.get_tree().get_nodes_in_group('entities');
+  ```
+
+- **A node fits a scene's type** (`GodotScenes['res://enemy.tscn']`) when it has the nodes of that scene: an instance fits, and so does a scene that inherits it. A variable without a type takes the one of its first node, with that node's children. Declare it if it should hold others
+
+  ```ts
+  let panel: Control = this.get_node('MainMenu');
+  panel = this.get_node('Settings'); // without `: Control` an error if the children differ
   ```
 
 - **Autoload scenes**: scene autoloads typed as tree nodes with `get_node()` support
@@ -239,8 +265,8 @@ Options:
 
 - `--godot-source <dir>` — A Godot source tree; reads `doc/classes/`, every `modules/*/doc_classes/` and every `platform/*/doc_classes/`.
 - `--docs-dir <dirs...>` — Extra Godot XML class documentation directories. One of the two options is required.
-- `--output-dir <dir>` — Root typings output directory (default: `typings`).
-- `--override-dir <dir>` — User override directory for `.d.ts` files and `non-nullable.json` (combined with bundled defaults).
+- `--output-dir <dir>` — Root typings output directory (default: `typings`). Generated files of an earlier run are replaced; your own files in `classes/` stay.
+- `--override-dir <dir>` — User override directory for `.d.ts` files, `non-nullable.json` and `extension-api.json` (combined with bundled defaults).
 - `--no-default-overrides` — Disable the bundled default overrides.
 
 ### Using it for a custom Godot build
@@ -353,4 +379,13 @@ By default every reference-typed return is widened to `T | null` (see [Nullable 
 
 With the entry above, `node.get_tree()` is typed `SceneTree` instead of `SceneTree | null`. Your `non-nullable.json` merges with the bundled one **per class**: a class you list replaces the bundled member list for that class (so re-list the bundled members if you're extending an already-covered class like `Node`), while classes you omit keep their bundled entries. See the bundled [`typings-overrides/non-nullable.json`](https://github.com/nnn3d/typescript-to-gdscript/blob/master/typings-overrides/non-nullable.json) for the full default set.
 
-> Both file kinds are optional and independent — an override dir can have just `.d.ts` files, just `non-nullable.json`, or both. After generating, point `tsconfig.json` + `tstogd.json` at the output folder as shown above.
+#### 3. `extension-api.json` — facts the docs leave out
+
+Godot's API dump says which parameters and results are never `null`, which classes can't be instantiated, and which properties have no documentation. The bundled file has this for Godot 4.8. For your own build, dump it into your override directory; it replaces the bundled one:
+
+```bash
+cd my-overrides && /path/to/your-godot --headless --dump-extension-api-with-docs
+mv extension_api.json extension-api.json
+```
+
+> All file kinds are optional and independent. After generating, point `tsconfig.json` + `tstogd.json` at the output folder as shown above.

@@ -3,6 +3,7 @@
 
 /** Wrapper to use a PacketPeer over a StreamPeer. */
 declare class PacketPeerStream extends PacketPeer {
+  private __is_PacketPeerStream: true;
   input_buffer_max_size: int;
   output_buffer_max_size: int;
   /** The wrapped {@link StreamPeer} object. */

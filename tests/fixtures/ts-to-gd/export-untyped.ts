@@ -20,8 +20,8 @@ export class ExportUntyped extends Node {
 
   // The typed export annotations carry the type themselves and accept
   // an untyped variable, so they are left alone.
-  @export_range(0, 10) ranged!: UnknownAddonThing;
-  @export_node_path('Node2D') path_export!: UnknownAddonThing;
+  @export_range(0, 10) ranged!: unknown;
+  @export_node_path('Node2D') path_export!: unknown;
 
   // Without `@export` a bare `var` is perfectly valid.
   plain!: UnknownAddonThing;

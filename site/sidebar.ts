@@ -45,6 +45,7 @@ const GROUPS: { label: string; items: Entry[] }[] = [
       'guide/shared-packages',
       'guide/addons',
       'guide/custom-godot-builds',
+      'guide/exported-games',
       'guide/escape-hatches',
       'guide/caveats',
       'guide/faq',

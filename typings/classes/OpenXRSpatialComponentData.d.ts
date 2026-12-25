@@ -3,6 +3,7 @@
 
 /** Object for storing OpenXR spatial entity component data. */
 declare class OpenXRSpatialComponentData extends RefCounted {
+  private __is_OpenXRSpatialComponentData: true;
   /** Return the component type for the component we store data for. */
   _get_component_type(): int;
   /**

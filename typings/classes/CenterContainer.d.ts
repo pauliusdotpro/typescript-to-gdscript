@@ -3,6 +3,7 @@
 
 /** A container that keeps child controls in its center. */
 declare class CenterContainer extends Container {
+  private __is_CenterContainer: true;
   /** If `true`, centers children relative to the {@link CenterContainer}'s top left corner. */
   use_top_left: boolean;
   set_use_top_left(value: boolean): void;

@@ -1,5 +1,5 @@
 // tests/site/code-titles.test.ts
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'bun:test';
 import { codeTitles } from '../../site/plugins/code-titles.js';
 
 /** The title the plugin leaves on a block of `language` with `title` set. */

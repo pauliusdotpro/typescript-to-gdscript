@@ -3,6 +3,7 @@
 
 /** OpenXR extension that defines "self rendering" for spatial containers. */
 declare class OpenXRSpatialContainerSelfRenderingExtension extends OpenXRExtensionWrapper {
+  private __is_OpenXRSpatialContainerSelfRenderingExtension: true;
   /**
    * Returns `true` if spatial container self rendering is enabled in the project settings and available on the current runtime.
    */

@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** An internal class used by {@link PackedDataContainer} to pack nested arrays and dictionaries. */
-declare class PackedDataContainerRef extends RefCounted {
+declare abstract class PackedDataContainerRef extends RefCounted {
+  private __is_PackedDataContainerRef: true;
   /** Returns the size of the packed container (see {@link Array.size} and {@link Dictionary.size}). */
   size(): int;
 }

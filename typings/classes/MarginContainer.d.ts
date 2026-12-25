@@ -3,6 +3,7 @@
 
 /** A container that keeps a margin around its child controls. */
 declare class MarginContainer extends Container {
+  private __is_MarginContainer: true;
 }
 
 declare namespace MarginContainer {

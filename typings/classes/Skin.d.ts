@@ -3,6 +3,7 @@
 
 /** A list of inverse bind poses and corresponding bones. */
 declare class Skin extends Resource {
+  private __is_Skin: true;
   /**
    * Adds a bind pose matrix of `pose` and associated bone index `bone` to the bind pose list and increases the bind count by 1.
    */

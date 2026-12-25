@@ -3,6 +3,7 @@
 
 /** Provides access to AES encryption/decryption of raw data. */
 declare class AESContext extends RefCounted {
+  private __is_AESContext: true;
   /** Close this AES context so it can be started again. See {@link start}. */
   finish(): void;
   /**

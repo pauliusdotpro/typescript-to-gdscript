@@ -3,6 +3,7 @@
 
 /** Adds a high-shelf filter to an audio bus. */
 declare class AudioEffectHighShelfFilter extends AudioEffectFilter {
+  private __is_AudioEffectHighShelfFilter: true;
 }
 
 declare namespace AudioEffectHighShelfFilter {

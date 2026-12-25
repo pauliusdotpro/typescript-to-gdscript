@@ -3,6 +3,7 @@
 
 /** A comparison function for common types within the visual shader graph. */
 declare class VisualShaderNodeCompare extends VisualShaderNode {
+  private __is_VisualShaderNodeCompare: true;
   /** Extra condition which is applied if {@link type} is set to {@link CTYPE_VECTOR_3D}. */
   condition: VisualShaderNodeCompare.Condition;
   /** A comparison function. */

@@ -3,8 +3,10 @@
 
 /** A frame other visual shader nodes can be attached to for better organization. */
 declare class VisualShaderNodeFrame extends VisualShaderNodeResizableBase {
+  private __is_VisualShaderNodeFrame: true;
   /** The list of nodes attached to the frame. */
-  attached_nodes: PackedInt32Array;
+  get attached_nodes(): PackedInt32Array;
+  set attached_nodes(value: PackedInt32Array | Array<int>);
   /** If `true`, the frame will automatically resize to enclose all attached nodes. */
   autoshrink: boolean;
   /** The color of the frame when {@link tint_color_enabled} is `true`. */

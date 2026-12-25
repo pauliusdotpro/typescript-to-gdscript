@@ -3,6 +3,7 @@
 
 /** A 3D node representing a spatially-tracked controller. */
 declare class XRController3D extends XRNode3D {
+  private __is_XRController3D: true;
   /**
    * Returns a numeric value for the input with the given `name`. This is used for triggers and grip sensors.
    * **Note:** The current {@link XRInterface} defines the `name` for each input. In the case of OpenXR, these are the names of actions in the current action set.

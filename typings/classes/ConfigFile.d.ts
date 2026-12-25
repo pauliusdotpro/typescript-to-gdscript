@@ -3,6 +3,7 @@
 
 /** Helper class to handle INI-style files. */
 declare class ConfigFile extends RefCounted {
+  private __is_ConfigFile: true;
   /** Removes the entire contents of the config. */
   clear(): void;
   /** Obtain the text version of this config file (the same text that would be written to a file). */

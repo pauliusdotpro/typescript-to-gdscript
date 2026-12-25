@@ -2,16 +2,16 @@
  * Fields of the installed `typescript-to-gdscript` package, read from its
  * own `package.json`. The version is used for the CLI `--version` flag and
  * for cache invalidation, so both always report the same number; the
- * TypeScript peer range is what `tstogd init` installs.
+ * TypeScript range is what `tstogd init` installs.
  */
 
-import { readFileSync } from 'fs';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
+import { readTextFile } from './text-file.ts';
 
 interface PackageJson {
   version?: unknown;
-  peerDependencies?: Record<string, unknown>;
+  dependencies?: Record<string, unknown>;
 }
 
 let cached: { path: string; json: PackageJson } | undefined;
@@ -25,10 +25,11 @@ function readPackageJson(): { path: string; json: PackageJson } {
 
   let raw: string;
   try {
-    raw = readFileSync(pkgPath, 'utf-8');
+    raw = readTextFile(pkgPath);
   } catch (err) {
     throw new Error(
       `Cannot read the package.json: failed to read ${pkgPath} (${(err as Error).message})`,
+      { cause: err },
     );
   }
 
@@ -37,6 +38,7 @@ function readPackageJson(): { path: string; json: PackageJson } {
   } catch (err) {
     throw new Error(
       `Cannot read the package.json: ${pkgPath} is not valid JSON (${(err as Error).message})`,
+      { cause: err },
     );
   }
 }
@@ -57,13 +59,13 @@ export function getPackageVersion(): string {
   return version;
 }
 
-/** Reads the `typescript` peer dependency range from the package's `package.json`. */
-export function getTypescriptPeerRange(): string {
+/** Reads the range of the `typescript` dependency from the package's `package.json`. */
+export function getTypescriptRange(): string {
   const { path, json } = packageJson();
-  const range = json.peerDependencies?.typescript;
+  const range = json.dependencies?.typescript;
   if (typeof range !== 'string' || range === '') {
     throw new Error(
-      `Cannot read the TypeScript peer range: ${path} has no "peerDependencies.typescript" field`,
+      `Cannot read the TypeScript range: ${path} has no "dependencies.typescript" field`,
     );
   }
   return range;

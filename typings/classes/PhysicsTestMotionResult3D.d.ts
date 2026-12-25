@@ -3,6 +3,7 @@
 
 /** Describes the motion and collision result from {@link PhysicsServer3D.body_test_motion}. */
 declare class PhysicsTestMotionResult3D extends RefCounted {
+  private __is_PhysicsTestMotionResult3D: true;
   /**
    * Returns the colliding body's attached {@link Object} given a collision index (the deepest collision by default), if a collision occurred.
    */

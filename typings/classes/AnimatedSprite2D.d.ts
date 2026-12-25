@@ -3,6 +3,7 @@
 
 /** Sprite node that contains multiple textures as frames to play for animation. */
 declare class AnimatedSprite2D extends Node2D {
+  private __is_AnimatedSprite2D: true;
   /**
    * The current animation from the {@link sprite_frames} resource. If this value is changed, the {@link frame} counter and the {@link frame_progress} are reset.
    */

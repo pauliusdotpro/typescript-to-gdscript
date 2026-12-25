@@ -3,6 +3,7 @@
 
 /** A {@link Transform3D} constant for use within the visual shader graph. */
 declare class VisualShaderNodeTransformConstant extends VisualShaderNodeConstant {
+  private __is_VisualShaderNodeTransformConstant: true;
   /** A {@link Transform3D} constant which represents the state of this node. */
   constant: Transform3D;
   set_constant(value: Transform3D | Projection): void;

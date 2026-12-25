@@ -5,6 +5,7 @@
  * A container that arranges child controls horizontally or vertically and provides grabbers for adjusting the split ratios between them.
  */
 declare class SplitContainer extends Container {
+  private __is_SplitContainer: true;
   /**
    * If `true`, the draggers will be disabled and the children will be sized as if all {@link split_offsets} were `0`.
    */
@@ -38,7 +39,8 @@ declare class SplitContainer extends Container {
    * If none of the {@link Control} nodes before the dragger are expanded, the default position will be at the start of the {@link SplitContainer}. If none of the {@link Control} nodes after the dragger are expanded, the default position will be at the end of the {@link SplitContainer}. If the dragger is in between expanded {@link Control} nodes, the default position will be in the middle, based on the {@link Control.size_flags_stretch_ratio}s and minimum sizes.
    * **Note:** If the split offsets cause {@link Control} nodes to overlap, the first split will take priority when resolving the positions.
    */
-  split_offsets: PackedInt32Array;
+  get split_offsets(): PackedInt32Array;
+  set split_offsets(value: PackedInt32Array | Array<int>);
   /**
    * If `true`, a touch-friendly drag handle will be enabled for better usability on smaller screens. Unlike the standard grabber, this drag handle overlaps the {@link SplitContainer}'s children and does not affect their minimum separation. The standard grabber will no longer be drawn when this option is enabled.
    */

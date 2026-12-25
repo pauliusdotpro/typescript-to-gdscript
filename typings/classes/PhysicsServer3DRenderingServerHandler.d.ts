@@ -5,6 +5,7 @@
  * A class used to provide {@link PhysicsServer3DExtension._soft_body_update_rendering_server} with a rendering handler for soft bodies.
  */
 declare class PhysicsServer3DRenderingServerHandler extends GodotObject {
+  private __is_PhysicsServer3DRenderingServerHandler: true;
   /** Called by the {@link PhysicsServer3D} to set the bounding box for the {@link SoftBody3D}. */
   _set_aabb(aabb: AABB): void;
   /**

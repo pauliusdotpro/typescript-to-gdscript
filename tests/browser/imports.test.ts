@@ -1,12 +1,13 @@
-import { describe, it, expect } from 'vitest';
-import ts from 'typescript';
-import { createMemoryHost } from '../../src/parser/typescript/memory-host.js';
+import { describe, it, expect } from 'bun:test';
+import * as ts from '../../src/typescript/index.ts';
 import { convertTsToGd } from '../../src/converter/ts-to-gd/index.js';
 import { COMPILER_OPTIONS } from '../../src/browser/index.js';
 
 describe('runtime imports in an in-memory program', () => {
   it('resolves a renamed import to a file that exists only in memory', () => {
-    const host = createMemoryHost(
+    const program = ts.createProgram(
+      ['/p/a.gd.d.ts', '/p/a.ts', '/p/b.ts'],
+      COMPILER_OPTIONS,
       new Map([
         [
           '/p/a.gd.d.ts',
@@ -19,11 +20,6 @@ describe('runtime imports in an in-memory program', () => {
         ],
       ]),
     );
-    const program = ts.createProgram({
-      rootNames: ['/p/a.gd.d.ts', '/p/a.ts', '/p/b.ts'],
-      options: COMPILER_OPTIONS,
-      host,
-    });
 
     const result = convertTsToGd({
       filePath: '/p/b.ts',

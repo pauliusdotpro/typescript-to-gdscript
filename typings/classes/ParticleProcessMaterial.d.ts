@@ -3,6 +3,7 @@
 
 /** Holds a particle configuration for {@link GPUParticles2D} or {@link GPUParticles3D} nodes. */
 declare class ParticleProcessMaterial extends Material {
+  private __is_ParticleProcessMaterial: true;
   /**
    * The alpha value of each particle's color will be multiplied by this {@link CurveTexture} over its lifetime.
    * **Note:** {@link alpha_curve} multiplies the particle mesh's vertex colors. To have a visible effect on a {@link BaseMaterial3D}, {@link BaseMaterial3D.vertex_color_use_as_albedo} *must* be `true`. For a {@link ShaderMaterial}, `ALPHA *= COLOR.a;` must be inserted in the shader's `fragment()` function. Otherwise, {@link alpha_curve} will have no visible effect.
@@ -385,6 +386,40 @@ declare class ParticleProcessMaterial extends Material {
   velocity_limit_curve: Texture2D | null;
   /** A pivot point used to calculate radial and orbital velocity of particles. */
   velocity_pivot: Vector3;
+  /** An internal property, not documented by Godot. */
+  angle: Vector2;
+  /** An internal property, not documented by Godot. */
+  initial_velocity: Vector2;
+  /** An internal property, not documented by Godot. */
+  angular_velocity: Vector2;
+  /** An internal property, not documented by Godot. */
+  directional_velocity: Vector2;
+  /** An internal property, not documented by Godot. */
+  orbit_velocity: Vector2;
+  /** An internal property, not documented by Godot. */
+  radial_velocity: Vector2;
+  /** An internal property, not documented by Godot. */
+  linear_accel: Vector2;
+  /** An internal property, not documented by Godot. */
+  radial_accel: Vector2;
+  /** An internal property, not documented by Godot. */
+  tangential_accel: Vector2;
+  /** An internal property, not documented by Godot. */
+  damping: Vector2;
+  /** An internal property, not documented by Godot. */
+  scale: Vector2;
+  /** An internal property, not documented by Godot. */
+  scale_over_velocity: Vector2;
+  /** An internal property, not documented by Godot. */
+  hue_variation: Vector2;
+  /** An internal property, not documented by Godot. */
+  anim_speed: Vector2;
+  /** An internal property, not documented by Godot. */
+  anim_offset: Vector2;
+  /** An internal property, not documented by Godot. */
+  turbulence_influence: Vector2;
+  /** An internal property, not documented by Godot. */
+  turbulence_initial_displacement: Vector2;
   set_alpha_curve(value: Texture2D | null): void;
   get_alpha_curve(): Texture2D | null;
   set_attractor_interaction_enabled(value: boolean): void;
@@ -515,7 +550,7 @@ declare class ParticleProcessMaterial extends Material {
   /** Sets the minimum value range for the given parameter. */
   set_param_min(param: ParticleProcessMaterial.Parameter, value: float): void;
   /** Sets the {@link Texture2D} for the specified {@link Parameter}. */
-  set_param_texture(param: ParticleProcessMaterial.Parameter, texture: Texture2D): void;
+  set_param_texture(param: ParticleProcessMaterial.Parameter, texture: Texture2D | null): void;
   /** Sets the `particle_flag` to `enable`. */
   set_particle_flag(particle_flag: ParticleProcessMaterial.ParticleFlags, enable: boolean): void;
 

@@ -10,6 +10,11 @@
 interface CallableFunction extends Function {
   // bind: 0 args — returns same callable
   bind<F>(this: F): F;
+  // bind: to a function with optional parameters
+  bind<A extends any[], B extends _GDOptionalBind<A>, R>(
+    this: (...args: A) => R,
+    ...bound: B
+  ): (...args: _GDAfterBind<A, B>) => R;
   // bind: 1 arg from end
   bind<Init extends any[], L, R>(
     this: (...args: [...Init, L]) => R,
@@ -45,7 +50,7 @@ interface CallableFunction extends Function {
     arg4: L4,
     arg5: L5,
   ): (...args: Init) => R;
-  // bind: optional parameters or an open rest — untyped Callable
+  // bind: an open rest — untyped Callable
   bind<A extends any[]>(
     this: (...args: A) => any,
     ...bound: _GDLooseBind<A>

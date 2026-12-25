@@ -10,7 +10,8 @@
  * callable does not need the widening — `CallableFunction.bind` returns
  * a proper function type with the bound arguments removed.
  */
-declare class Signal<T extends any[] = any[]> {
+declare abstract class Signal<T extends any[] = any[]> {
+  readonly [__value_type]: 'Signal';
   /**
   * `flags` takes `Object.ConnectFlags` values (`CONNECT_ONE_SHOT`,
   * `CONNECT_DEFERRED`, …). Returns an `Error` code, as Godot does.
@@ -96,3 +97,9 @@ declare class Signal<T extends any[] = any[]> {
   */
   private then(onfulfilled: (value: _GDSignalAwaited<T>) => void): void;
 }
+/** Constructs an empty {@link Signal} with no object nor signal name bound. */
+declare function Signal<T extends any[] = any[]>(): Signal<T>;
+/** Constructs a {@link Signal} as a copy of the given {@link Signal}. */
+declare function Signal<T extends any[] = any[]>(from_: Signal<T>): Signal<T>;
+/** Creates a {@link Signal} object referencing a signal named `signal` in the specified `object`. */
+declare function Signal<T extends any[] = any[]>(object: GodotObject, signal: string): Signal<T>;

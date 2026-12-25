@@ -3,6 +3,7 @@
 
 /** Contains a {@link Curve3D} path for {@link PathFollow3D} nodes to follow. */
 declare class Path3D extends Node3D {
+  private __is_Path3D: true;
   /** A {@link Curve3D} describing the path. */
   curve: Curve3D | null;
   /**

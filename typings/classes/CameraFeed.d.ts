@@ -3,6 +3,7 @@
 
 /** A camera feed gives you access to a single physical camera attached to your device. */
 declare class CameraFeed extends RefCounted {
+  private __is_CameraFeed: true;
   /** If `true`, the feed is active. */
   feed_is_active: boolean;
   /** The transform applied to the camera's image. */
@@ -49,11 +50,11 @@ declare class CameraFeed extends RefCounted {
   /** Sets the position of this camera. */
   set_position(position: CameraFeed.FeedPosition): void;
   /** Sets RGB image for this feed. */
-  set_rgb_image(rgb_image: Image): void;
+  set_rgb_image(rgb_image: Image | null): void;
   /** Sets YCbCr image for this feed. */
-  set_ycbcr_image(ycbcr_image: Image): void;
+  set_ycbcr_image(ycbcr_image: Image | null): void;
   /** Sets Y and CbCr images for this feed. */
-  set_ycbcr_images(y_image: Image, cbcr_image: Image): void;
+  set_ycbcr_images(y_image: Image | null, cbcr_image: Image | null): void;
 
   /** Emitted when the format has changed. */
   format_changed: Signal<[]>;

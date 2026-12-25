@@ -87,15 +87,14 @@ export class Operators extends Node {
   // `x not in y` is one operator, not a `not` applied to `x`. tree-sitter
   // gives it the same shape as `is not`: the anonymous children carry both
   // words.
-
   test_not_in(items: Array<any>, key: string) {
-    let absent: boolean = !(key in items);
-    let present: boolean = key in items;
-    let lifted: boolean = !(key in items);
-    let double_not: boolean = !!(key in items);
+    let absent: boolean = !items.has(key);
+    let present: boolean = items.has(key);
+    let lifted: boolean = !items.has(key);
+    let double_not: boolean = !!items.has(key);
     // `!` is the same operator as `not` and binds the same way.
-    let bang_lifted: boolean = !(key in items);
-    let bang_double: boolean = !!(key in items);
+    let bang_lifted: boolean = !items.has(key);
+    let bang_double: boolean = !!items.has(key);
     let bang_compare: boolean = !(key === "k");
   }
 }

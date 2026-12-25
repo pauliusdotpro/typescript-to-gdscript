@@ -1,7 +1,8 @@
-import ts from 'typescript';
+import * as ts from '../../typescript/index.ts';
 import { GD_OPERATOR_BY_HELPER } from '../common/gd-ops.ts';
 import type { TransformerDelegate } from './transformer-types.ts';
 import { emitOperand } from './gd-cast.ts';
+import { opaque, type GdExpr } from './precedence.ts';
 import { sanitizeFunctionName } from '../../typings/class-generator.ts';
 
 /**
@@ -86,13 +87,12 @@ function emitGdDict(t: TransformerDelegate, node: ts.CallExpression): string {
     const valueNode = element.elements[1]!;
 
     let key: string;
-    if (ts.isStringLiteral(keyNode)) {
-      key = t.emitStringLiteral(keyNode);
-    } else if (ts.isNumericLiteral(keyNode)) {
-      key = keyNode.getText(t.ctx.sourceFile);
-    } else if (ts.isIdentifier(keyNode)) {
-      key = keyNode.text;
-    } else if (ts.isPropertyAccessExpression(keyNode)) {
+    if (
+      ts.isStringLiteral(keyNode) ||
+      ts.isNumericLiteral(keyNode) ||
+      ts.isIdentifier(keyNode) ||
+      ts.isPropertyAccessExpression(keyNode)
+    ) {
       key = t.emitExpression(keyNode);
     } else {
       t.addDiagnostic(
@@ -100,7 +100,7 @@ function emitGdDict(t: TransformerDelegate, node: ts.CallExpression): string {
         'error',
         'gd.dict() keys must be identifiers, property accesses, or string/number literals, not expressions',
       );
-      key = keyNode.getText(t.ctx.sourceFile);
+      key = keyNode.getText();
     }
 
     const value = t.emitExpression(valueNode);
@@ -189,16 +189,12 @@ export function processGdEval(
   } else if (ts.isTemplateExpression(arg)) {
     t.addDiagnostic(
       node,
-      'warning',
+      'error',
       'gd.eval with template expressions is not supported',
     );
     return null;
   } else {
-    t.addDiagnostic(
-      node,
-      'warning',
-      'gd.eval argument must be a string literal',
-    );
+    t.addDiagnostic(node, 'error', 'gd.eval argument must be a string literal');
     return null;
   }
 
@@ -271,6 +267,30 @@ export function processGdEval(
     }
   }
   return out;
+}
+
+/**
+ * `gd.eval('code')` used as a value: one line of GDScript, in the place of the
+ * call. Its operators are unknown, so it is grouped next to any other.
+ */
+export function tryEmitGdEvalValue(
+  t: TransformerDelegate,
+  node: ts.CallExpression,
+): GdExpr | string | null {
+  if (!isGdEvalCall(node)) return null;
+  const lines = processGdEval(t, node);
+  if (lines?.length === 1) return opaque(lines[0]!);
+  const [arg] = node.arguments;
+  // Anything but a plain string is reported by `processGdEval`.
+  if (lines || !arg || (ts.isStringLiteralLikeNode(arg) && !arg.text.trim())) {
+    t.addDiagnostic(
+      node,
+      'error',
+      'gd.eval in the middle of an expression takes one line of GDScript. ' +
+        'Put several lines in a statement or a variable initializer.',
+    );
+  }
+  return 'null';
 }
 
 /**

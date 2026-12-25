@@ -3,6 +3,7 @@
 
 /** Acceleration structure geometry (used by {@link RenderingDevice}). */
 declare class RDAccelerationStructureGeometry extends RefCounted {
+  private __is_RDAccelerationStructureGeometry: true;
   /** Flags for the geometry. */
   flags: int;
   /** Buffer containing vertex indices. If `null`, triangles are non-indexed. */

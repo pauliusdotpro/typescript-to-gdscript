@@ -3,6 +3,7 @@
 
 /** Represents axis motions (such as joystick or analog triggers) from a gamepad. */
 declare class InputEventJoypadMotion extends InputEvent {
+  private __is_InputEventJoypadMotion: true;
   /** Axis identifier. */
   axis: JoyAxis;
   /**

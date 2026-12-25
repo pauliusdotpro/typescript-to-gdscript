@@ -3,6 +3,7 @@
 
 /** Spatial entity tracker for our spatial entity plane tracking extension. */
 declare class OpenXRPlaneTracker extends OpenXRSpatialEntityTracker {
+  private __is_OpenXRPlaneTracker: true;
   /** The bounding size of the plane. This is a 2D size. */
   bounds_size: Vector2;
   /** The main alignment in space of this plane. */

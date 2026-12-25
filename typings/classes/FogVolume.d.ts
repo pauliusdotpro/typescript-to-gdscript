@@ -3,6 +3,7 @@
 
 /** A region that contributes to the default volumetric fog from the world environment. */
 declare class FogVolume extends VisualInstance3D {
+  private __is_FogVolume: true;
   /**
    * The {@link Material} used by the {@link FogVolume}. Can be either a built-in {@link FogMaterial} or a custom {@link ShaderMaterial}.
    */

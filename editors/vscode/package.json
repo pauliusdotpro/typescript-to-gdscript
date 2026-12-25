@@ -1,0 +1,118 @@
+{
+  "name": "tstogd",
+  "displayName": "TypeScript to GDScript",
+  "description": "Converter and Godot errors while you write Godot scripts in TypeScript",
+  "version": "0.1.0",
+  "publisher": "nnn3d",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "homepage": "https://nnn3d.github.io/typescript-to-gdscript/guide/editor-setup/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/nnn3d/typescript-to-gdscript.git",
+    "directory": "editors/vscode"
+  },
+  "bugs": {
+    "url": "https://github.com/nnn3d/typescript-to-gdscript/issues"
+  },
+  "categories": [
+    "Linters",
+    "Programming Languages"
+  ],
+  "keywords": [
+    "godot",
+    "gdscript",
+    "typescript"
+  ],
+  "engines": {
+    "vscode": "^1.101.0"
+  },
+  "main": "./dist/extension.cjs",
+  "extensionKind": [
+    "workspace"
+  ],
+  "activationEvents": [
+    "workspaceContains:**/tstogd.json"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "The extension runs the tstogd that the project has installed."
+    },
+    "virtualWorkspaces": false
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "tstogd.restart",
+        "title": "Restart Language Server",
+        "category": "tstogd"
+      },
+      {
+        "command": "tstogd.showLog",
+        "title": "Show Log",
+        "category": "tstogd"
+      }
+    ],
+    "configuration": {
+      "title": "TypeScript to GDScript",
+      "properties": {
+        "tstogd.godotErrors": {
+          "type": "string",
+          "enum": [
+            "project",
+            "on",
+            "off"
+          ],
+          "enumDescriptions": [
+            "As `disableGodotLint` in tstogd.json says.",
+            "Always.",
+            "Never."
+          ],
+          "default": "project",
+          "scope": "window",
+          "description": "Whether Godot checks the generated scripts while you type."
+        },
+        "tstogd.path": {
+          "type": "string",
+          "default": "",
+          "scope": "machine-overridable",
+          "description": "Folder of the typescript-to-gdscript package to run, instead of the one installed in the project."
+        },
+        "tstogd.node": {
+          "type": "string",
+          "default": "",
+          "scope": "machine-overridable",
+          "description": "Node.js executable (22.12 or newer) that runs tstogd, instead of the one in VS Code."
+        },
+        "tstogd.trace.server": {
+          "type": "string",
+          "enum": [
+            "off",
+            "messages",
+            "verbose"
+          ],
+          "default": "off",
+          "scope": "window",
+          "description": "Log the messages between VS Code and the language server."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "bun build src/extension.ts --outfile dist/extension.cjs --target node --format cjs --external vscode --minify",
+    "check": "bun check",
+    "test": "bun test tests",
+    "test:vscode": "node tests/vscode/run.mjs",
+    "package": "bun run build && bunx @vscode/vsce@4.1.1 package --no-dependencies --out tstogd.vsix"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.5.0",
+    "@types/node": "^22.19.15",
+    "@types/vscode": "1.101.0",
+    "@vscode/test-electron": "^4.0.0",
+    "typescript": "~7.1.2",
+    "vscode-languageclient": "^12.0.0"
+  }
+}

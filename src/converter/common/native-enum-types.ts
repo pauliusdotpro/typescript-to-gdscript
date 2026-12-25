@@ -1,4 +1,4 @@
-import ts from 'typescript';
+import * as ts from '../../typescript/index.ts';
 import {
   godotEnumIdentifier,
   NATIVE_ENUM_NAMESPACE,
@@ -19,7 +19,9 @@ export function nativeEnumOwner(
 ): ts.ModuleDeclaration | null {
   if (!ts.isModuleBlock(declaration.parent)) return null;
   const owner = declaration.parent.parent;
-  return isNativeEnumNamespace(owner.parent) ? owner : null;
+  return ts.isModuleDeclaration(owner) && isNativeEnumNamespace(owner.parent)
+    ? owner
+    : null;
 }
 
 export function classifyNativeEnumType(
@@ -42,10 +44,10 @@ export function classifyNativeEnumType(
     return undefined;
   }
 
-  const targets = checker
-    .getSymbolAtLocation(declaration.type.typeName)
-    ?.getDeclarations();
-  for (const target of targets ?? []) {
+  const targets = ts.getDeclarations(
+    checker.getSymbolAtLocation(declaration.type.typeName),
+  );
+  for (const target of targets) {
     if (!ts.isEnumDeclaration(target)) continue;
     const owner = nativeEnumOwner(target);
     if (!owner) continue;

@@ -1,19 +1,29 @@
 import { SyntaxType, type SyntaxNode } from '../../parser/gdscript/types.ts';
-import { type GdToTsContext, isGlobalName } from './context.ts';
-import { selfClassNameIfMatches, qualifyClassType } from './type-inference.ts';
+import type { GdToTsContext } from './context.ts';
+import { memberReference } from './class-scope.ts';
+import { emitBlockStyleComment, emitCommentLine } from './comments.ts';
+import { emitDictionary } from './dictionaries.ts';
+import { report } from './report.ts';
+import { resourcePath } from './script-paths.ts';
+import { selfClassNameIfMatches } from './type-names.ts';
 import { emitLambda } from './functions.ts';
 import { escapeTsBindingName } from './identifiers.ts';
 import { sanitizeFunctionName } from '../../typings/class-generator.ts';
 import { firstSyntaxChild, syntaxChildren } from './syntax-children.ts';
+import { emitOperand, emitWithPrec, TS_PREC } from './operators.ts';
+import { reassociate } from './precedence.ts';
 import {
-  tryEmitUniqueNodePath,
-  emitBinaryOp,
-  emitUnaryOp,
-} from './operators.ts';
+  emitNodePathArgument,
+  emitNumber,
+  emitQuotedString,
+  emitString,
+} from './literals.ts';
 
 // ─── Expressions ──────────────────────────────────────────────
 
-export function emitExpr(node: SyntaxNode, ctx: GdToTsContext): string {
+export function emitExpr(raw: SyntaxNode, ctx: GdToTsContext): string {
+  // The grammar groups operators its own way; read them as Godot does.
+  const node = reassociate(raw);
   if (node.type === SyntaxType.Identifier) {
     if (node.text === 'self') return 'this';
     if (node.text === 'null') return 'null';
@@ -23,10 +33,10 @@ export function emitExpr(node: SyntaxNode, ctx: GdToTsContext): string {
     // prefix with `this.` (instance) or `ClassName.` (static — const /
     // static var / enum / inner class / static func). Matches GDScript's
     // convention of accessing statics via the class name.
-    if (ctx.classMembers.has(node.text) && !ctx.localVars.has(node.text)) {
-      const prefix = ctx.staticMembers.has(node.text) ? ctx.className : 'this';
-      return `${prefix}.${node.text}`;
-    }
+    const member = ctx.localVars.has(node.text)
+      ? null
+      : memberReference(node.text, ctx);
+    if (member) return member;
     // Global enum constant → qualified name (e.g. KEY_F21 → Key.KEY_F21)
     const enumQualified = ctx.globalEnumMap.get(node.text);
     if (enumQualified) return enumQualified;
@@ -41,7 +51,6 @@ export function emitExpr(node: SyntaxNode, ctx: GdToTsContext): string {
     // converts back to `gd.get("typeof")` rather than to the callable, so
     // both spellings are wrong in different ways. Say so instead.
     if (
-      !ctx.classMembers.has(node.text) &&
       ctx.registry.isGlobalFunction(node.text) &&
       sanitizeFunctionName(node.text) !== node.text
     ) {
@@ -61,24 +70,10 @@ export function emitExpr(node: SyntaxNode, ctx: GdToTsContext): string {
   }
 
   if (node.type === SyntaxType.Integer || node.type === SyntaxType.Float) {
-    return node.text;
+    return emitNumber(node.text);
   }
 
-  if (node.type === SyntaxType.String) {
-    const text = node.text;
-    // GDScript triple-quoted (multi-line) string → TS template literal. The
-    // raw content keeps its escape sequences (\n, \t, \\, …) — those are valid
-    // in template literals too — so only backticks and `${` need escaping to
-    // avoid accidental TS interpolation / early termination.
-    if (text.startsWith('"""') || text.startsWith("'''")) {
-      const content = text
-        .slice(3, -3)
-        .replace(/`/g, '\\`')
-        .replace(/\$\{/g, '\\${');
-      return '`' + content + '`';
-    }
-    return text;
-  }
+  if (node.type === SyntaxType.String) return emitString(node.text);
 
   if (node.type === SyntaxType.True) return 'true';
   if (node.type === SyntaxType.False) return 'false';
@@ -92,63 +87,26 @@ export function emitExpr(node: SyntaxNode, ctx: GdToTsContext): string {
     return emitAttribute(node, ctx);
   }
 
-  if (node.type === SyntaxType.BinaryOperator) {
-    // Check for %"UniqueNode"/Child pattern — tree-sitter parses / as division
-    const uniqueNodePath = tryEmitUniqueNodePath(node);
-    if (uniqueNodePath !== null) {
-      return `this.get_node("${uniqueNodePath.path}")${uniqueNodePath.suffix}`;
-    }
-    return emitBinaryOp(node, ctx);
-  }
-
-  if (node.type === SyntaxType.UnaryOperator) {
-    return emitUnaryOp(node, ctx);
+  if (
+    node.type === SyntaxType.BinaryOperator ||
+    node.type === SyntaxType.UnaryOperator ||
+    node.type === SyntaxType.ConditionalExpression ||
+    node.type === SyntaxType.AwaitExpression
+  ) {
+    return emitWithPrec(node, ctx).text;
   }
 
   if (node.type === SyntaxType.StringName) {
-    const strChild = node.namedChildren.find(
-      (c) => c.type === SyntaxType.String,
-    );
-    if (strChild) {
-      // Extract the string content
-      const content = strChild.text.slice(1, -1); // remove quotes
-      return `StringName('${content}')`;
-    }
-    // &"text" — extract content between &" and "
-    const text = node.text;
-    const content = text.slice(2, -1);
-    return `StringName('${content}')`;
+    return `StringName(${emitQuotedString(node.text, "'")})`;
   }
 
   if (node.type === SyntaxType.NodePath) {
-    const text = node.text;
-    const content = text.slice(2, -1);
-    return `NodePath('${content}')`;
+    return `NodePath(${emitQuotedString(node.text, "'")})`;
   }
 
+  // $Path, $"Path/To/Node", %Unique, %"Unique"/Child -> this.get_node("…")
   if (node.type === SyntaxType.GetNode) {
-    // $Path -> this.get_node("Path")
-    // $"Path/To/Node" -> this.get_node("Path/To/Node")
-    // %UniqueNode -> this.get_node("%UniqueNode")
-    // %"UniqueNode" -> this.get_node("%UniqueNode")
-    const text = node.text;
-    if (text.startsWith('%"')) {
-      // %"UniqueNode" -> get_node("%UniqueNode")
-      const name = text.slice(2, -1);
-      return `this.get_node("%${name}")`;
-    } else if (text.startsWith('%')) {
-      // %UniqueNode -> get_node("%UniqueNode")
-      const name = text.slice(1);
-      return `this.get_node("%${name}")`;
-    } else if (text.startsWith('$"')) {
-      // $"Path/To/Node" -> get_node("Path/To/Node")
-      const path = text.slice(2, -1);
-      return `this.get_node("${path}")`;
-    } else {
-      // $Path -> get_node("Path")
-      const path = text.slice(1);
-      return `this.get_node("${path}")`;
-    }
+    return `this.get_node(${emitNodePathArgument(node.text)})`;
   }
 
   if (node.type === SyntaxType.Array) {
@@ -156,89 +114,7 @@ export function emitExpr(node: SyntaxNode, ctx: GdToTsContext): string {
     return `[${elements}]`;
   }
 
-  if (node.type === SyntaxType.Dictionary) {
-    const pairNodes = node.namedChildren.filter(
-      (c) => c.type === SyntaxType.Pair,
-    );
-    // A Lua-style pair (`{a = 1}`) NAMES its key: GDScript reads it as the
-    // StringName `&"a"` (verified at runtime), never as the variable `a`,
-    // so it goes out exactly as `{&"a": 1}` would.
-    const isLuaPair = (p: SyntaxNode) =>
-      p.children.some((c) => !c.isNamed && c.type === '=');
-    const emitKey = (p: SyntaxNode) => {
-      const key = p.childForFieldName('left');
-      if (!key) return '';
-      return isLuaPair(p) ? `StringName('${key.text}')` : emitExpr(key, ctx);
-    };
-    // Check if any key is an identifier (variable reference, not string/number literal)
-    const hasIdentifierKey = pairNodes.some((p) => {
-      const key = p.childForFieldName('left');
-      return key && key.type === SyntaxType.Identifier && !isLuaPair(p);
-    });
-    if (hasIdentifierKey) {
-      // Use gd.dict() format for dicts with variable keys
-      const entries = pairNodes.map((p) => {
-        const value = p.childForFieldName('value');
-        const keyStr = emitKey(p);
-        const valStr = value ? emitExpr(value, ctx) : '';
-        return `[${keyStr}, ${valStr}]`;
-      });
-      return `gd.dict([\n${entries.map((e) => `      ${e},`).join('\n')}\n    ])`;
-    }
-    // Check if any key is an expression (binary_operator, subscript, attribute, etc.)
-    const hasExpressionKey = pairNodes.some((p) => {
-      const key = p.childForFieldName('left');
-      return (
-        key &&
-        key.type !== SyntaxType.String &&
-        key.type !== SyntaxType.Integer &&
-        key.type !== SyntaxType.Float
-      );
-    });
-    if (hasExpressionKey) {
-      // Use computed property syntax for expression keys
-      const pairs = pairNodes.map((p) => {
-        const key = p.childForFieldName('left');
-        const value = p.childForFieldName('value');
-        const keyStr = emitKey(p);
-        const valStr = value ? emitExpr(value, ctx) : '';
-        // Wrap non-literal keys in [...]
-        const isLiteral =
-          key &&
-          !isLuaPair(p) &&
-          (key.type === SyntaxType.String ||
-            key.type === SyntaxType.Integer ||
-            key.type === SyntaxType.Float);
-        return isLiteral ? `${keyStr}: ${valStr}` : `[${keyStr}]: ${valStr}`;
-      });
-      return `{\n${pairs.map((p) => `      ${p},`).join('\n')}\n    }`;
-    }
-    // Regular object literal for string/number-keyed dicts
-    const pairs = pairNodes
-      .map((p) => {
-        const key = p.childForFieldName('left');
-        const value = p.childForFieldName('value');
-        return `${key ? emitExpr(key, ctx) : ''}: ${value ? emitExpr(value, ctx) : ''}`;
-      })
-      .join(', ');
-    return `{${pairs}}`;
-  }
-
-  if (node.type === SyntaxType.ConditionalExpression) {
-    // GD: value if cond else other -> TS: cond ? value : other
-    const left = node.childForFieldName('left');
-    const condition = node.childForFieldName('condition');
-    const right = node.childForFieldName('right');
-    if (left && condition && right) {
-      return `${emitExpr(condition, ctx)} ? ${emitExpr(left, ctx)} : ${emitExpr(right, ctx)}`;
-    }
-    return node.text;
-  }
-
-  if (node.type === SyntaxType.AwaitExpression) {
-    const expr = firstSyntaxChild(node);
-    return `await ${expr ? emitExpr(expr, ctx) : ''}`;
-  }
+  if (node.type === SyntaxType.Dictionary) return emitDictionary(node, ctx);
 
   if (node.type === SyntaxType.ParenthesizedExpression) {
     const inner = firstSyntaxChild(node);
@@ -250,7 +126,8 @@ export function emitExpr(node: SyntaxNode, ctx: GdToTsContext): string {
     const obj = node.namedChildren[0];
     const argsNode = node.childForFieldName('arguments');
     const key = argsNode && firstSyntaxChild(argsNode);
-    return `${obj ? emitExpr(obj, ctx) : ''}[${key ? emitExpr(key, ctx) : ''}]`;
+    const head = obj ? emitOperand(obj, ctx, TS_PREC.primary) : '';
+    return `${head}[${key ? emitExpr(key, ctx) : ''}]`;
   }
 
   if (node.type === SyntaxType.Lambda) {
@@ -258,61 +135,78 @@ export function emitExpr(node: SyntaxNode, ctx: GdToTsContext): string {
   }
 
   // Inline comment in expression context — emit as trailing comment
-  if (node.type === SyntaxType.Comment) {
-    const content = node.text.startsWith('##')
-      ? node.text.slice(2).trim()
-      : node.text.slice(1).trim();
-    return `/* ${content} */`;
-  }
+  if (node.type === SyntaxType.Comment) return emitBlockStyleComment(node, ctx);
 
-  // Fallback: return raw text with warning
-  ctx.diagnostics.push({
-    message: `Unhandled GDScript expression: ${node.type}`,
-    severity: 'error',
-    file: ctx.filePath,
-    line: node.startPosition.row + 1,
-    column: node.startPosition.column + 1,
-  });
+  // Fallback: return raw text with an error
+  report(node, ctx, 'error', `Unhandled GDScript expression: ${node.type}`);
   return `/* ERROR: Unhandled GDScript expression: ${node.type} */ ${node.text}`;
 }
 
 // ─── Call Expression ──────────────────────────────────────────
 
 /**
- * Emit a comma-separated list, folding any interleaved comment onto the
- * item it trails.
- *
- * GDScript lets a `#` comment sit between the arguments of a call, or
- * the elements of an array literal, spread over several lines. The
- * comment is a SIBLING of the values in the tree, so emitting the list
- * position by position puts a block comment where TypeScript expects a
- * value, and `f(a, <comment>, b)` does not parse. The comment trails
- * the value before it, so that is where it goes.
- *
- * A comment with nothing before it — a list that opens with one — has
- * no item to attach to and is dropped: there is no legal spot for it,
- * and it carries no semantics. A `\` line continuation carries nothing
- * at all and is always dropped.
+ * The arguments of a call, or the elements of an array literal. A comment
+ * among them is a SIBLING of the values in the tree; it gets the list one line
+ * per element, and stands beside or above the one it is written at. In a list
+ * with nothing else it is left to the tracker, which puts it above the
+ * statement.
  */
-function emitCommaList(nodes: SyntaxNode[], ctx: GdToTsContext): string {
-  const items: string[] = [];
-  for (const child of nodes) {
-    if (child.type === SyntaxType.LineContinuation) continue;
-    const text = emitExpr(child, ctx);
-    if (child.type === SyntaxType.Comment) {
-      if (items.length > 0) items[items.length - 1] += ` ${text}`;
-      continue;
-    }
-    items.push(text);
+export function emitCommaList(nodes: SyntaxNode[], ctx: GdToTsContext): string {
+  const children = nodes.filter((n) => n.type !== SyntaxType.LineContinuation);
+  const values = children.filter((n) => n.type !== SyntaxType.Comment);
+  if (values.length === 0 || values.length === children.length) {
+    return values.map((c) => emitExpr(c, ctx)).join(', ');
   }
-  return items.join(', ');
+  // One per line, so that each comment stays with its element.
+  const lines: string[] = [];
+  let previous: SyntaxNode | undefined;
+  for (const child of children) {
+    if (child.type !== SyntaxType.Comment) {
+      lines.push(`      ${emitExpr(child, ctx)},`);
+    } else {
+      const comment = emitCommentLine(child, ctx);
+      const trails =
+        previous?.endPosition.row === child.startPosition.row &&
+        previous.type !== SyntaxType.Comment;
+      if (trails) lines[lines.length - 1] += ` ${comment}`;
+      else lines.push(`      ${comment}`);
+    }
+    previous = child;
+  }
+  return `\n${lines.join('\n')}\n    `;
+}
+
+/** Methods the typings type by the node path they are given, as a string. */
+const NODE_PATH_METHODS = new Set(['get_node', 'get_node_or_null', 'has_node']);
+
+/**
+ * A call's arguments. `get_node(^"A/B")` is written with a plain string, like
+ * `$A/B`: they mean the same path, and only the string finds the scene's type.
+ */
+function emitArguments(
+  method: string,
+  argsNode: SyntaxNode,
+  ctx: GdToTsContext,
+): string {
+  const [only, ...rest] = argsNode.namedChildren;
+  if (
+    only?.type === SyntaxType.NodePath &&
+    rest.length === 0 &&
+    NODE_PATH_METHODS.has(method)
+  ) {
+    return emitQuotedString(only.text, '"');
+  }
+  if (only?.type === SyntaxType.String && method === 'preload') {
+    return resourcePath(emitString(only.text), ctx);
+  }
+  return emitCommaList(argsNode.namedChildren, ctx);
 }
 
 export function emitCall(node: SyntaxNode, ctx: GdToTsContext): string {
   // call node: first named child is callee, 'arguments' field has args
   const callee = node.namedChildren[0];
   const argsNode = node.childForFieldName('arguments');
-  const args = argsNode ? emitCommaList(argsNode.namedChildren, ctx) : '';
+  const args = argsNode ? emitArguments(callee?.text ?? '', argsNode, ctx) : '';
 
   if (!callee) return `(${args})`;
 
@@ -338,38 +232,25 @@ export function emitCall(node: SyntaxNode, ctx: GdToTsContext): string {
     return `new ${ctx.className}(${args})`;
   }
 
-  // A global whose GDScript name TypeScript cannot spell (`typeof`) has
-  // no declaration of its own — it lives in the `gd` namespace, so the
-  // call routes there. A local of the same name shadows the global.
-  if (
-    callee.type === SyntaxType.Identifier &&
-    !ctx.localVars.has(callee.text) &&
-    !ctx.classMembers.has(callee.text) &&
-    ctx.registry.isGlobalFunction(callee.text) &&
-    sanitizeFunctionName(callee.text) !== callee.text
-  ) {
-    return `gd.${callee.text}(${args})`;
+  // A bare call to a builtin type or a global function is that, whatever the
+  // class or a local variable is named: Godot looks there first (`load(…)` in
+  // an `Image` subclass is the global, not `Image.load`).
+  if (callee.type === SyntaxType.Identifier && isGlobalCallable(callee, ctx)) {
+    // One whose GDScript name TypeScript cannot spell (`typeof`) has no
+    // declaration of its own — it lives in the `gd` namespace.
+    const name = callee.text;
+    const isSpellable = sanitizeFunctionName(name) === name;
+    return `${isSpellable ? '' : 'gd.'}${name}(${args})`;
   }
 
-  // For bare identifier calls: prefix known class members. Static members
-  // (static func / static var / const / enum / inner class) are accessed via
-  // the class name; instance members via `this.` — mirrors `emitExpr` and
-  // GDScript's own convention for reaching statics.
-  if (
-    callee.type === SyntaxType.Identifier &&
-    !ctx.localVars.has(callee.text) &&
-    !isGlobalName(callee.text, ctx)
-  ) {
-    if (ctx.classMembers.has(callee.text)) {
-      const prefix = ctx.staticMembers.has(callee.text)
-        ? ctx.className
-        : 'this';
-      return `${prefix}.${callee.text}(${args})`;
-    }
-  }
+  return `${emitOperand(callee, ctx, TS_PREC.primary)}(${args})`;
+}
 
-  const calleeStr = emitExpr(callee, ctx);
-  return `${calleeStr}(${args})`;
+function isGlobalCallable(callee: SyntaxNode, ctx: GdToTsContext): boolean {
+  return (
+    ctx.registry.isGlobalFunction(callee.text) ||
+    ctx.registry.isConstructor(callee.text)
+  );
 }
 
 // ─── Attribute Expression ─────────────────────────────────────
@@ -421,11 +302,11 @@ export function emitAttribute(node: SyntaxNode, ctx: GdToTsContext): string {
         child.namedChildren.find((c) => c.type === SyntaxType.Identifier)
           ?.text ?? '';
       const argsNode = child.childForFieldName('arguments');
-      const args = argsNode ? emitCommaList(argsNode.namedChildren, ctx) : '';
+      const args = argsNode ? emitArguments(methodName, argsNode, ctx) : '';
       // .new() -> new ClassName(). Resolve the receiver to the name that's
       // actually in scope in the emitted TS:
       //  - inner class / class enum → `ClassName.Inner` (lives in the paired
-      //    `namespace`, not visible bare from the class body) via qualifyClassType
+      //    `namespace`, not visible bare from the class body)
       //  - the self class → the emitted (possibly `_Foo`→`G_Foo` escaped) name
       //  - a class member holding a script (`const Helper = preload(...)`)
       //    → qualified like any other member reference, `ClassName.Helper`.
@@ -435,11 +316,15 @@ export function emitAttribute(node: SyntaxNode, ctx: GdToTsContext): string {
       if (methodName === 'new') {
         const rawClassName = parts.join('.');
         const className =
-          qualifyClassType(rawClassName, ctx.classTypeNames, ctx.className) ??
           selfClassNameIfMatches(rawClassName, ctx) ??
           qualifyMemberHead(parts, selfSeen, ctx).join('.');
         parts.length = 0;
-        parts.push(`new ${className}(${args})`);
+        // `load("x.gd").new()`: a call in the class position needs parentheses,
+        // or `new` takes the call's arguments for its own.
+        const target = /^[\w$.]+$/.test(className)
+          ? className
+          : `(${className})`;
+        parts.push(`new ${target}(${args})`);
       } else {
         parts.push(`${methodName}(${args})`);
       }
@@ -461,7 +346,7 @@ export function emitAttribute(node: SyntaxNode, ctx: GdToTsContext): string {
         parts.push(child.text);
       }
     } else {
-      parts.push(emitExpr(child, ctx));
+      parts.push(emitOperand(child, ctx, TS_PREC.primary));
     }
   }
 
@@ -470,25 +355,17 @@ export function emitAttribute(node: SyntaxNode, ctx: GdToTsContext): string {
 
 /**
  * If the first part of an attribute chain is a known class member, not
- * shadowed by a local variable, and no `self` was used, prefix it with
- * `this` (instance member) or `ClassName` (static member — matches
- * GDScript's convention of accessing statics via the class name).
- * Returns a new array; `parts` is left alone.
+ * shadowed by a local variable, and no `self` was used, spell it the way
+ * {@link memberReference} says. Returns a new array; `parts` is left alone.
  */
 function qualifyMemberHead(
   parts: readonly string[],
   selfSeen: boolean,
   ctx: GdToTsContext,
 ): string[] {
-  const head = parts[0];
-  if (
-    selfSeen ||
-    head === undefined ||
-    !ctx.classMembers.has(head) ||
-    ctx.localVars.has(head)
-  ) {
+  const [head, ...rest] = parts;
+  if (selfSeen || head === undefined || ctx.localVars.has(head)) {
     return [...parts];
   }
-  const prefix = ctx.staticMembers.has(head) ? ctx.className : 'this';
-  return [prefix, ...parts];
+  return [memberReference(head, ctx) ?? head, ...rest];
 }

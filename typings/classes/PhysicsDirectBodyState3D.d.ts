@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** Provides direct access to a physics body in the {@link PhysicsServer3D}. */
-declare class PhysicsDirectBodyState3D extends GodotObject {
+declare abstract class PhysicsDirectBodyState3D extends GodotObject {
+  private __is_PhysicsDirectBodyState3D: true;
   /** The body's rotational velocity in *radians* per second. */
   angular_velocity: Vector3;
   /** The body's center of mass position relative to the body's center in the global coordinate system. */
@@ -142,7 +143,7 @@ declare class PhysicsDirectBodyState3D extends GodotObject {
   /** Returns the linear velocity vector at the body's contact point. */
   get_contact_local_velocity_at_position(contact_idx: int): Vector3;
   /** Returns the current state of the space, useful for queries. */
-  get_space_state(): PhysicsDirectSpaceState3D | null;
+  get_space_state(): PhysicsDirectSpaceState3D;
   /**
    * Returns the body's velocity at the given relative position.
    * `local_position` is the offset from the body origin in global coordinates.

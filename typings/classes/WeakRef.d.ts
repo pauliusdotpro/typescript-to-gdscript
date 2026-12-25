@@ -8,6 +8,7 @@
  * @typeParam T - The type of the object this weakref points to. Inferred by `weakref()`.
  */
 declare class WeakRef<T extends GodotObject = GodotObject> extends RefCounted {
+  private __is_WeakRef: true;
   /**
    * Returns the {@link Object} this weakref is referring to. Returns `null` if that object no longer exists.
    */

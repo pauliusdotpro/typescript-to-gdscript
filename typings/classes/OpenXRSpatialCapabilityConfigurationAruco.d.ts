@@ -3,6 +3,7 @@
 
 /** Configuration header for ArUco markers. */
 declare class OpenXRSpatialCapabilityConfigurationAruco extends OpenXRSpatialCapabilityConfigurationBaseHeader {
+  private __is_OpenXRSpatialCapabilityConfigurationAruco: true;
   /**
    * Dictionary to use to decode ArUco markers.
    * **Note:** Must be set before using this configuration to create a spatial context.

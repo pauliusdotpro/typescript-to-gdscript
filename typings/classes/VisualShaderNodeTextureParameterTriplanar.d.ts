@@ -3,6 +3,7 @@
 
 /** Performs a uniform texture lookup with triplanar within the visual shader graph. */
 declare class VisualShaderNodeTextureParameterTriplanar extends VisualShaderNodeTextureParameter {
+  private __is_VisualShaderNodeTextureParameterTriplanar: true;
 }
 
 declare namespace VisualShaderNodeTextureParameterTriplanar {

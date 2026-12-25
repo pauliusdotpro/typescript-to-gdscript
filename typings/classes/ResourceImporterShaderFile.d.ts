@@ -3,6 +3,7 @@
 
 /** Imports native GLSL shaders (not Godot shaders) as an {@link RDShaderFile}. */
 declare class ResourceImporterShaderFile extends ResourceImporter {
+  private __is_ResourceImporterShaderFile: true;
 }
 
 declare namespace ResourceImporterShaderFile {

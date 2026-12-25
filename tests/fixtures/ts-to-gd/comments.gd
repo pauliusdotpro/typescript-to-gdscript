@@ -24,15 +24,31 @@ func documented(value: int):
 	print(value)
 
 func test_block_comments():
-	"""Block comment"""
+	# Block comment
 	var x: int = 1
-	"""
-	Multiline block
-	comment inside function
-	"""
+	# Multiline block
+	# comment inside function
 
-"""
-Block comment
-in class body
-"""
-"""Block comment in class body"""
+# Commented-out code must not run, whatever is in it.
+func safe_comments():
+	var x: int = 1
+	# say "hi"
+	# C:\new\
+	#   if (x) {
+	#     """
+	#     x = 2;
+	#     """
+	#   }
+	# With a margin.
+	#
+	#   Indented.
+	#
+	print(x)
+
+func only_a_comment():
+	# nothing yet
+	pass
+
+# Block comment
+# in class body
+# Block comment in class body

@@ -1,0 +1,10 @@
+[
+  { "message": "Destructuring is not supported in GDScript", "severity": "error", "line": 4, "column": 14 },
+  { "message": "Destructuring is not supported in GDScript", "severity": "error", "line": 4, "column": 44 },
+  { "message": "Destructuring is not supported in GDScript", "severity": "error", "line": 5, "column": 14 },
+  { "message": "Destructuring is not supported in GDScript", "severity": "error", "line": 10, "column": 16 },
+  { "message": "A `for...of` must declare its variable", "severity": "error", "line": 11, "column": 10 },
+  { "message": "A `for...of` must declare its variable", "severity": "error", "line": 12, "column": 10 },
+  { "message": "`using` is not supported in GDScript", "severity": "error", "line": 17, "column": 5 },
+  { "message": "`using` is not supported in GDScript", "severity": "error", "line": 22, "column": 5 }
+]

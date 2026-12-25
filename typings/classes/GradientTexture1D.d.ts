@@ -3,6 +3,7 @@
 
 /** A 1D texture that uses colors obtained from a {@link Gradient}. */
 declare class GradientTexture1D extends Texture2D {
+  private __is_GradientTexture1D: true;
   /** The {@link Gradient} used to fill the texture. */
   gradient: Gradient | null;
   resource_local_to_scene: boolean;

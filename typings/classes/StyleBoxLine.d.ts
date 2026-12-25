@@ -3,6 +3,7 @@
 
 /** A {@link StyleBox} that displays a single line of a given color and thickness. */
 declare class StyleBoxLine extends StyleBox {
+  private __is_StyleBoxLine: true;
   /** The line's color. */
   color: Color;
   /**

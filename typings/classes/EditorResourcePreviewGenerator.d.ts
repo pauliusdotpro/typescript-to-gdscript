@@ -3,6 +3,7 @@
 
 /** Custom generator of previews. */
 declare class EditorResourcePreviewGenerator extends RefCounted {
+  private __is_EditorResourcePreviewGenerator: true;
   /**
    * If this function returns `true`, the generator will call {@link _generate} or {@link _generate_from_path} for small previews as well.
    * By default, it returns `false`.

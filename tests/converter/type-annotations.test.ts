@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import ts from 'typescript';
+import { describe, it, expect, beforeAll, afterAll } from 'bun:test';
+import * as ts from '../../src/typescript/index.ts';
 import { convertTsToGd } from '../../src/converter/ts-to-gd/index.js';
 import { tsTypeNodeToGdType } from '../../src/converter/common/index.js';
 import { mkdtempSync, writeFileSync, rmSync } from 'fs';
@@ -197,22 +197,16 @@ class Probe {
       noLib: true,
       target: ts.ScriptTarget.ES2022,
     });
-    const checker = program.getTypeChecker();
+    const checker = ts.getTypeChecker(program);
     const sf = program.getSourceFile(fileName)!;
     let params: ts.NodeArray<ts.ParameterDeclaration> | undefined;
     const visit = (n: ts.Node): void => {
       if (ts.isMethodDeclaration(n)) params = n.parameters;
-      ts.forEachChild(n, visit);
+      n.forEachChild(visit);
     };
     visit(sf);
     const gd = (p: ts.ParameterDeclaration): string | null =>
-      tsTypeNodeToGdType(
-        p.type,
-        checker,
-        sf,
-        undefined,
-        /* registry */ undefined,
-      );
+      tsTypeNodeToGdType(p.type, checker, undefined, /* registry */ undefined);
 
     // Resolved user class → emitted even without a registry.
     expect(gd(params![0]!)).toBe('User');

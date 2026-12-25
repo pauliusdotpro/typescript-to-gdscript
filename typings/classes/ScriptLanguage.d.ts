@@ -1,7 +1,8 @@
 // AUTO-GENERATED from Godot class documentation.
 // Manual overrides applied from typings-overrides/*.d.ts
 
-declare class ScriptLanguage extends GodotObject {
+declare abstract class ScriptLanguage extends GodotObject {
+  private __is_ScriptLanguage: true;
 
   // enum ScriptNameCasing
   /**

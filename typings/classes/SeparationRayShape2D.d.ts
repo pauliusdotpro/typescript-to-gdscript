@@ -3,6 +3,7 @@
 
 /** A 2D ray shape used for physics collision that tries to separate itself from any collider. */
 declare class SeparationRayShape2D extends Shape2D {
+  private __is_SeparationRayShape2D: true;
   /** The ray's length. */
   length: float;
   /**

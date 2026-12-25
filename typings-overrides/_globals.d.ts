@@ -1,48 +1,32 @@
 /**
  * Override: Global functions — adds generic type parameters to polymorphic functions.
+ *
+ * The overload for numbers comes first and is not generic: `T` would be the
+ * type of the literal, and `let a = max(0, 5); a = 3` an error.
  */
+declare function abs(x: float): float;
 declare function abs<
-  T extends
-    | int
-    | float
-    | Vector2
-    | Vector2i
-    | Vector3
-    | Vector3i
-    | Vector4
-    | Vector4i,
+  T extends Vector2 | Vector2i | Vector3 | Vector3i | Vector4 | Vector4i,
 >(x: T): T;
 
+declare function ceil(x: float): float;
 declare function ceil<
-  T extends
-    | int
-    | float
-    | Vector2
-    | Vector2i
-    | Vector3
-    | Vector3i
-    | Vector4
-    | Vector4i,
+  T extends Vector2 | Vector2i | Vector3 | Vector3i | Vector4 | Vector4i,
 >(x: T): T;
 
-declare function clamp<T extends int | float>(value: T, min: T, max: T): T;
+declare function clamp(value: float, min: float, max: float): float;
+declare function clamp<
+  T extends Vector2 | Vector2i | Vector3 | Vector3i | Vector4 | Vector4i,
+>(value: T, min: T, max: T): T;
 
+declare function floor(x: float): float;
 declare function floor<
-  T extends
-    | int
-    | float
-    | Vector2
-    | Vector2i
-    | Vector3
-    | Vector3i
-    | Vector4
-    | Vector4i,
+  T extends Vector2 | Vector2i | Vector3 | Vector3i | Vector4 | Vector4i,
 >(x: T): T;
 
+declare function lerp(from_: float, to: float, weight: float): float;
 declare function lerp<
   T extends
-    | int
-    | float
     | Vector2
     | Vector3
     | Vector4
@@ -58,9 +42,9 @@ declare function load<P extends keyof GodotResources>(
 ): GodotResources[P];
 declare function load<T extends Resource = Resource>(path: string): T;
 
-declare function max<T extends int | float>(...args: T[]): T;
+declare function max(...args: float[]): float;
 
-declare function min<T extends int | float>(...args: T[]): T;
+declare function min(...args: float[]): float;
 
 declare function preload<P extends keyof GodotResources>(
   path: P,
@@ -71,44 +55,31 @@ declare function range(end: int): Array<int>;
 declare function range(begin: int, end: int): Array<int>;
 declare function range(begin: int, end: int, step: int): Array<int>;
 
+declare function round(x: float): float;
 declare function round<
-  T extends
-    | int
-    | float
-    | Vector2
-    | Vector2i
-    | Vector3
-    | Vector3i
-    | Vector4
-    | Vector4i,
+  T extends Vector2 | Vector2i | Vector3 | Vector3i | Vector4 | Vector4i,
 >(x: T): T;
 
+declare function sign(x: float): float;
 declare function sign<
-  T extends
-    | int
-    | float
-    | Vector2
-    | Vector2i
-    | Vector3
-    | Vector3i
-    | Vector4
-    | Vector4i,
+  T extends Vector2 | Vector2i | Vector3 | Vector3i | Vector4 | Vector4i,
 >(x: T): T;
 
+declare function snapped(x: float, step: float): float;
 declare function snapped<
-  T extends
-    | int
-    | float
-    | Vector2
-    | Vector2i
-    | Vector3
-    | Vector3i
-    | Vector4
-    | Vector4i,
+  T extends Vector2 | Vector2i | Vector3 | Vector3i | Vector4 | Vector4i,
 >(x: T, step: T): T;
 
 declare function weakref<T extends GodotObject>(obj: T): WeakRef<T>;
 
-declare function wrap<T extends int | float>(value: T, min: T, max: T): T;
+declare function wrap(value: float, min: float, max: float): float;
 
 declare function assert(condition: boolean, message?: string): void;
+
+/** The first three arguments in any order, as GDScript reads them. */
+declare function rpc(
+  mode?: _GDRpcArgument,
+  sync?: _GDRpcArgument,
+  transfer_mode?: _GDRpcArgument,
+  transfer_channel?: int,
+): (target: any, context: any) => void;

@@ -15,7 +15,7 @@
  * becomes `any` — exactly the implicit any a consumer sees today.
  */
 
-import ts from 'typescript';
+import * as ts from '../typescript/index.ts';
 import { mkdirSync, writeFileSync } from 'fs';
 import { dirname, isAbsolute, relative, resolve } from 'path';
 import type { TransformDiagnostic } from '../converter/common/index.ts';
@@ -35,7 +35,7 @@ import { GENERATED_HEADER, addonProgramRoots } from './addon-output.ts';
  * where it believes the output lands. Leave them off and a `preload()` of
  * a sibling addon comes out as `typeof import("../../../<abs path>/helper")`
  * instead of `typeof import("./helper")`. References to files *outside*
- * the tree are a separate problem — see `reanchorSpecifierTransformer`.
+ * the tree are a separate problem — see `reanchorSpecifiers`.
  *
  * The rest neutralise settings a user's tsconfig may carry that would
  * suppress or redirect the emit. The converted code never type-checks
@@ -43,7 +43,7 @@ import { GENERATED_HEADER, addonProgramRoots } from './addon-output.ts';
  * `isolatedDeclarations` refuses to emit any declaration whose types are
  * inferred — which is every declaration here worth having.
  */
-function emitOverrides(tempDir: string, outputDir: string): ts.CompilerOptions {
+function emitOverrides(tempDir: string, outputDir: string): ts.RawCompilerOptions {
   return {
     declaration: true,
     emitDeclarationOnly: true,
@@ -109,21 +109,14 @@ function toDiagnostic(
   d: ts.Diagnostic,
   fallbackFile: string,
 ): TransformDiagnostic {
-  let line = 0;
-  let column = 0;
-  if (d.file && d.start !== undefined) {
-    const lc = d.file.getLineAndCharacterOfPosition(d.start);
-    line = lc.line + 1;
-    column = lc.character + 1;
-  }
   return {
-    message: `TS${d.code}: ${flattenDiagnosticMessage(d.messageText)}`,
+    message: `TS${d.code}: ${flattenDiagnosticMessage(d)}`,
     // Addon code is third-party: the user cannot fix it, so a broken
     // addon must not fail their build. See `hasReportableErrors`.
     severity: 'warning',
-    file: d.file?.fileName ?? fallbackFile,
-    line,
-    column,
+    file: d.fileName ?? fallbackFile,
+    line: (d.startPosition?.line ?? -1) + 1,
+    column: (d.startPosition?.character ?? -1) + 1,
   };
 }
 
@@ -162,16 +155,15 @@ function specifierFrom(fromDir: string, target: string): string {
  * carry one that declaration emit then reuses. One pointing into the temp
  * tree is mapped to the same place in the output tree.
  *
- * Only the string literal is replaced, which keeps this independent of
- * the node-factory signatures that have shifted across TypeScript
- * versions (`updateImportTypeNode` among them).
+ * This is done to the emitted text, of which only the specifiers change.
  */
-function reanchorSpecifierTransformer(
+function reanchorSpecifiers(
+  text: string,
   sourceFileName: string,
   tempDir: string,
   outputDir: string,
   outPath: string,
-): ts.TransformerFactory<ts.SourceFile | ts.Bundle> {
+): string {
   const sourceDir = dirname(sourceFileName);
   const outDir = dirname(outPath);
 
@@ -187,46 +179,34 @@ function reanchorSpecifierTransformer(
     return specifierFrom(outDir, target);
   };
 
-  return (context) => {
-    const rewriteLiteral = (node: ts.Node): ts.Node => {
-      if (!ts.isStringLiteral(node)) return node;
-      const next = remap(node.text);
-      return next === undefined ? node : context.factory.createStringLiteral(next);
-    };
-
-    const visit = (node: ts.Node): ts.Node => {
-      if (ts.isImportTypeNode(node)) {
-        const arg = node.argument;
-        return ts.visitEachChild(
-          node,
-          (child) =>
-            child === arg && ts.isLiteralTypeNode(child)
-              ? ts.visitEachChild(child, rewriteLiteral, context)
-              : visit(child),
-          context,
-        );
-      }
-      if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier) {
-        const spec = node.moduleSpecifier;
-        return ts.visitEachChild(
-          node,
-          (child) => (child === spec ? rewriteLiteral(child) : child),
-          context,
-        );
-      }
-      return ts.visitEachChild(node, visit, context);
-    };
-
-    return (root) => (ts.isSourceFile(root) ? ts.visitEachChild(root, visit, context) : root);
+  const declaration = ts.parseSourceFile(outPath, text);
+  let result = '';
+  let from = 0;
+  const rewrite = (literal: ts.Node | undefined): void => {
+    if (!literal || !ts.isStringLiteral(literal)) return;
+    const next = remap(literal.text);
+    if (next === undefined) return;
+    result += text.slice(from, literal.getStart(declaration)) + JSON.stringify(next);
+    from = literal.end;
   };
+  const visit = (node: ts.Node): void => {
+    if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) {
+      rewrite(node.argument.literal);
+    } else if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
+      rewrite(node.moduleSpecifier);
+    }
+    node.forEachChild(visit);
+  };
+  visit(declaration);
+  return result + text.slice(from);
 }
 
 /**
  * Emit `.d.ts` for each converted addon `.ts`.
  *
- * Emit is driven per source file. TypeScript is told the real destination
- * through `rootDir` / `declarationDir`, but the write itself goes through
- * a callback, which is where the generator header is added.
+ * TypeScript is told the real destination through `rootDir` /
+ * `declarationDir` and hands back the texts, which get the generator header
+ * when they are written.
  */
 export function emitAddonDeclarations(
   options: EmitAddonDeclarationsOptions,
@@ -248,7 +228,19 @@ export function emitAddonDeclarations(
     includeFilesAsRoots: true,
     filterConfigRoots: options.filterConfigRoots ?? addonProgramRoots(outputDir, []),
   });
+  try {
+    emitFrom(program, options, result);
+  } finally {
+    program.dispose();
+  }
+  return result;
+}
 
+function emitFrom(
+  program: ts.Program,
+  { tsFiles, tempDir, outputDir }: EmitAddonDeclarationsOptions,
+  result: EmitAddonDeclarationsResult,
+): void {
   // How the temp dir appears inside emitted text, for the guard below.
   const tempNeedle = pathKey(tempDir);
   const degrade = (message: string, file: string): void => {
@@ -260,65 +252,50 @@ export function emitAddonDeclarations(
   // some project declaration outside the addon folder, which no root filter
   // can stop. TypeScript then refuses to overwrite it and says so only here,
   // among the options diagnostics — the emit itself just yields nothing.
-  for (const d of program.getOptionsDiagnostics()) {
+  for (const d of program.getProgramDiagnostics()) {
     if (d.code !== 5055) continue;
     degrade(
-      `TS5055: ${flattenDiagnosticMessage(d.messageText)} A project declaration ` +
+      `TS5055: ${flattenDiagnosticMessage(d)} A project declaration ` +
         'outside the addon folder probably imports this addon declaration by path.',
       outputDir,
     );
   }
 
+  const emitted = program.getDeclarationEmit(tsFiles);
+  const texts = new Map(
+    [...emitted.outputFiles].map(([path, { text }]) => [pathKey(path), text]),
+  );
   for (const tsPath of tsFiles) {
-    const sf = program.getSourceFile(tsPath);
-    if (!sf) {
+    if (!program.getSourceFile(tsPath)) {
       degrade('Addon source missing from the TypeScript program', tsPath);
       continue;
     }
 
     const outPath = declarationPathFor(tsPath, tempDir, outputDir);
-    let wrote = false;
-    const emitResult = program.emit(
-      sf,
-      (fileName, text) => {
-        // Only the declaration; anything else TypeScript might hand over
-        // (a build-info file, say) is not ours to write.
-        if (!fileName.endsWith('.d.ts')) return;
-        // TypeScript computed intra-tree references against `fileName`.
-        // If it disagrees with where the file actually goes, those
-        // references are wrong — say so rather than ship them quietly.
-        if (pathKey(fileName) !== pathKey(outPath)) {
-          degrade(
-            `Declaration emit targeted ${fileName}, expected ${outPath}; its relative references may be wrong`,
-            tsPath,
-          );
-        }
-        // The temp tree is deleted when the run ends, so any path into it
-        // is broken for whoever reads this file. The specifier transformer
-        // and `typeTextForSource` exist to prevent it; this is the net.
-        const normalizedText = process.platform === 'win32' ? text.toLowerCase() : text;
-        if (normalizedText.includes(tempNeedle)) {
-          degrade('Declaration references the temporary build folder', tsPath);
-        }
-        mkdirSync(dirname(outPath), { recursive: true });
-        writeFileSync(outPath, `${GENERATED_HEADER}\n${text}`);
-        wrote = true;
-      },
-      /* cancellationToken */ undefined,
-      /* emitOnlyDtsFiles */ true,
-      { afterDeclarations: [reanchorSpecifierTransformer(tsPath, tempDir, outputDir, outPath)] },
+    // TypeScript has a text for a declaration with errors too: not one to use.
+    const ownErrors = emitted.diagnostics.filter(
+      (d) =>
+        !NOISE_CODES.has(d.code) &&
+        !!d.fileName &&
+        pathKey(d.fileName) === pathKey(tsPath),
     );
-
-    // The emit result carries the declaration diagnostics for this file —
-    // asking `getDeclarationDiagnostics` as well reports each one twice.
-    const ownErrors = emitResult.diagnostics.filter((d) => !NOISE_CODES.has(d.code));
     for (const d of ownErrors) result.diagnostics.push(toDiagnostic(d, tsPath));
-
-    if (wrote) {
+    const own = ownErrors.length === 0 ? texts.get(pathKey(outPath)) : undefined;
+    if (own !== undefined) {
+      const text = reanchorSpecifiers(own, tsPath, tempDir, outputDir, outPath);
+      // The temp tree is deleted when the run ends, so any path into it
+      // is broken for whoever reads this file. `reanchorSpecifiers` and
+      // `typeTextForSource` exist to prevent it; this is the net.
+      const normalizedText = process.platform === 'win32' ? text.toLowerCase() : text;
+      if (normalizedText.includes(tempNeedle)) {
+        degrade('Declaration references the temporary build folder', tsPath);
+      }
+      mkdirSync(dirname(outPath), { recursive: true });
+      writeFileSync(outPath, `${GENERATED_HEADER}\n${text}`);
       result.declarations.set(tsPath, outPath);
     } else if (ownErrors.length > 0) {
-      // TypeScript writes no declaration that has errors. That is a fact
-      // about the addon's code, as stable as the code itself — not a
+      // No declaration that has errors is written. That is a fact about
+      // the addon's code, as stable as the code itself — not a
       // degraded run — so it is reported and the run can still be cached.
       result.diagnostics.push({
         message: 'No declaration was written for this script because of the errors above',
@@ -331,8 +308,6 @@ export function emitAddonDeclarations(
       degrade('Declaration emit produced no output', tsPath);
     }
   }
-
-  return result;
 }
 
 export interface ValidateAddonDeclarationsOptions {
@@ -392,17 +367,24 @@ export function validateAddonDeclarations(
     // diagnostics, so checking them costs little.
     overrideOptions: { skipLibCheck: false },
   });
+  try {
+    return validateFiles(program, files);
+  } finally {
+    program.dispose();
+  }
+}
 
-  const checked = new Set(files.map(pathKey));
-  const sourceFiles = program
-    .getSourceFiles()
-    .filter((sf) => checked.has(pathKey(sf.fileName)));
+function validateFiles(
+  program: ts.Program,
+  files: string[],
+): ValidateAddonDeclarationsResult {
+  const sourceFiles = files.filter((file) => program.getSourceFile(file));
 
   // Without Godot typings in the program, every reference type is an
   // unresolved name and the check degenerates into dozens of TS2304s
   // per file — all of them pointing at the addon when the fault is in
   // the project's tsconfig. Say that once instead.
-  if (sourceFiles.length > 0 && !godotTypingsVisible(program, sourceFiles[0])) {
+  if (sourceFiles.length > 0 && !godotTypingsVisible(program, sourceFiles[0]!)) {
     return {
       typingsVisible: false,
       diagnostics: [
@@ -412,7 +394,7 @@ export function validateAddonDeclarations(
             "to the project's tsconfig, so every Godot type in them reads as an " +
             'unknown name. Add the typings folder to `include` in tsconfig.json.',
           severity: 'warning',
-          file: sourceFiles[0].fileName,
+          file: sourceFiles[0]!,
           line: 0,
           column: 0,
         },
@@ -421,10 +403,10 @@ export function validateAddonDeclarations(
   }
 
   const diagnostics: TransformDiagnostic[] = [];
-  for (const sf of sourceFiles) {
-    for (const d of program.getSemanticDiagnostics(sf)) {
+  for (const file of sourceFiles) {
+    for (const d of program.getSemanticDiagnostics(file)) {
       if (NOISE_CODES.has(d.code)) continue;
-      diagnostics.push(toDiagnostic(d, sf.fileName));
+      diagnostics.push(toDiagnostic(d, file));
     }
   }
 
@@ -449,15 +431,17 @@ const GODOT_PROBE_TYPE = 'Node';
  */
 function godotTypingsVisible(
   program: ts.Program,
-  sample: ts.SourceFile,
+  sample: string,
 ): boolean {
-  const checker = program.getTypeChecker();
-  for (const symbol of checker.getSymbolsInScope(sample, ts.SymbolFlags.Type)) {
-    if (symbol.name !== GODOT_PROBE_TYPE) continue;
-    const declaredOutsideDefaultLib = (symbol.getDeclarations() ?? []).some(
-      (d) => !program.isSourceFileDefaultLibrary(d.getSourceFile()),
+  const symbol = ts
+    .getTypeChecker(program)
+    .resolveName(
+      GODOT_PROBE_TYPE,
+      program.getSourceFile(sample),
+      ts.SymbolFlags.Type,
+      false,
     );
-    if (declaredOutsideDefaultLib) return true;
-  }
-  return false;
+  return ts
+    .getDeclarations(symbol)
+    .some((d) => !program.isSourceFileDefaultLibrary(d.getSourceFile()));
 }

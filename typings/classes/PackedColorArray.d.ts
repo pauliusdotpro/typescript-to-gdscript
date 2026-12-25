@@ -3,6 +3,7 @@
 
 /** A packed array of {@link Color}s. */
 declare interface PackedColorArray {
+  readonly [__value_type]: 'PackedColorArray';
   /** Appends an element at the end of the array (alias of {@link push_back}). */
   append(value: Color): boolean;
   /** Appends a {@link PackedColorArray} at the end of this array. */
@@ -74,6 +75,8 @@ declare interface PackedColorArray {
   sort(): void;
   /** Returns a {@link PackedByteArray} with each color encoded as bytes. */
   to_byte_array(): PackedByteArray;
+
+  [index: number]: Color;
 
   // Operator overloads
   [__ops_ne]: { right: PackedColorArray; ret: boolean };

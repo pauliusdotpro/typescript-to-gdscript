@@ -3,6 +3,7 @@
 
 /** Shader uniform (used by {@link RenderingDevice}). */
 declare class RDUniform extends RefCounted {
+  private __is_RDUniform: true;
   /** The uniform's binding. */
   binding: int;
   /** The uniform's data type. */

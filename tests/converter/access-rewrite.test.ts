@@ -1,9 +1,9 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll } from 'bun:test';
 import { mkdirSync, rmSync, writeFileSync } from 'fs';
 import { join } from 'path';
 import { tmpdir } from 'os';
 import { randomBytes } from 'crypto';
-import ts from 'typescript';
+import * as ts from '../../src/typescript/index.ts';
 import { isPlainObjectType } from '../../src/converter/ts-to-gd/access-rewrite.ts';
 import type { GodotClassRegistry } from '../../src/typings/godot-registry.ts';
 
@@ -61,7 +61,7 @@ beforeAll(() => {
     strict: true,
     noEmit: true,
   });
-  checker = program.getTypeChecker();
+  checker = ts.getTypeChecker(program);
   const sf = program.getSourceFile(filePath)!;
 
   const decls = new Map<string, ts.VariableDeclaration>();

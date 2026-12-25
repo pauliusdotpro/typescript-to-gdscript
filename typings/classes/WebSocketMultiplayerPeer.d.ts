@@ -3,10 +3,12 @@
 
 /** Base class for WebSocket server and client. */
 declare class WebSocketMultiplayerPeer extends MultiplayerPeer {
+  private __is_WebSocketMultiplayerPeer: true;
   /**
    * The extra headers to use during handshake. See {@link WebSocketPeer.handshake_headers} for more details.
    */
-  handshake_headers: PackedStringArray;
+  get handshake_headers(): PackedStringArray;
+  set handshake_headers(value: PackedStringArray | Array<string>);
   /** The maximum time each peer can stay in a connecting state before being dropped. */
   handshake_timeout: float;
   /**
@@ -24,7 +26,8 @@ declare class WebSocketMultiplayerPeer extends MultiplayerPeer {
   /**
    * The supported WebSocket sub-protocols. See {@link WebSocketPeer.supported_protocols} for more details.
    */
-  supported_protocols: PackedStringArray;
+  get supported_protocols(): PackedStringArray;
+  set supported_protocols(value: PackedStringArray | Array<string>);
   set_handshake_headers(value: PackedStringArray | Array<unknown>): void;
   get_handshake_headers(): PackedStringArray;
   set_handshake_timeout(value: float): void;
@@ -42,11 +45,11 @@ declare class WebSocketMultiplayerPeer extends MultiplayerPeer {
    * Starts a new multiplayer client connecting to the given `url`. TLS certificates will be verified against the hostname when connecting using the `wss://` protocol. You can pass the optional `tls_client_options` parameter to customize the trusted certification authorities, or disable the common name verification. See {@link TLSOptions.client} and {@link TLSOptions.client_unsafe}.
    * **Note:** It is recommended to specify the scheme part of the URL, i.e. the `url` should start with either `ws://` or `wss://`.
    */
-  create_client(url: string | NodePath, tls_client_options?: TLSOptions): Error;
+  create_client(url: string | NodePath, tls_client_options?: TLSOptions | null): Error;
   /**
    * Starts a new multiplayer server listening on the given `port`. You can optionally specify a `bind_address`, and provide valid `tls_server_options` to use TLS. See {@link TLSOptions.server}.
    */
-  create_server(port: int, bind_address?: string | NodePath, tls_server_options?: TLSOptions): Error;
+  create_server(port: int, bind_address?: string | NodePath, tls_server_options?: TLSOptions | null): Error;
   /** Returns the {@link WebSocketPeer} associated to the given `peer_id`. */
   get_peer(peer_id: int): WebSocketPeer | null;
   /** Returns the IP address of the given peer. */

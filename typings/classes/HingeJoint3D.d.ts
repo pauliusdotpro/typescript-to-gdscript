@@ -5,6 +5,7 @@
  * A physics joint that restricts the rotation of a 3D physics body around an axis relative to another physics body.
  */
 declare class HingeJoint3D extends Joint3D {
+  private __is_HingeJoint3D: true;
   /** The speed with which the rotation across the axis perpendicular to the hinge gets corrected. */
   'angular_limit/bias': float;
   /**

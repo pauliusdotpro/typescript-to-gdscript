@@ -3,6 +3,7 @@
 
 /** A traversable 3D region that {@link NavigationAgent3D}s can use for pathfinding. */
 declare class NavigationRegion3D extends Node3D {
+  private __is_NavigationRegion3D: true;
   /** Determines if the {@link NavigationRegion3D} is enabled or disabled. */
   enabled: boolean;
   /**

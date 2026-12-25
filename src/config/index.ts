@@ -1,11 +1,13 @@
-import { readFileSync, existsSync } from 'fs';
+import { existsSync } from 'fs';
 import { join, resolve, dirname, relative, basename } from 'path';
 import { tmpdir } from 'os';
 import { fileURLToPath } from 'url';
 import { minimatch } from 'minimatch';
 import { GodotClassRegistry } from '../typings/godot-registry.ts';
 import { TSTOGD_MODULES_DIR } from '../external-packages/index.ts';
+import { readJsonFile } from '../utils/text-file.ts';
 import { gdSubdirError } from './gd-paths.ts';
+import { checkDirectories } from './safe-paths.ts';
 
 // ─── Config Types ─────────────────────────────────────────────
 
@@ -30,10 +32,12 @@ export interface TsToGdConfig {
   exclude?: string[];
   /** Path to project.godot file (relative to rootDir). Defaults to "project.godot". */
   projectFile?: string;
-  /** Disable Godot executable validation (CLI `convert` post-write check + the ts-plugin's async Godot pass). When false (default), an error is raised if Godot is not found. */
+  /** Disable Godot executable validation (CLI `convert` post-write check + the language server's). When false (default), an error is raised if Godot is not found. */
   disableGodotLint?: boolean;
   /** Cache directory. Default: `node_modules/.cache/typescript-to-gdscript` or temp dir. */
   cacheDir?: string;
+  /** Allow `gdDir`, `typingsDir` and `cacheDir` outside the project. */
+  allowOutsideProject?: boolean;
   /** Path to Godot engine typings (classes, gd-helpers, globals). Default: `node_modules/typescript-to-gdscript/typings`. */
   godotTypingsDir?: string;
   /** Converter behavior tweaks. */
@@ -76,6 +80,8 @@ export interface ConverterOptions {
 // ─── Resolved Config ─────────────────────────────────────────
 
 export interface ResolvedConfig {
+  /** Absolute path of the tstogd.json, if there is one. */
+  configFile?: string;
   rootDir: string;
   tsDir: string;
   /** Where `.gd` live; equals `tsDir` in the `gdSubdir` layout. */
@@ -122,13 +128,17 @@ export interface ResolvedConverterOptions {
 export interface ConfigOverrides extends Partial<TsToGdConfig> {
   /** GDScript output directory (CLI-only, not stored in tstogd.json) */
   gdDir?: string;
-  /** Generate source maps (CLI-only flag, always true for lint + ts-plugin) */
+  /** Generate source maps (CLI-only flag, always true for lint) */
   sourceMap?: boolean;
+  /** The `--project-root` folder: output may go there, too. */
+  projectRoot?: string;
 }
 
 export function resolveConfig(options?: {
   configDir?: string;
   overrides?: ConfigOverrides;
+  /** The caller writes `.gd` files, so `gdDir` must lie in the project. */
+  writesGd?: boolean;
 }): ResolvedConfig {
   const searchDir = options?.configDir ?? process.cwd();
   const loaded = loadConfig(searchDir);
@@ -158,10 +168,10 @@ export function resolveConfig(options?: {
     rootDir,
     overrides.projectFile ?? config?.projectFile ?? 'project.godot',
   );
+  const configuredCacheDir = overrides.cacheDir ?? config?.cacheDir;
   const cacheDir = resolve(
     rootDir,
-    overrides.cacheDir ??
-      config?.cacheDir ??
+    configuredCacheDir ??
       (existsSync(join(rootDir, 'node_modules'))
         ? join('node_modules', '.cache', 'typescript-to-gdscript')
         : join(tmpdir(), 'typescript-to-gdscript', basename(rootDir))),
@@ -169,7 +179,24 @@ export function resolveConfig(options?: {
   const godotTypingsDir = config?.godotTypingsDir
     ? resolve(baseDir, config.godotTypingsDir)
     : (findPackageTypingsDir(rootDir) ?? getPackageTypingsDir());
+  checkDirectories({
+    rootDir,
+    tsDir,
+    gdDir,
+    typingsDir,
+    cacheDir,
+    cacheDirIsDefault: configuredCacheDir === undefined,
+    writesGd: options?.writesGd ?? false,
+    projectRoots: [
+      ...(loaded ? [loaded.configDir] : []),
+      ...(existsSync(projectFile) ? [dirname(projectFile)] : []),
+      ...(overrides.projectRoot ? [resolve(overrides.projectRoot)] : []),
+    ],
+    allowOutsideProject:
+      overrides.allowOutsideProject ?? config?.allowOutsideProject ?? false,
+  });
   return {
+    ...(loaded ? { configFile: join(loaded.configDir, CONFIG_FILENAME) } : {}),
     rootDir,
     tsDir,
     gdDir,
@@ -263,18 +290,21 @@ interface LoadConfigResult {
  * Returns null if not found in any ancestor directory.
  */
 export function loadConfig(dir?: string): LoadConfigResult | null {
+  const configDir = findConfigDir(dir);
+  if (configDir === undefined) return null;
+  const configPath = join(configDir, CONFIG_FILENAME);
+  return { config: readJsonFile<TsToGdConfig>(configPath), configDir };
+}
+
+/** The folder of the tstogd.json that counts for `dir` (defaults to CWD). */
+export function findConfigDir(dir?: string): string | undefined {
   let searchDir = resolve(dir ?? process.cwd());
-  for (;;) {
-    const configPath = join(searchDir, CONFIG_FILENAME);
-    if (existsSync(configPath)) {
-      const raw = readFileSync(configPath, 'utf-8');
-      return { config: JSON.parse(raw) as TsToGdConfig, configDir: searchDir };
-    }
+  while (!existsSync(join(searchDir, CONFIG_FILENAME))) {
     const parent = dirname(searchDir);
-    if (parent === searchDir) break; // filesystem root
+    if (parent === searchDir) return undefined; // filesystem root
     searchDir = parent;
   }
-  return null;
+  return searchDir;
 }
 
 // ─── Registry Resolution ──────────────────────────────────────
@@ -375,6 +405,8 @@ export interface ResolveRegistryOptions {
   configDir?: string;
 }
 
+let bundledRegistry: GodotClassRegistry | undefined;
+
 /**
  * Resolves the GodotClassRegistry with the following priority:
  * 1. Explicit --registry CLI path
@@ -390,7 +422,10 @@ export function resolveRegistry(
 
   // 2. Bundled registry
   const bundledPath = getBundledRegistryPath();
-  if (bundledPath) return GodotClassRegistry.fromJsonFile(bundledPath);
+  if (bundledPath) {
+    // Megabytes of JSON, read-only, and every converted file asks for it.
+    return (bundledRegistry ??= GodotClassRegistry.fromJsonFile(bundledPath));
+  }
 
   throw new Error(
     'Could not find Godot class registry. Provide --registry flag ' +

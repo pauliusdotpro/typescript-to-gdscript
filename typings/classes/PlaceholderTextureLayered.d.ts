@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** Placeholder class for a 2-dimensional texture array. */
-declare class PlaceholderTextureLayered extends TextureLayered {
+declare abstract class PlaceholderTextureLayered extends TextureLayered {
+  private __is_PlaceholderTextureLayered: true;
   /** The number of layers in the texture array. */
   layers: int;
   /** The size of each texture layer (in pixels). */

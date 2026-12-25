@@ -3,6 +3,7 @@
 
 /** MP3 audio stream driver. */
 declare class AudioStreamMP3 extends AudioStream {
+  private __is_AudioStreamMP3: true;
   /** The number of beats within a single bar in the audio track. */
   bar_beats: int;
   /**
@@ -15,7 +16,8 @@ declare class AudioStreamMP3 extends AudioStream {
    * Contains the audio data in bytes.
    * You can load a file without having to import it beforehand using the code snippet below. Keep in mind that this snippet loads the whole file into memory and may not be ideal for huge files (hundreds of megabytes or more).
    */
-  data: PackedByteArray;
+  get data(): PackedByteArray;
+  set data(value: PackedByteArray | Array<int>);
   /**
    * If `true`, the stream will play again from the specified {@link loop_offset} once it reaches the end of the audio track, or once it reaches the end of the last beat according to the amount specified in {@link beat_count}. Useful for ambient sounds and background music.
    */

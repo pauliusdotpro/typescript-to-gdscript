@@ -3,6 +3,7 @@
 
 /** A rectangular region of 2D space that detects whether it is visible on screen. */
 declare class VisibleOnScreenNotifier2D extends Node2D {
+  private __is_VisibleOnScreenNotifier2D: true;
   /** The VisibleOnScreenNotifier2D's bounding rectangle. */
   rect: Rect2;
   /**

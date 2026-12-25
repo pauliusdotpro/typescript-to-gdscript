@@ -3,6 +3,7 @@
 
 /** Represents a glTF buffer view. */
 declare class GLTFBufferView extends Resource {
+  private __is_GLTFBufferView: true;
   /**
    * The index of the buffer this buffer view is referencing. If `-1`, this buffer view is not referencing any buffer.
    */

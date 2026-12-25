@@ -3,6 +3,7 @@
 
 /** Observer for events from {@link AnimationNodeOneShot} instances. */
 declare class AnimationNodeObserverOneShot extends AnimationNodeObserver {
+  private __is_AnimationNodeObserverOneShot: true;
 
   /**
    * Emitted when the one-shot has finished fading in. Only emitted if fade-in time is greater than zero.

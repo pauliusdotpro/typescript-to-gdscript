@@ -3,6 +3,7 @@
 
 /** A custom effect for a {@link RichTextLabel}. */
 declare class RichTextEffect extends Resource {
+  private __is_RichTextEffect: true;
   /**
    * Override this method to modify properties in `char_fx`. The method must return `true` if the character could be transformed successfully. If the method returns `false`, it will skip transformation to avoid displaying broken text.
    */

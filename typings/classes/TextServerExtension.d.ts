@@ -3,6 +3,7 @@
 
 /** Base class for custom {@link TextServer} implementations (plugins). */
 declare class TextServerExtension extends TextServer {
+  private __is_TextServerExtension: true;
   /** This method is called before text server is unregistered. */
   _cleanup(): void;
   /** Creates a new, empty font cache entry resource. */

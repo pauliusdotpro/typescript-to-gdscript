@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** A class to interact with the editor debugger. */
-declare class EditorDebuggerSession extends RefCounted {
+declare abstract class EditorDebuggerSession extends RefCounted {
+  private __is_EditorDebuggerSession: true;
   /**
    * Adds the given `control` to the debug session UI in the debugger bottom panel. The `control`'s node name will be used as the tab title.
    */

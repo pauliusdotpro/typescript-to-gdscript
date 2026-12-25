@@ -3,6 +3,7 @@
 
 /** A 2D circle shape used for physics collision. */
 declare class CircleShape2D extends Shape2D {
+  private __is_CircleShape2D: true;
   /** The circle's radius. */
   radius: float;
   set_radius(value: float): void;

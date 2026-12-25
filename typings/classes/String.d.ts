@@ -193,7 +193,7 @@ declare interface String {
   /**
    * Returns the concatenation of `parts`' elements, with each element separated by the string calling this method. This method is the opposite of {@link split}.
    */
-  join(parts: PackedStringArray): string;
+  join(parts: PackedStringArray | Array<string>): string;
   /**
    * Returns a copy of the string with special characters escaped using the JSON standard. Because it closely matches the C standard, it is possible to use {@link c_unescape} to unescape the string, if necessary.
    */
@@ -473,3 +473,38 @@ declare interface String {
   [__variant_converts]: string | NodePath | string;
 }
 
+declare namespace String {
+  /**
+   * Returns a single Unicode character from the integer `code`. You may use unicodelookup.com (https://unicodelookup.com/) or unicode.org (https://www.unicode.org/charts/) as points of reference.
+   * See also {@link unicode_at}, {@link @GDScript.char}, and {@link @GDScript.ord}.
+   */
+  function chr(code: int): string;
+  /**
+   * Converts `size` which represents a number of bytes into a human-readable form.
+   * The result is in IEC prefix format (https://en.wikipedia.org/wiki/Binary_prefix#IEC_prefixes), which may end in either `"B"`, `"KiB"`, `"MiB"`, `"GiB"`, `"TiB"`, `"PiB"`, or `"EiB"`.
+   */
+  function humanize_size(size: int): string;
+  /**
+   * Converts a [float] to a string representation of a decimal number, with the number of decimal places specified in `decimals`.
+   * If `decimals` is `-1` as by default, the string representation may only have up to 14 significant digits, with digits before the decimal point having priority over digits after.
+   * Trailing zeros are not included in the string. The last digit is rounded, not truncated.
+   */
+  function num(number: float, decimals?: int): string;
+  /**
+   * Converts the given `number` to a string representation, with the given `base`.
+   * By default, `base` is set to decimal (`10`). Other common bases in programming include binary (`2`), octal (https://en.wikipedia.org/wiki/Octal) (`8`), hexadecimal (`16`).
+   * If `capitalize_hex` is `true`, digits higher than 9 are represented in uppercase.
+   */
+  function num_int64(number: int, base?: int, capitalize_hex?: boolean): string;
+  /**
+   * Converts the given `number` to a string representation, in scientific notation.
+   * **Note:** In C#, this method is not implemented. To achieve similar results, see C#'s Standard numeric format strings (https://learn.microsoft.com/en-us/dotnet/standard/base-types/standard-numeric-format-strings).
+   */
+  function num_scientific(number: float): string;
+  /**
+   * Converts the given unsigned [int] to a string representation, with the given `base`.
+   * By default, `base` is set to decimal (`10`). Other common bases in programming include binary (`2`), octal (https://en.wikipedia.org/wiki/Octal) (`8`), hexadecimal (`16`).
+   * If `capitalize_hex` is `true`, digits higher than 9 are represented in uppercase.
+   */
+  function num_uint64(number: int, base?: int, capitalize_hex?: boolean): string;
+}

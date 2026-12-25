@@ -1,8 +1,13 @@
-import ts from 'typescript';
+import * as ts from '../../typescript/index.ts';
 import { nullableGdType, tsTypeNodeToGdType } from '../common/index.ts';
 import { isOrNullCall } from './gd-cast.ts';
 import { isGdVariantType } from './diagnostics.ts';
 import type { TransformerDelegate } from './transformer-types.ts';
+import { localName } from './accessor-field.ts';
+import { inferredFloat } from './float-slot.ts';
+import { provenDictionaryType } from './typed-dictionary.ts';
+
+export const DESTRUCTURING_ERROR = 'Destructuring is not supported in GDScript';
 
 /** Check a type node for `undefined` keyword and emit a diagnostic. */
 export function checkTypeForUndefined(
@@ -32,8 +37,8 @@ export function checkTypeForUndefined(
 /** Check if a resolved TS type contains `undefined` (for runtime value checks). */
 export function typeContainsUndefined(type: ts.Type): boolean {
   if (type.flags & ts.TypeFlags.Undefined) return true;
-  if (type.isUnion()) {
-    return type.types.some((u) => !!(u.flags & ts.TypeFlags.Undefined));
+  if (type.isUnionType()) {
+    return type.getTypes().some((u) => !!(u.flags & ts.TypeFlags.Undefined));
   }
   return false;
 }
@@ -58,7 +63,7 @@ export function checkUndefinedArguments(
     if (ts.isSpreadElement(arg)) continue;
     if (ts.isIdentifier(arg) && arg.text === 'undefined') continue;
     if (!typeContainsUndefined(checker.getTypeAtLocation(arg))) continue;
-    const text = arg.getText(t.ctx.sourceFile);
+    const text = arg.getText();
     t.addDiagnostic(
       arg,
       'type-error',
@@ -78,8 +83,12 @@ export function emitParameters(
   params: ts.NodeArray<ts.ParameterDeclaration>,
 ): string {
   return params
-    .map((p) => {
-      const name = p.name.getText(t.ctx.sourceFile);
+    .map((p, index) => {
+      if (!ts.isIdentifier(p.name)) {
+        t.addDiagnostic(p.name, 'error', DESTRUCTURING_ERROR);
+        return `_arg${index}`;
+      }
+      const name = localName(t, p.name);
       const isRest = !!p.dotDotDotToken;
 
       // Check for `undefined` in type annotations (type position, not value)
@@ -93,7 +102,7 @@ export function emitParameters(
         let gdType: string | null = null;
         if (p.type) {
           // Strip array wrapper: `any[]` -> null, `Type[]` -> Array, `Array<Type>` -> Array
-          const typeText = p.type.getText(t.ctx.sourceFile);
+          const typeText = p.type.getText();
           if (typeText === 'any[]' || typeText === 'unknown[]') {
             gdType = null;
           } else {
@@ -111,13 +120,17 @@ export function emitParameters(
       const resolveType = needsNullDefault
         ? nullableGdType
         : tsTypeNodeToGdType;
-      const gdType = resolveType(
-        p.type,
-        t.ctx.checker,
-        t.ctx.sourceFile,
-        t.currentClassName,
-        t.ctx.registry,
-      );
+      const gdType =
+        provenDictionaryType(
+          t,
+          p,
+          resolveType(
+            p.type,
+            t.ctx.checker,
+            t.currentClassName,
+            t.ctx.registry,
+          ),
+        ) ?? inferredFloat(t, p);
 
       if (needsNullDefault) {
         return `${name}${gdType ? `: ${gdType}` : ''} = null`;

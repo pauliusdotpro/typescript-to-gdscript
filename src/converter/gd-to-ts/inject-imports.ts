@@ -14,10 +14,10 @@
  * and no imports are required).
  */
 
-import ts from 'typescript';
+import * as ts from '../../typescript/index.ts';
 import { readFileSync, writeFileSync } from 'fs';
 import { dirname, relative, resolve } from 'path';
-import { createTsProgram } from '../../parser/typescript/index.ts';
+import { withTsProgram } from '../../parser/typescript/index.ts';
 import type { UserClassInfo } from './context.ts';
 import { parseGdClassInfo } from './index.ts';
 import type { GodotClassRegistry } from '../../typings/godot-registry.ts';
@@ -81,12 +81,22 @@ export function injectMissingImports(
   // is just used by the compiler options for moduleResolution context;
   // the common ancestor of the generated files is a safe choice.
   const rootDir = commonDir(files.map((f) => f.tsPath));
-  const program = createTsProgram({
-    rootDir,
-    files: files.map((f) => f.tsPath),
-    tsConfigPath: options.tsConfigPath,
-  });
+  withTsProgram(
+    {
+      rootDir,
+      files: files.map((f) => f.tsPath),
+      tsConfigPath: options.tsConfigPath,
+    },
+    (program) => injectInto(program, files, userClasses, options),
+  );
+}
 
+function injectInto(
+  program: ts.Program,
+  files: ConvertedFile[],
+  userClasses: Map<string, UserClassInfo>,
+  options: InjectMissingImportsOptions,
+): void {
   // Build a `gdPath → tsPath` lookup so we can resolve a missing
   // user class's *actual* on-disk TS file (not just the gd path with
   // its extension swapped). Crucial when `cfg.gdDir != cfg.tsDir` —
@@ -103,7 +113,7 @@ export function injectMissingImports(
     const sourceFile = program.getSourceFile(file.tsPath);
     if (!sourceFile) continue;
 
-    const diags = program.getSemanticDiagnostics(sourceFile);
+    const diags = program.getSemanticDiagnostics(sourceFile.fileName);
     const missing = collectMissingClassNames(diags, userClasses, file);
     if (missing.size === 0) continue;
 
@@ -157,7 +167,7 @@ function collectMissingClassNames(
   const out = new Set<string>();
   for (const d of diags) {
     if (!TS_MISSING_NAME_CODES.has(d.code)) continue;
-    const message = ts.flattenDiagnosticMessageText(d.messageText, '\n');
+    const message = ts.flattenDiagnosticMessage(d, '\n');
     // Each of these codes quotes the missing name first — `Cannot find
     // name 'X'.`, `Cannot find namespace 'X'.`, and the "Did you mean
     // 'Y'?" forms of both. Pull that first quoted identifier.

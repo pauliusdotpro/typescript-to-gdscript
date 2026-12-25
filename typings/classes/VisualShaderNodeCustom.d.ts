@@ -3,6 +3,12 @@
 
 /** Virtual class to define custom {@link VisualShaderNode}s for use in the Visual Shader Editor. */
 declare class VisualShaderNodeCustom extends VisualShaderNode {
+  private __is_VisualShaderNodeCustom: true;
+  /** An internal property, not documented by Godot. */
+  initialized: boolean;
+  /** An internal property, not documented by Godot. */
+  properties: string;
+
   /**
    * Override this method to define the path to the associated custom node in the Visual Shader Editor's members dialog. The path may look like `"MyGame/MyFunctions/Noise"`.
    * Defining this method is **optional**. If not overridden, the node will be filed under the "Addons" category.

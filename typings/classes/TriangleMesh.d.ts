@@ -3,6 +3,7 @@
 
 /** Triangle geometry for efficient, physicsless intersection queries. */
 declare class TriangleMesh extends RefCounted {
+  private __is_TriangleMesh: true;
   /**
    * Creates the BVH tree from an array of faces. Each 3 vertices of the input `faces` array represent one triangle (face).
    * Returns `true` if the tree is successfully built, `false` otherwise.

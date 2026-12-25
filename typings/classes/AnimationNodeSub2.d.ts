@@ -3,6 +3,7 @@
 
 /** Blends two animations subtractively inside of an {@link AnimationNodeBlendTree}. */
 declare class AnimationNodeSub2 extends AnimationNodeSync {
+  private __is_AnimationNodeSub2: true;
 }
 
 declare namespace AnimationNodeSub2 {

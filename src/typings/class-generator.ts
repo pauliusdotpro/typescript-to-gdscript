@@ -4,6 +4,7 @@ import {
   godotTypeToTs,
   isNullableGodotType,
   widenParamType,
+  writeType,
   sanitizeClassName,
   type TypeContext,
 } from './type-mapping.ts';
@@ -19,6 +20,11 @@ export { sanitizeFunctionName } from './class-member-signatures.ts';
 
 function emitPropertySignature(prop: GodotPropertyXml, type: string): string {
   const readonly = prop.setter === '' && prop.getter ? 'readonly ' : '';
+  // `point_{index}/position` stands for `point_0/position`, `point_1/…`
+  if (/\{\w+\}/.test(prop.name)) {
+    const key = prop.name.replace(/\{\w+\}/g, '${number}');
+    return `  ${readonly}[key: \`${key}\`]: ${type};`;
+  }
   const name = needsQuoting(prop.name) ? `'${prop.name}'` : prop.name;
   return `  ${readonly}${name}: ${type};`;
 }
@@ -74,7 +80,19 @@ export function generateClassDeclaration(
   // Class-level JSDoc
   lines.push(...emitJsDoc(cls.briefDescription, ''));
   const extendsClause = extendsName ? ` extends ${extendsName}` : '';
-  lines.push(`declare class ${className}${extendsClause} {`);
+  // Godot refuses `CanvasItem.new()`; extending such a class is fine.
+  const isAbstract =
+    !singleton &&
+    ctx.extensionApi.get(cls.name)?.is_instantiable === false;
+  lines.push(
+    `declare ${isAbstract ? 'abstract ' : ''}class ${className}${extendsClause} {`,
+  );
+  // TypeScript compares classes by their members, and many engine classes add
+  // none to their parent (`HBoxContainer`, `VBoxContainer`). A private member
+  // makes each its own type, and editors don't list it.
+  if (!singleton && cls.name !== 'Object') {
+    lines.push(`  private __is_${className}: true;`);
+  }
 
   // Non-nullable member overrides for this class
   const nonNullMembers = ctx.nonNullableMembers.get(cls.name) ?? new Set<string>();
@@ -87,6 +105,13 @@ export function generateClassDeclaration(
     lines.push(...emitJsDoc(prop.description));
     const tsType = godotTypeToTs(prop.type, ctx, prop);
     const nullable = isNullableGodotType(prop.type, ctx) && !nonNullMembers.has(prop.name) ? ' | null' : '';
+    const written = writeType(prop.type, ctx);
+    if (ctx.arrayConverts.has(prop.type) && prop.setter && !needsQuoting(prop.name)) {
+      // Gives back a packed array, and takes a plain one, too.
+      lines.push(`  get ${prop.name}(): ${tsType};`);
+      lines.push(`  set ${prop.name}(value: ${written});`);
+      continue;
+    }
     lines.push(emitPropertySignature(prop, tsType + nullable));
   }
 
@@ -103,7 +128,14 @@ export function generateClassDeclaration(
       !propNames.has(prop.setter) &&
       !inheritedMemberNames.has(prop.setter)
     ) {
-      lines.push(`  ${prop.setter}(value: ${setterType}${nullable}): void;`);
+      const optional =
+        ctx.extensionApi
+          .get(cls.name)
+          ?.methods?.find((m) => m.name === prop.setter)?.arguments?.[0]
+          ?.default_value !== undefined
+          ? '?'
+          : '';
+      lines.push(`  ${prop.setter}(value${optional}: ${setterType}${nullable}): void;`);
     }
     if (
       prop.getter &&
@@ -121,7 +153,7 @@ export function generateClassDeclaration(
 
   // Methods
   for (const method of cls.methods) {
-    lines.push(...emitMethodSignature(method, ctx, nonNullMembers));
+    lines.push(...emitMethodSignature(method, ctx, cls.name, nonNullMembers));
   }
 
   // Signals
@@ -208,6 +240,8 @@ export function generateValueTypeDeclaration(
   // Interface for instance members
   lines.push(...emitJsDoc(cls.briefDescription, ''));
   lines.push(`declare interface ${className} {`);
+  // Told apart by name: the packed arrays of numbers have the same members.
+  lines.push(`  readonly [__value_type]: '${className}';`);
 
   // Properties
   for (const prop of cls.properties) {
@@ -223,7 +257,16 @@ export function generateValueTypeDeclaration(
   // Instance methods (non-static only)
   for (const method of cls.methods) {
     if (method.isStatic) continue;
-    lines.push(...emitMethodSignature(method, ctx));
+    lines.push(...emitMethodSignature(method, ctx, cls.name));
+  }
+
+  // `v[0]`. Its docs call it an operator.
+  const index = cls.operators.find(
+    (op) => op.operator === '[]' && op.rightType === 'int',
+  );
+  if (index) {
+    lines.push('');
+    lines.push(`  [index: number]: ${godotTypeToTs(index.returnType, ctx)};`);
   }
 
   // Operator overloads
@@ -310,7 +353,7 @@ export function generateConstructorInterface(
   // Static methods
   for (const method of cls.methods) {
     if (!method.isStatic) continue;
-    const sig = emitMethodSignature(method, ctx);
+    const sig = emitMethodSignature(method, ctx, cls.name);
     lines.push(...sig.map((l) => l.replace('  static ', '  ')));
   }
 
@@ -388,7 +431,9 @@ export function generateInterfaceDeclaration(
     lines.push(...emitJsDoc(method.description));
     let seenOptional = false;
     const params: string[] = method.parameters.map((p) => {
-      const tsType = godotTypeToTs(p.type, ctx, p);
+      const tsType = ctx.arrayConverts.has(p.type)
+        ? writeType(p.type, ctx)
+        : godotTypeToTs(p.type, ctx, p);
       if (p.defaultValue !== undefined) seenOptional = true;
       const optional = seenOptional ? '?' : '';
       const paramName = sanitizeParamName(p.name);

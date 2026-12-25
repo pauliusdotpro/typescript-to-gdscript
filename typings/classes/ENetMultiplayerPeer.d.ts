@@ -3,6 +3,7 @@
 
 /** A MultiplayerPeer implementation using the ENet (http://enet.bespin.org/index.html) library. */
 declare class ENetMultiplayerPeer extends MultiplayerPeer {
+  private __is_ENetMultiplayerPeer: true;
   /**
    * The underlying {@link ENetConnection} created after {@link create_client} and {@link create_server}.
    */

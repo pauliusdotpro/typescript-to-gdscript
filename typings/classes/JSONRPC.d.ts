@@ -3,6 +3,7 @@
 
 /** A helper to handle dictionaries which look like JSONRPC documents. */
 declare class JSONRPC extends GodotObject {
+  private __is_JSONRPC: true;
   /**
    * Returns a dictionary in the form of a JSON-RPC notification. Notifications are one-shot messages which do not expect a response.
    * - `method`: Name of the method being called.

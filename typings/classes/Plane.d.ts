@@ -3,6 +3,7 @@
 
 /** A plane in Hessian normal form. */
 declare interface Plane {
+  readonly [__value_type]: 'Plane';
   /**
    * The distance from the origin to the plane, expressed in terms of {@link normal} (according to its direction and magnitude). Actual absolute distance from the origin to the plane can be calculated as `abs(d) / normal.length()` (if {@link normal} has zero length then this {@link Plane} does not represent a valid plane).
    * In the scalar equation of the plane `ax + by + cz = d`, this is `d`, while the `(a, b, c)` coordinates are represented by the {@link normal} property.

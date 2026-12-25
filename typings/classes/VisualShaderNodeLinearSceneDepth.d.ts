@@ -3,6 +3,7 @@
 
 /** A visual shader node that returns the depth value of the DEPTH_TEXTURE node in a linear space. */
 declare class VisualShaderNodeLinearSceneDepth extends VisualShaderNode {
+  private __is_VisualShaderNodeLinearSceneDepth: true;
 }
 
 declare namespace VisualShaderNodeLinearSceneDepth {

@@ -3,6 +3,7 @@
 
 /** Singleton that connects the engine with Android plugins to interface with native Android code. */
 declare class JNISingleton extends GodotObject {
+  private __is_JNISingleton: true;
   /** Returns `true` if the given `method` name exists in the JNISingleton's Java methods. */
   has_java_method(method: string): boolean;
 }

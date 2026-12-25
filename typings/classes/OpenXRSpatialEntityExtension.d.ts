@@ -3,6 +3,7 @@
 
 /** OpenXR extension that handles spatial entities. */
 declare class OpenXRSpatialEntityExtension extends OpenXRExtensionWrapper {
+  private __is_OpenXRSpatialEntityExtension: true;
   /** Registers an entity that was created directly on the OpenXR runtime. */
   add_spatial_entity(spatial_context: RID, entity_id: int, entity: int): RID;
   /**
@@ -12,17 +13,17 @@ declare class OpenXRSpatialEntityExtension extends OpenXRExtensionWrapper {
    * On success `user_callback` will be called if specified. The result data for this function is the {@link RID} for our spatial context - the argument will be the OpenXR result code (as an integer).
    * On failure `failed_callback` will be called if specified. The OpenXR result code will be supplied as an integer - the arguments will be the OpenXR result code (as an integer) and a boolean indicating whether requesting the result failed, or the execution failed.
    */
-  create_spatial_context(capability_configurations: Array<OpenXRSpatialCapabilityConfigurationBaseHeader>, next?: OpenXRStructureBase, user_callback?: Callable, failed_callback?: Callable): OpenXRFutureResult | null;
+  create_spatial_context(capability_configurations: Array<OpenXRSpatialCapabilityConfigurationBaseHeader>, next?: OpenXRStructureBase | null, user_callback?: Callable, failed_callback?: Callable): OpenXRFutureResult | null;
   /**
    * Starts a new discovery query, this will gather all objects tracked by the `spatial_context` that have at least one of the component types specified in `component_types`.
    * `next` is an optional parameter that can contain additional information for executing the discovery query.
    * **Note:** This is an asynchronous method and returns an {@link OpenXRFutureResult} object with which to track the status, discarding this object will not cancel the discovery process. On success `user_callback` will be called if specified. The result data for this function is the {@link RID} for our snapshot.
    */
-  discover_spatial_entities(spatial_context: RID, component_types: PackedInt64Array | Array<unknown>, next?: OpenXRStructureBase, user_callback?: Callable): OpenXRFutureResult | null;
+  discover_spatial_entities(spatial_context: RID, component_types: PackedInt64Array | Array<unknown>, next?: OpenXRStructureBase | null, user_callback?: Callable): OpenXRFutureResult | null;
   /**
    * Convenience method when the caller only has an {@link Array} of {@link OpenXRSpatialComponentData} and needs to discover spatial entities.
    */
-  discover_spatial_entities_with_component_data(spatial_context: RID, component_data: Array<OpenXRSpatialComponentData>, next?: OpenXRStructureBase, user_callback?: Callable): OpenXRFutureResult | null;
+  discover_spatial_entities_with_component_data(spatial_context: RID, component_data: Array<OpenXRSpatialComponentData>, next?: OpenXRStructureBase | null, user_callback?: Callable): OpenXRFutureResult | null;
   /** Returns the {@link RID} for the specified spatial entity ID. */
   find_spatial_entity(entity_id: int): RID;
   /**
@@ -81,7 +82,7 @@ declare class OpenXRSpatialEntityExtension extends OpenXRExtensionWrapper {
    * Queries the snapshot data. This will find all entities in the snapshot that contain all requested components in `component_data`. The objects held within `component_data` will then be populated with the queried data. `component_data` must always have an object of {@link OpenXRSpatialQueryResultData} as the first entry.
    * `next` is an optional parameter that can contain additional information passed when setting our query conditions.
    */
-  query_snapshot(spatial_snapshot: RID, component_data: Array<OpenXRSpatialComponentData>, next?: OpenXRStructureBase): boolean;
+  query_snapshot(spatial_snapshot: RID, component_data: Array<OpenXRSpatialComponentData>, next?: OpenXRStructureBase | null): boolean;
   /** Returns `true` if this spatial entity `capability` is supported by the hardware used. */
   supports_capability(capability: OpenXRSpatialEntityExtension.Capability): boolean;
   /** Returns `true` if this `capability` supports the `component_type`. */
@@ -89,7 +90,7 @@ declare class OpenXRSpatialEntityExtension extends OpenXRExtensionWrapper {
   /**
    * Performs a snapshot for a limited number of entities. This is NOT an asynchronous method and will return the snapshot immediately.
    */
-  update_spatial_entities(spatial_context: RID, entities: Array<RID>, component_types: PackedInt64Array | Array<unknown>, next?: OpenXRStructureBase): RID;
+  update_spatial_entities(spatial_context: RID, entities: Array<RID>, component_types: PackedInt64Array | Array<unknown>, next?: OpenXRStructureBase | null): RID;
 
   /**
    * Emitted when OpenXR recommends running a discovery query because entities managed by this spatial context have (likely) changed.

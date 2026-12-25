@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'bun:test';
 import {
   readFileSync,
   readdirSync,
@@ -150,7 +150,7 @@ function runFixture(mode: Mode, name: string): void {
                 `  ${j + start === i ? '>' : ' '} ${j + start + 1}| ${l}`,
             )
             .join('\n');
-        expect.fail(
+        throw new Error(
           `Line ${i + 1} mismatch in ${mode}/${name}:\n` +
             `  Expected: ${JSON.stringify(e)}\n` +
             `  Actual:   ${JSON.stringify(a)}\n\n` +

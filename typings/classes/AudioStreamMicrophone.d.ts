@@ -3,6 +3,7 @@
 
 /** Plays real-time audio input data. */
 declare class AudioStreamMicrophone extends AudioStream {
+  private __is_AudioStreamMicrophone: true;
 }
 
 declare namespace AudioStreamMicrophone {

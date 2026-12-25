@@ -3,6 +3,7 @@
 
 /** Imports a bitmap font in the BMFont (`.fnt`) format. */
 declare class ResourceImporterBMFont extends ResourceImporter {
+  private __is_ResourceImporterBMFont: true;
   /** If `true`, uses lossless compression for the resulting font. */
   compress: boolean;
   /**

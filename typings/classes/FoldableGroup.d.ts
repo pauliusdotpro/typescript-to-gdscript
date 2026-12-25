@@ -3,6 +3,7 @@
 
 /** A group of foldable containers that doesn't allow more than one container to be expanded at a time. */
 declare class FoldableGroup extends Resource {
+  private __is_FoldableGroup: true;
   /** If `true`, it is possible to fold all containers in this FoldableGroup. */
   allow_folding_all: boolean;
   resource_local_to_scene: boolean;

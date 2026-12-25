@@ -3,6 +3,7 @@
 
 /** Class for searching text for patterns using regular expressions. */
 declare class RegEx extends RefCounted {
+  private __is_RegEx: true;
   /**
    * This method resets the state of the object, as if it was freshly created. Namely, it unassigns the regular expression of this object.
    */

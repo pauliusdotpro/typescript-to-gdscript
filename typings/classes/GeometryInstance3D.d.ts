@@ -3,6 +3,7 @@
 
 /** Base node for geometry-based visual instances. */
 declare class GeometryInstance3D extends VisualInstance3D {
+  private __is_GeometryInstance3D: true;
   /** The mode used to cast shadows from this instance. */
   cast_shadow: GeometryInstance3D.ShadowCastingSetting;
   /**

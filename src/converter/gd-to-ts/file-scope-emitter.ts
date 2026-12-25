@@ -16,20 +16,13 @@
  */
 
 import { SyntaxType, type SyntaxNode } from '../../parser/gdscript/types.ts';
-import {
-  type GdToTsContext,
-  implicitBase,
-  resolveAllInheritedMembers,
-} from './context.ts';
+import { type GdToTsContext, implicitBase } from './context.ts';
 import { buildClassScope, withClassScope } from './class-scope.ts';
-import { emitFunction, emitConstructor } from './functions.ts';
-import {
-  emitClassVariable,
-  emitEnum,
-  emitTypeAnnotation,
-  getAnnotations,
-} from './members.ts';
+import { emitClassBody } from './class-body.ts';
+import { takeCommentLines } from './comments.ts';
+import { emitDeclaredType, getAnnotations } from './members.ts';
 import { emitExpr } from './expressions.ts';
+import { resourcePath } from './script-paths.ts';
 import { firstSyntaxChild, typeSourceText } from './syntax-children.ts';
 import { sanitizeClassName } from '../../typings/type-mapping.ts';
 
@@ -46,9 +39,12 @@ import { sanitizeClassName } from '../../typings/type-mapping.ts';
  * The extracted-from-AST string keeps the surrounding quotes for the
  * string form, so a leading `"` / `'` is the discriminator.
  */
-export function formatExtendsForTs(extendsClass: string): string {
+export function formatExtendsForTs(
+  extendsClass: string,
+  ctx: GdToTsContext,
+): string {
   if (extendsClass.startsWith('"') || extendsClass.startsWith("'")) {
-    return `preload(${extendsClass})`;
+    return `preload(${resourcePath(extendsClass, ctx)})`;
   }
   // GDScript's `Object` is `GodotObject` in the typings, and `extends
   // Object` is an error on the way back to GDScript.
@@ -62,39 +58,10 @@ export function emitFileScopeConst(
   ctx: GdToTsContext,
 ): string {
   const name = node.childForFieldName('name')?.text ?? '';
-  const typeNode = node.childForFieldName('type');
   const valueNode = node.childForFieldName('value');
-  const typeAnnotation = typeNode ? emitTypeAnnotation(typeNode, ctx) : '';
+  const typeAnnotation = emitDeclaredType(node, ctx);
   const init = valueNode ? ` = ${emitExpr(valueNode, ctx)}` : '';
   return `export const ${name}${typeAnnotation}${init};`;
-}
-
-// ─── File-scope `enum` lift ──────────────────────────────────────
-//
-// Named GD enum at class body → file-scope native TS
-// `export enum X { ... }`. Auto-incrementing values are preserved;
-// explicit numeric initializers map directly. We deliberately avoid
-// the legacy `static X = gd.enum(...)` shape — native TS enums
-// round-trip cleanly through the forward TS→GD lift.
-
-export function emitFileScopeEnum(
-  node: SyntaxNode,
-  ctx: GdToTsContext,
-): string {
-  void ctx; // kept in signature for symmetry / future expression inlining
-  const nameNode = node.childForFieldName('name');
-  const bodyNode = node.childForFieldName('body');
-  if (!nameNode || !bodyNode) return '';
-
-  const members: string[] = [];
-  for (const e of bodyNode.namedChildren) {
-    if (e.type !== SyntaxType.Enumerator) continue;
-    const eName = e.childForFieldName('left')?.text;
-    const eValue = e.childForFieldName('right');
-    if (!eName) continue;
-    members.push(eValue ? `${eName} = ${eValue.text}` : eName);
-  }
-  return `export enum ${nameNode.text} { ${members.join(', ')} }`;
 }
 
 // ─── File-scope `class` lift (GD inner class → TS inner class) ───
@@ -123,43 +90,35 @@ export function emitFileScopeClass(
   const bodyNode = node.childForFieldName('body');
   const bodyStatements = bodyNode?.namedChildren ?? [];
 
-  // Extract explicit `extends ...` (if any). GD inner classes can't
-  // have `class_name`, so we only look for ExtendsStatement.
-  let extendsClass = '';
-  for (const child of node.namedChildren) {
-    if (child.type === SyntaxType.ExtendsStatement) {
-      const typeNode = firstSyntaxChild(child);
-      if (typeNode) {
-        extendsClass =
-          typeNode.type === SyntaxType.Type
-            ? typeSourceText(firstSyntaxChild(typeNode) ?? typeNode)
-            : typeSourceText(typeNode);
-      }
-    }
-  }
+  // `class A extends B:` or an `extends B` of its own in the body.
+  const extendsClass = readExtends([...node.namedChildren, ...bodyStatements]);
 
   // Build the class's scope from its body. Scope is immutable
-  // afterward — any mutation (e.g. adding inherited members) happens
-  // BEFORE `withClassScope` installs it. Pairs with the `try/finally`
+  // afterward. Pairs with the `try/finally`
   // inside `withClassScope` so exceptions during body emission can't
   // leak scope state into sibling classes.
-  const scope = buildClassScope(className, bodyStatements, ctx);
-  const inherited = resolveAllInheritedMembers(
-    implicitBase(extendsClass),
-    ctx.userClasses,
-    ctx.registry,
-  );
-  for (const name of inherited) scope.classMembers.add(name);
+  const scope = buildClassScope(className, bodyStatements, extendsClass, ctx);
 
-  const { memberLines, namespaceLines } = withClassScope(ctx, scope, () =>
-    emitInnerClassBody(bodyStatements, ctx),
+  const { classComments, memberLines, namespaceLines } = withClassScope(
+    ctx,
+    scope,
+    () => emitClassBody(bodyStatements, ctx, { spaced: false }),
+  );
+  // A comment behind `class A:` or its `extends`.
+  classComments.unshift(
+    ...takeCommentLines(
+      node.startIndex,
+      bodyNode?.startIndex ?? node.endIndex,
+      ctx,
+      '',
+    ),
   );
 
   // Inner classes with no explicit `extends` default to `RefCounted`
   // in Godot — surface that explicitly in TS so the generated typings
   // carry the correct base-class member set.
   const resolvedExtends = implicitBase(extendsClass);
-  const extendsClause = ` extends ${formatExtendsForTs(resolvedExtends)}`;
+  const extendsClause = ` extends ${formatExtendsForTs(resolvedExtends, ctx)}`;
   const abstractKeyword = isAbstract ? 'abstract ' : '';
   const body = memberLines.join('\n').replace(/\n+$/, '');
   const classDecl =
@@ -170,63 +129,36 @@ export function emitFileScopeClass(
   // If anything lifted into the namespace, emit it ABOVE the class.
   // The TS namespace+class pattern merges declarations — namespace
   // members appear as static members of the class.
-  if (namespaceLines.length === 0) return classDecl;
-  const ns = `export namespace ${className} {\n${namespaceLines.join('\n')}\n}`;
-  return `${ns}\n${classDecl}`;
+  const namespace =
+    namespaceLines.length === 0
+      ? []
+      : [
+          `export namespace ${className} {`,
+          ...indentLines(namespaceLines),
+          '}',
+        ];
+  return [...namespace, ...classComments, classDecl].join('\n');
 }
 
-/**
- * Walk an inner class's body and split emissions into:
- *   - `memberLines`: vars / methods / signals / constructors /
- *     anonymous enums — stay INSIDE the emitted `class X { ... }`.
- *   - `namespaceLines`: consts / named enums / nested inner classes
- *     — lift OUT into the paired `export namespace X { ... }` block.
- *
- * Must be called inside `withClassScope(ctx, scope, ...)` so
- * `ctx.classMembers` / `ctx.staticMembers` / etc. point at THIS
- * class's scope during emission.
- */
-function emitInnerClassBody(
-  statements: readonly SyntaxNode[],
-  ctx: GdToTsContext,
-): { memberLines: string[]; namespaceLines: string[] } {
-  const memberLines: string[] = [];
-  const namespaceLines: string[] = [];
+/** Two spaces in front of every line; a line may hold several. */
+export function indentLines(lines: readonly string[]): string[] {
+  return lines.map((line) => line.replace(/^(?=.)/gm, '  '));
+}
 
-  for (const child of statements) {
-    if (child.type === SyntaxType.FunctionDefinition) {
-      memberLines.push(emitFunction(child, ctx));
-    } else if (child.type === SyntaxType.ConstructorDefinition) {
-      memberLines.push(emitConstructor(child, ctx));
-    } else if (
-      child.type === SyntaxType.VariableStatement ||
-      child.type === SyntaxType.ExportVariableStatement
-    ) {
-      memberLines.push(emitClassVariable(child, ctx));
-    } else if (child.type === SyntaxType.EnumDefinition) {
-      // Named enums lift; anonymous ones stay as static constants
-      // inside the inner class (no clean namespace form).
-      const named = child.childForFieldName('name') !== null;
-      if (named) {
-        namespaceLines.push(`  ${emitFileScopeEnum(child, ctx)}`);
-      } else {
-        memberLines.push(emitEnum(child, ctx));
-      }
-    } else if (child.type === SyntaxType.ConstStatement) {
-      namespaceLines.push(`  ${emitFileScopeConst(child, ctx)}`);
-    } else if (child.type === SyntaxType.ClassDefinition) {
-      // Inner-of-inner class — recursive lift. The recursive call
-      // returns either an `export class` line OR an
-      // `export namespace ... + export class` pair; indent by 2
-      // to slot it into the enclosing namespace block.
-      const nested = emitFileScopeClass(child, ctx);
-      const indented = nested
-        .split('\n')
-        .map((l) => (l ? `  ${l}` : l))
-        .join('\n');
-      namespaceLines.push(indented);
+/** The raw target of the `extends` among a class's statements, `''` if none. */
+export function readExtends(statements: readonly SyntaxNode[]): string {
+  for (const statement of statements) {
+    if (statement.type === SyntaxType.ClassNameStatement) {
+      // `class_name A extends B` on one line: a child of the first statement.
+      const inline = readExtends(statement.namedChildren);
+      if (inline) return inline;
     }
+    if (statement.type !== SyntaxType.ExtendsStatement) continue;
+    const typeNode = firstSyntaxChild(statement);
+    if (!typeNode) continue;
+    return typeNode.type === SyntaxType.Type
+      ? typeSourceText(firstSyntaxChild(typeNode) ?? typeNode)
+      : typeSourceText(typeNode);
   }
-
-  return { memberLines, namespaceLines };
+  return '';
 }

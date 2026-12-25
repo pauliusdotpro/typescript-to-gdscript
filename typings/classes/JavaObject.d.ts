@@ -3,6 +3,7 @@
 
 /** Represents an object from the Java Native Interface. */
 declare class JavaObject extends RefCounted {
+  private __is_JavaObject: true;
   /** Returns the {@link JavaClass} that this object is an instance of. */
   get_java_class(): JavaClass | null;
   /** Returns `true` if the given `method` name exists in the object's Java methods. */

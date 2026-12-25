@@ -3,6 +3,7 @@
 
 /** A state machine with multiple {@link AnimationRootNode}s, used by {@link AnimationTree}. */
 declare class AnimationNodeStateMachine extends AnimationRootNode {
+  private __is_AnimationNodeStateMachine: true;
   /**
    * If `true`, allows teleport to the self state with {@link AnimationNodeStateMachinePlayback.travel}. When the reset option is enabled in {@link AnimationNodeStateMachinePlayback.travel}, the animation is restarted. If `false`, nothing happens on the teleportation to the self state.
    */

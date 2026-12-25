@@ -4,7 +4,7 @@
  * of `scene-utils.ts` for the 500-line cap.
  */
 
-import ts from 'typescript';
+import * as ts from '../typescript/index.ts';
 import { namespaceTypeNames } from './namespace-types.ts';
 import type { GodotClassRegistry } from './godot-registry.ts';
 import type {
@@ -29,14 +29,14 @@ function getExtendsName(decl: ts.ClassDeclaration): string | undefined {
     (c) => c.token === ts.SyntaxKind.ExtendsKeyword,
   );
   if (!clause || clause.types.length === 0) return undefined;
-  const expr = clause.types[0]!.expression;
+  const expr = ts.getHeritageBase(clause.types[0]!);
   if (ts.isIdentifier(expr)) return expr.text;
   return expr.getText();
 }
 
 /** Find a class declaration by name in any source file of the program. */
 function findClassInProgram(program: ts.Program, name: string): ts.ClassDeclaration | undefined {
-  for (const sf of program.getSourceFiles()) {
+  for (const sf of ts.getCodeFiles(program)) {
     if (sf.isDeclarationFile) continue;
     for (const stmt of sf.statements) {
       if (ts.isClassDeclaration(stmt) && stmt.name?.text === name) return stmt;
@@ -56,7 +56,7 @@ function classExtendsNode(
   // Strategy 1: Walk the TS type checker's base type chain
   let current: ts.Type | undefined = checker.getTypeAtLocation(classDecl);
   while (current) {
-    const name = current.getSymbol()?.getName();
+    const name = current.getSymbol()?.name;
     if (!name || visited.has(name)) break;
     visited.add(name);
     if (name === 'Node') return true;
@@ -120,7 +120,7 @@ export function scanTsFilesForClasses(
    */
   isAddon: boolean = false,
 ): void {
-  const checker = program.getTypeChecker();
+  const checker = ts.getTypeChecker(program);
 
   for (const filePath of files) {
     const sourceFile = program.getSourceFile(filePath);
@@ -165,7 +165,7 @@ export function scanTsFilesForClasses(
         if (stmt.heritageClauses) {
           for (const clause of stmt.heritageClauses) {
             if (clause.token === ts.SyntaxKind.ExtendsKeyword && clause.types.length > 0) {
-              extendsName = clause.types[0]!.expression.getText(sourceFile);
+              extendsName = ts.getHeritageBase(clause.types[0]!).getText(sourceFile);
             }
           }
         }
@@ -207,7 +207,7 @@ export function scanTsFilesForClasses(
         extendsNode: classExtendsNode(statement, checker, program, registry),
         typeParameters: (statement.typeParameters ?? []).map((p) => ({
           name: p.name.text,
-          hasDefault: p.default !== undefined,
+          hasDefault: p.defaultType !== undefined,
         })),
         namespaceTypes: namespaceTypeNames(sourceFile, className),
       });

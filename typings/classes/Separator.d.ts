@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** Abstract base class for separators. */
-declare class Separator extends Control {
+declare abstract class Separator extends Control {
+  private __is_Separator: true;
 }
 
 declare namespace Separator {

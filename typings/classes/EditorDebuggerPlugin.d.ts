@@ -3,6 +3,7 @@
 
 /** A base class to implement debugger plugins. */
 declare class EditorDebuggerPlugin extends RefCounted {
+  private __is_EditorDebuggerPlugin: true;
   /** Override this method to be notified when a breakpoint is set in the editor. */
   _breakpoint_set_in_tree(script: Script, line: int, enabled: boolean): void;
   /** Override this method to be notified when all breakpoints are cleared in the editor. */

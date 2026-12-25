@@ -9,15 +9,16 @@
  * the active one finishes.
  */
 
-import ts from 'typescript';
-import { createTsProgram } from '../parser/typescript/index.ts';
+import * as ts from '../typescript/index.ts';
 import {
-  collectProjectDiagnostics,
   printDiagnostics,
   summarizeDiagnostics,
   type CheckResult,
 } from '../checker/index.ts';
 import type { ProjectCache } from '../cache/index.ts';
+import type { TransformDiagnostic } from '../converter/common/index.ts';
+import { checkOutputs } from '../output/check-outputs.ts';
+import type { EmitResult } from '../output/emit-file.ts';
 import type { ResolvedExternalPackage } from '../external-packages/index.ts';
 import {
   diagnosticSignatures,
@@ -33,18 +34,20 @@ export interface CheckRunnerDeps {
   projectRoot: string;
   lib?: boolean;
   externalPackages?: ResolvedExternalPackage[];
-  cacheDir?: string;
   tsConfigPath?: string;
   godotPath?: string;
-  emitOnError?: boolean;
   debug?: boolean;
   cache: ProjectCache;
   /** Current set of watched .ts files (absolute paths). */
   getTsFiles(): ReadonlySet<string>;
-  /** Program reuse: read the watcher's cached program (may be null). */
-  getProgram(): ts.Program | null;
-  /** Store a program built here so later batches reuse it. */
-  setProgram(program: ts.Program): void;
+  /** Files whose `.gd` wasn't written, with the reasons. */
+  getBlocked(): ReadonlyMap<string, TransformDiagnostic[]>;
+  /** The program of the last conversion, built if there is none. */
+  getProgram(): ts.Program;
+  /** Whether other files' types can be trusted right now. */
+  canHeal(): boolean;
+  /** Convert one file with that program and write its `.gd`. */
+  emit(filePath: string): EmitResult;
   /** Ask the watcher to schedule another debounced check. */
   requestRecheck(): void;
   log(file: string, message: string, severity: string): void;
@@ -78,7 +81,9 @@ export class CheckRunner {
 
   private running = false;
   private rerunRequested = false;
-  private disposed = false;
+  /** The last check failed because the compiler stopped. */
+  private hasRestarted = false;
+  private readonly abort = new AbortController();
   private current: Promise<void> | null = null;
 
   constructor(deps: CheckRunnerDeps) {
@@ -96,29 +101,38 @@ export class CheckRunner {
    * interleaved chains could tear writes and stomp baselines).
    */
   run(): void {
-    if (this.disposed) return;
+    if (this.abort.signal.aborted) return;
     if (this.running) {
       this.rerunRequested = true;
       return;
     }
     this.running = true;
     this.current = this.runOnce()
+      .then(() => {
+        this.hasRestarted = false;
+      })
       .catch((err: Error) => {
+        if (this.abort.signal.aborted) return;
         console.error(`[check] Failed: ${err.message}`);
+        // Unless it is the check that stops the compiler.
+        if (err instanceof ts.TypeScriptStopped && !this.hasRestarted) {
+          this.hasRestarted = true;
+          this.rerunRequested = true;
+        }
       })
       .finally(() => {
         this.running = false;
         this.current = null;
-        if (this.rerunRequested && !this.disposed) {
+        if (this.rerunRequested && !this.abort.signal.aborted) {
           this.rerunRequested = false;
           this.deps.requestRecheck();
         }
       });
   }
 
-  /** Block new runs and wait for the in-flight one (if any) to settle. */
+  /** Block new runs and end the one in flight, with the Godot it waits for. */
   async dispose(): Promise<void> {
-    this.disposed = true;
+    this.abort.abort();
     this.rerunRequested = false;
     if (this.current) await this.current;
   }
@@ -133,12 +147,13 @@ export class CheckRunner {
     }
 
     const checkStart = Date.now();
-    this.deps.debugLog(
-      `Diagnostic check starting (${tsFiles.length} file(s), program=${this.deps.getProgram() ? 'reused' : 'fresh'})`,
-    );
+    this.deps.debugLog(`Diagnostic check starting (${tsFiles.length} file(s))`);
 
     const firstResult = await this.collect(tsFiles);
+    // Cut short, so what it says is incomplete.
+    if (this.abort.signal.aborted) return;
     const { result, rewrote } = await this.healAndRecheck(firstResult, tsFiles);
+    if (this.abort.signal.aborted) return;
     this.deps.debugLog(
       `Diagnostic check finished in ${Date.now() - checkStart}ms`,
     );
@@ -168,7 +183,7 @@ export class CheckRunner {
 
   /** One full-project diagnostics pass (reuses the watcher's program). */
   private collect(tsFiles: string[]): Promise<CheckResult> {
-    return collectProjectDiagnostics({
+    const options = {
       tsDir: this.deps.tsDir,
       gdDir: this.deps.gdDir,
       gdSubdir: this.deps.gdSubdir,
@@ -179,11 +194,14 @@ export class CheckRunner {
       tsConfigPath: this.deps.tsConfigPath,
       cache: this.deps.cache,
       godotPath: this.deps.godotPath,
-      cacheDir: this.deps.cacheDir,
       noEmit: false,
-      program: this.deps.getProgram() ?? undefined,
-      onDebug: this.deps.debug ? (msg) => this.deps.debugLog(msg) : undefined,
-    });
+      signal: this.abort.signal,
+      program: this.deps.getProgram(),
+      onDebug: this.deps.debug
+        ? (msg: string) => this.deps.debugLog(msg)
+        : undefined,
+    };
+    return checkOutputs(options, this.deps.getBlocked());
   }
 
   /**
@@ -225,31 +243,13 @@ export class CheckRunner {
 
     let final = result;
     const rewroteAll: string[] = [];
-    if (suspects.length > 0) {
+    if (suspects.length > 0 && this.deps.canHeal()) {
       this.deps.debugLog(
         `Heal: ${suspects.length} suspect file(s) with changed diagnostics`,
       );
-      const program =
-        this.deps.getProgram() ??
-        createTsProgram({
-          rootDir: this.deps.tsDir,
-          files: tsFiles,
-          tsConfigPath: this.deps.tsConfigPath,
-        });
-      this.deps.setProgram(program);
-
       const { rewrote } = healFiles({
         files: suspects,
-        program,
-        cache: this.deps.cache,
-        tsDir: this.deps.tsDir,
-        gdDir: this.deps.gdDir,
-        gdSubdir: this.deps.gdSubdir,
-        projectRoot: this.deps.projectRoot,
-        lib: this.deps.lib,
-        externalPackages: this.deps.externalPackages,
-        tsConfigPath: this.deps.tsConfigPath,
-        emitOnError: this.deps.emitOnError,
+        emit: (file) => this.deps.emit(file),
         onLog: (file, msg) => this.deps.log(file, msg, 'info'),
       });
       rewroteAll.push(...rewrote);

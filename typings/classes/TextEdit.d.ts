@@ -3,6 +3,7 @@
 
 /** A multiline text editor. */
 declare class TextEdit extends Control {
+  private __is_TextEdit: true;
   /** If {@link wrap_mode} is set to {@link LINE_WRAPPING_BOUNDARY}, sets text wrapping mode. */
   autowrap_mode: TextServer.AutowrapMode;
   /**
@@ -698,7 +699,7 @@ declare class TextEdit extends Control {
   /**
    * Sets the icon for `gutter` on `line` to `icon`. This only works when the gutter type is {@link GUTTER_TYPE_ICON} (see {@link set_gutter_type}).
    */
-  set_line_gutter_icon(line: int, gutter: int, icon: Texture2D): void;
+  set_line_gutter_icon(line: int, gutter: int, icon: Texture2D | null): void;
   /** Sets the color for `gutter` on `line` to `color`. */
   set_line_gutter_item_color(line: int, gutter: int, color: Color): void;
   /** Sets the metadata for `gutter` on `line` to `metadata`. */

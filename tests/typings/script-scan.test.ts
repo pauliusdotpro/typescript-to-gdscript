@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import ts from 'typescript';
+import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
+import * as ts from '../../src/typescript/index.ts';
 import { mkdtempSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';

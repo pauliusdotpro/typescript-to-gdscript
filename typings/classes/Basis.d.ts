@@ -3,6 +3,7 @@
 
 /** A 3×3 matrix for representing 3D rotation and scale. */
 declare interface Basis {
+  readonly [__value_type]: 'Basis';
   /**
    * The basis's X axis, and the column `0` of the matrix.
    * On the identity basis, this vector points right ({@link Vector3.RIGHT}).
@@ -109,6 +110,8 @@ declare interface Basis {
    * Returns the transposed version of this basis. This turns the basis matrix's columns into rows, and its rows into columns.
    */
   transposed(): Basis;
+
+  [index: number]: Vector3;
 
   // Operator overloads
   [__ops_ne]: { right: Basis; ret: boolean };

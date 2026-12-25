@@ -1,5 +1,6 @@
 import { gdDocToPlain, type GodotMethodXml, type GodotOperatorXml } from './godot-registry.ts';
 import { godotTypeToTs, isNullableGodotType, widenParamType, type TypeContext } from './type-mapping.ts';
+import { acceptsNull, returnsNonNull } from './extension-api.ts';
 import { gdOperatorSymbol } from '../converter/common/gd-ops.ts';
 
 // ─── Name sanitization helpers ───────────────────────────────────
@@ -93,7 +94,7 @@ export function emitJsDoc(
   indent: string = '  ',
 ): string[] {
   if (!description) return [];
-  var plain = gdDocToPlain(description);
+  let plain = gdDocToPlain(description);
   if (!plain) return [];
 
   // Escape */ inside JSDoc to prevent premature closure
@@ -119,6 +120,7 @@ export function emitJsDoc(
 export function emitMethodSignature(
   method: GodotMethodXml,
   ctx: TypeContext,
+  className: string,
   nonNullMembers?: Set<string>,
 ): string[] {
   const lines: string[] = [];
@@ -128,8 +130,11 @@ export function emitMethodSignature(
 
   // Once we see an optional param, all subsequent must be optional too
   let seenOptional = false;
-  const params: string[] = method.parameters.map((p) => {
-    const tsType = widenParamType(p.type, ctx, p);
+  const params: string[] = method.parameters.map((p, i) => {
+    const nullable =
+      isNullableGodotType(p.type, ctx) &&
+      acceptsNull(ctx.extensionApi, className, method.name, i, p.defaultValue);
+    const tsType = widenParamType(p.type, ctx, p) + (nullable ? ' | null' : '');
     if (p.defaultValue !== undefined) seenOptional = true;
     const optional = seenOptional ? '?' : '';
     return `${sanitizeParamName(p.name)}${optional}: ${tsType}`;
@@ -139,7 +144,9 @@ export function emitMethodSignature(
   }
 
   const returnType = godotTypeToTs(method.returnType, ctx, method.returnEnum);
-  const nullable = isNullableGodotType(method.returnType, ctx) && !nonNullMembers?.has(method.name)
+  const nullable = isNullableGodotType(method.returnType, ctx) &&
+    !nonNullMembers?.has(method.name) &&
+    !returnsNonNull(ctx.extensionApi, className, method.name)
     ? ' | null' : '';
   const staticPrefix = method.isStatic ? 'static ' : '';
   const methodName = needsQuoting(method.name)
@@ -188,11 +195,26 @@ export function emitOperatorOverloads(operators: GodotOperatorXml[], ctx: TypeCo
       const entries = ops.map((op) => {
         const rightType = godotTypeToTs(op.rightType ?? 'Variant', ctx);
         const returnType = godotTypeToTs(op.returnType, ctx);
-        return `{ right: ${rightType}; ret: ${returnType} }`;
+        const num = numericOperand(op, ops);
+        return `{ right: ${rightType}; ret: ${returnType}${num} }`;
       });
       lines.push(`  [${symbolName}]: ${entries.join(' | ')};`);
     }
   }
 
   return lines;
+}
+
+/**
+ * `; num: 'int'` or `; num: 'float'` for an operator that gives another type
+ * for an int than for a float (`Vector2i * 2`, `Vector2i * 2.0`). Both are
+ * `number` in TypeScript, so without it the two entries only differ in their
+ * result; `OpResult` (`gd-helpers.d.ts`) picks by the operand where it can.
+ */
+function numericOperand(op: GodotOperatorXml, ops: GodotOperatorXml[]): string {
+  const isNumber = (type?: string): boolean => type === 'int' || type === 'float';
+  const ambiguous =
+    isNumber(op.rightType) &&
+    ops.some((o) => isNumber(o.rightType) && o.returnType !== op.returnType);
+  return ambiguous ? `; num: '${op.rightType}'` : '';
 }

@@ -3,6 +3,7 @@
 
 /** Playback class used for resampled {@link AudioStream}s. */
 declare class AudioStreamPlaybackResampled extends AudioStreamPlayback {
+  private __is_AudioStreamPlaybackResampled: true;
   /** Returns an {@link AudioStream}'s sample rate, in Hz. Used to perform resampling. */
   _get_stream_sampling_rate(): float;
   /**

@@ -3,6 +3,7 @@
 
 /** A physics body used to make bones in a {@link Skeleton3D} react to physics. */
 declare class PhysicalBone3D extends PhysicsBody3D {
+  private __is_PhysicalBone3D: true;
   /**
    * Damps the body's rotation. By default, the body will use the {@link ProjectSettings.physics/3d/default_angular_damp} project setting or any value override set by an {@link Area3D} the body is in. Depending on {@link angular_damp_mode}, you can set {@link angular_damp} to be added to or to replace the body's damping value.
    * See {@link ProjectSettings.physics/3d/default_angular_damp} for more details about damping.

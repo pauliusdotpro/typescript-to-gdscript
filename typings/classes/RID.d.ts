@@ -3,6 +3,7 @@
 
 /** A handle for a {@link Resource}'s unique identifier. */
 declare interface RID {
+  readonly [__value_type]: 'RID';
   /** Returns the ID of the referenced low-level resource. */
   get_id(): int;
   /** Returns `true` if the {@link RID} is not `0`. */

@@ -3,6 +3,7 @@
 
 /** Computes a {@link Transform3D} function within the visual shader graph. */
 declare class VisualShaderNodeTransformFunc extends VisualShaderNode {
+  private __is_VisualShaderNodeTransformFunc: true;
   /** The function to be computed. */
   function: VisualShaderNodeTransformFunc.Function;
   set_function(value: VisualShaderNodeTransformFunc.Function): void;

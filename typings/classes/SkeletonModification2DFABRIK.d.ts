@@ -3,6 +3,7 @@
 
 /** A modification that uses FABRIK to manipulate a series of {@link Bone2D} nodes to reach a target. */
 declare class SkeletonModification2DFABRIK extends SkeletonModification2D {
+  private __is_SkeletonModification2DFABRIK: true;
   /** The number of FABRIK joints in the FABRIK modification. */
   fabrik_data_chain_length: int;
   /**

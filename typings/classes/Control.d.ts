@@ -3,6 +3,7 @@
 
 /** Base class for all GUI controls. Adapts its position and size based on its parent control. */
 declare class Control extends CanvasItem {
+  private __is_Control: true;
   /** The paths to the nodes which are controlled by this node. */
   accessibility_controls_nodes: Array<NodePath>;
   /** The paths to the nodes which are describing this node. */
@@ -269,6 +270,10 @@ declare class Control extends CanvasItem {
    * The translation context used when translating this control's displayed text, if it has any. Also used when generating translation templates.
    */
   translation_context: string;
+  /** An internal property, not documented by Godot. */
+  layout_mode: int;
+  /** An internal property, not documented by Godot. */
+  anchors_preset: int;
   set_accessibility_controls_nodes(value: Array<NodePath>): void;
   get_accessibility_controls_nodes(): Array<NodePath>;
   set_accessibility_described_by_nodes(value: Array<NodePath>): void;
@@ -815,7 +820,7 @@ declare class Control extends CanvasItem {
   /**
    * Shows the given control at the mouse pointer. A good time to call this method is in {@link _get_drag_data}. The control must not be in the scene tree. You should not free the control, and you should not keep a reference to the control beyond the duration of the drag. It will be deleted automatically after the drag has ended.
    */
-  set_drag_preview(control: Control): void;
+  set_drag_preview(control: Control | null): void;
   /** Sets {@link offset_right} and {@link offset_bottom} at the same time. */
   set_end(position: Vector2 | Vector2i): void;
   /**

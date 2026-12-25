@@ -5,6 +5,7 @@
  * A function to convert an SDF (signed-distance field) to screen UV, to be used within the visual shader graph.
  */
 declare class VisualShaderNodeSDFToScreenUV extends VisualShaderNode {
+  private __is_VisualShaderNodeSDFToScreenUV: true;
 }
 
 declare namespace VisualShaderNodeSDFToScreenUV {

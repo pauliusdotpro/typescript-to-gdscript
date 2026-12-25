@@ -3,6 +3,7 @@
 
 /** A script that is executed when exporting the project. */
 declare class EditorExportPlugin extends RefCounted {
+  private __is_EditorExportPlugin: true;
   /**
    * Return `true` if this plugin will customize resources based on the platform and features used.
    * When enabled, {@link _get_customization_configuration_hash} and {@link _customize_resource} will be called and must be implemented.

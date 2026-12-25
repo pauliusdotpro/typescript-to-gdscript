@@ -4,7 +4,7 @@
  */
 
 import { readFileSync } from 'fs';
-import type { GodotRegistryData, GodotEnumInfo } from './godot-registry.ts';
+import type { GodotRegistryData } from './godot-registry.ts';
 import type { GodotClassXml } from './xml-parser.ts';
 
 // Re-export XML types needed by godot-docs.ts and other consumers
@@ -93,6 +93,7 @@ export function generateRegistryData(
     version: '',
     classes: {},
     globalFunctions: [],
+    variantFunctions: [],
     globalConstants: [],
     globalEnums: [],
     constructors: deriveConstructorTypes(classes),
@@ -100,6 +101,10 @@ export function generateRegistryData(
     bareAnnotations: [],
     operatorTypes: deriveOperatorTypes(classes),
   };
+
+  // GDScript's own constants (`PI`, `INF`) are documented apart from the
+  // engine's.
+  const languageConstants = (gdscriptCls?.constants ?? []).map((c) => c.name);
 
   // Compute bare annotations from @GDScript XML (annotations with no params and not vararg)
   if (gdscriptCls) {
@@ -115,9 +120,13 @@ export function generateRegistryData(
         ...cls.methods.map((m) => m.name),
         ...GDSCRIPT_BUILTINS,
       ];
-      registry.globalConstants = cls.constants
-        .filter((c) => !c.enumName)
-        .map((c) => c.name);
+      registry.variantFunctions = cls.methods
+        .filter((m) => m.returnType === 'Variant')
+        .map((m) => m.name);
+      registry.globalConstants = [
+        ...languageConstants,
+        ...cls.constants.filter((c) => !c.enumName).map((c) => c.name),
+      ];
       registry.globalEnums = cls.enums;
       // Properties are global singletons (Engine, Input, ProjectSettings, etc.)
       registry.singletons = cls.properties.map((p) => ({

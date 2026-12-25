@@ -3,6 +3,7 @@
 
 /** Base object in 3D space, inherited by all 3D nodes. */
 declare class Node3D extends Node {
+  private __is_Node3D: true;
   /**
    * Basis of the {@link transform} property. Represents the rotation, scale, and shear of this node in parent space (relative to the parent node).
    */
@@ -156,7 +157,7 @@ declare class Node3D extends Node {
    * Returns the {@link World3D} this node is registered to.
    * Usually, this is the same as the world used by this node's viewport (see {@link Node.get_viewport} and {@link Viewport.find_world_3d}).
    */
-  get_world_3d(): World3D | null;
+  get_world_3d(): World3D;
   /**
    * Rotates this node's {@link global_basis} around the global `axis` by the given `angle`, in radians. This operation is calculated in global space (relative to the world) and preserves the {@link global_position}.
    */
@@ -261,7 +262,7 @@ declare class Node3D extends Node {
    * Selects the `gizmo`'s subgizmo with the given `id` and sets its transform. Only works in the editor.
    * **Note:** The gizmo object would typically be an instance of {@link EditorNode3DGizmo}, but the argument type is kept generic to avoid creating a dependency on editor classes in {@link Node3D}.
    */
-  set_subgizmo_selection(gizmo: Node3DGizmo, id: int, transform: Transform3D | Projection): void;
+  set_subgizmo_selection(gizmo: Node3DGizmo | null, id: int, transform: Transform3D | Projection): void;
   /**
    * Allows this node to be rendered. Equivalent to setting {@link visible} to `true`. This is the opposite of {@link hide}.
    */

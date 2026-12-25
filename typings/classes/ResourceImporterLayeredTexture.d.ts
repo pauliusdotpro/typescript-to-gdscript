@@ -5,6 +5,7 @@
  * Imports a 3-dimensional texture ({@link Texture3D}), a {@link Texture2DArray}, a {@link Cubemap} or a {@link CubemapArray}.
  */
 declare class ResourceImporterLayeredTexture extends ResourceImporter {
+  private __is_ResourceImporterLayeredTexture: true;
   /**
    * Controls how color channels should be used in the imported texture.
    * **sRGB Friendly:**, prevents the R and RG color formats from being used, as they do not support nonlinear sRGB encoding.

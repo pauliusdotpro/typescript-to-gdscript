@@ -5,6 +5,7 @@
  * The analog threshold binding modifier can modify a float input to a boolean input with specified thresholds.
  */
 declare class OpenXRAnalogThresholdModifier extends OpenXRActionBindingModifier {
+  private __is_OpenXRAnalogThresholdModifier: true;
   /** Haptic pulse to emit when the user releases the input. */
   off_haptic: OpenXRHapticBase | null;
   /** When our input value falls below this, our output becomes `false`. */

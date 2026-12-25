@@ -3,6 +3,7 @@
 
 /** A syntax highlighter intended for code. */
 declare class CodeHighlighter extends SyntaxHighlighter {
+  private __is_CodeHighlighter: true;
   /**
    * Sets the color regions. All existing regions will be removed. The {@link Dictionary} key is the region start and end key, separated by a space. The value is the region color.
    */

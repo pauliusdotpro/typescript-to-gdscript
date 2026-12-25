@@ -3,6 +3,7 @@
 
 /** Represents a screen drag event. */
 declare class InputEventScreenDrag extends InputEventFromWindow {
+  private __is_InputEventScreenDrag: true;
   /** The drag event index in the case of a multi-drag event. */
   index: int;
   /** Returns `true` when using the eraser end of a stylus pen. */

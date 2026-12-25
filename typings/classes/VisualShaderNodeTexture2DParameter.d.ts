@@ -3,6 +3,7 @@
 
 /** Provides a 2D texture parameter within the visual shader graph. */
 declare class VisualShaderNodeTexture2DParameter extends VisualShaderNodeTextureParameter {
+  private __is_VisualShaderNodeTexture2DParameter: true;
 }
 
 declare namespace VisualShaderNodeTexture2DParameter {

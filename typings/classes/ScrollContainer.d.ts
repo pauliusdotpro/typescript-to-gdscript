@@ -3,6 +3,7 @@
 
 /** A container used to provide scrollbars to a child control when needed. */
 declare class ScrollContainer extends Container {
+  private __is_ScrollContainer: true;
   clip_contents: boolean;
   /** If `true`,  is drawn when the ScrollContainer or one of its descendant nodes is focused. */
   draw_focus_border: boolean;

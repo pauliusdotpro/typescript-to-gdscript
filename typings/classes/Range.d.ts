@@ -3,6 +3,7 @@
 
 /** Abstract base class for controls that represent a number within a range. */
 declare class Range extends Control {
+  private __is_Range: true;
   /** If `true`, {@link value} may be greater than {@link max_value}. */
   allow_greater: boolean;
   /** If `true`, {@link value} may be less than {@link min_value}. */

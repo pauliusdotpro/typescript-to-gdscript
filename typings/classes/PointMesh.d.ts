@@ -3,6 +3,7 @@
 
 /** Mesh with a single point primitive. */
 declare class PointMesh extends PrimitiveMesh {
+  private __is_PointMesh: true;
 }
 
 declare namespace PointMesh {

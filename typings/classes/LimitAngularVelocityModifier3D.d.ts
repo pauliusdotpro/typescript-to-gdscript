@@ -3,6 +3,7 @@
 
 /** Limit bone rotation angular velocity. */
 declare class LimitAngularVelocityModifier3D extends SkeletonModifier3D {
+  private __is_LimitAngularVelocityModifier3D: true;
   /** The number of chains. */
   chain_count: int;
   /**

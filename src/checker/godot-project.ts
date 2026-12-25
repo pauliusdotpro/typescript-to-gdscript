@@ -6,7 +6,6 @@ export interface GodotProjectCheckOptions {
   projectRoot: string;
   godotPath: string;
   gdDir: string;
-  cacheDir?: string;
   /** Built during the conversion pass: normalizedGdPath → { sourceMapJson, tsFilePath } */
   sourceMapTable: Map<string, { sourceMapJson?: string; tsFilePath?: string }>;
   signal?: AbortSignal;
@@ -20,7 +19,6 @@ export async function runGodotProjectCheck(
     godotPath: opts.godotPath,
     gdDir: resolve(opts.gdDir),
     sourceMapTable: opts.sourceMapTable,
-    cacheDir: opts.cacheDir,
     signal: opts.signal,
   });
   return result.diagnostics;

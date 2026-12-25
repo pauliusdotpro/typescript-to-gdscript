@@ -3,6 +3,7 @@
 
 /** A visual shader node that gets a value of a varying. */
 declare class VisualShaderNodeVaryingGetter extends VisualShaderNodeVarying {
+  private __is_VisualShaderNodeVaryingGetter: true;
 }
 
 declare namespace VisualShaderNodeVaryingGetter {

@@ -3,6 +3,10 @@
 
 /** Boolean matrix. */
 declare class BitMap extends Resource {
+  private __is_BitMap: true;
+  /** An internal property, not documented by Godot. */
+  data: Dictionary;
+
   /**
    * Returns an image of the same size as the bitmap and with an {@link Image.Format} of type {@link Image.FORMAT_L8}. `true` bits of the bitmap are being converted into white pixels, and `false` bits into black.
    */

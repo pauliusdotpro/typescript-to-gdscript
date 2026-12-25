@@ -1,6 +1,11 @@
 class_name Order
 extends Node
 
+# Class-level GD `const` comes from the paired namespace block.
+# `static` fields stay as `static var`; `readonly` (whether on its own
+# or combined with `static`) is a TS-only contract and emits a plain
+# `var` / `static var` on the GD side.
+
 enum Enum1 { TEST }
 
 enum Enum2 { TEST }

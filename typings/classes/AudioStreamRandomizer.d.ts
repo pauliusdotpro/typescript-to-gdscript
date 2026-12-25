@@ -3,6 +3,7 @@
 
 /** Wraps a pool of audio streams with pitch and volume shifting. */
 declare class AudioStreamRandomizer extends AudioStream {
+  private __is_AudioStreamRandomizer: true;
   /** Controls how this AudioStreamRandomizer picks which AudioStream to play next. */
   playback_mode: AudioStreamRandomizer.PlaybackMode;
   /**
@@ -23,12 +24,12 @@ declare class AudioStreamRandomizer extends AudioStream {
    * The {@link AudioStream} at `index`.
    * **Note:** `index` is a value in the `0 .. streams_count - 1` range.
    */
-  'stream_{index}/stream': AudioStream | null;
+  [key: `stream_${number}/stream`]: AudioStream | null;
   /**
    * The probability weight of the {@link AudioStream} at `index`.
    * **Note:** `index` is a value in the `0 .. streams_count - 1` range.
    */
-  'stream_{index}/weight': float;
+  [key: `stream_${number}/weight`]: float;
   /** The number of streams in the stream pool. */
   streams_count: int;
   set_playback_mode(value: AudioStreamRandomizer.PlaybackMode): void;
@@ -55,7 +56,7 @@ declare class AudioStreamRandomizer extends AudioStream {
   /** Remove the stream at the specified index. */
   remove_stream(index: int): void;
   /** Set the AudioStream at the specified index. */
-  set_stream(index: int, stream: AudioStream): void;
+  set_stream(index: int, stream: AudioStream | null): void;
   /**
    * Set the probability weight of the stream at the specified index. The higher this value, the more likely that the randomizer will choose this stream during random playback modes.
    */

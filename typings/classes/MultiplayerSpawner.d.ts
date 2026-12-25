@@ -3,6 +3,7 @@
 
 /** Automatically replicates spawnable nodes from the authority to other multiplayer peers. */
 declare class MultiplayerSpawner extends Node {
+  private __is_MultiplayerSpawner: true;
   /**
    * Method called on all peers when a custom {@link spawn} is requested by the authority. Will receive the `data` parameter, and should return a {@link Node} that is not in the scene tree.
    * **Note:** The returned node should **not** be added to the scene with {@link Node.add_child}. This is done automatically.

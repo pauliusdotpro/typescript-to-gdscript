@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** Base editor for editing scripts in the {@link ScriptEditor}. */
-declare class ScriptEditorBase extends VBoxContainer {
+declare abstract class ScriptEditorBase extends VBoxContainer {
+  private __is_ScriptEditorBase: true;
   /** Adds an {@link EditorSyntaxHighlighter} to the open script. */
   add_syntax_highlighter(highlighter: EditorSyntaxHighlighter): void;
   /**

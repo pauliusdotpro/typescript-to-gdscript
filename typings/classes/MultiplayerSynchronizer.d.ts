@@ -3,6 +3,7 @@
 
 /** Synchronizes properties from the multiplayer authority to the remote peers. */
 declare class MultiplayerSynchronizer extends Node {
+  private __is_MultiplayerSynchronizer: true;
   /**
    * Time interval between delta synchronizations. Used when the replication is set to {@link SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE}. If set to `0.0` (the default), delta synchronizations happen every network process frame.
    */

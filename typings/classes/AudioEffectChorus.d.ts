@@ -6,6 +6,7 @@
  * Gives the impression of multiple audio sources.
  */
 declare class AudioEffectChorus extends AudioEffect {
+  private __is_AudioEffectChorus: true;
   /** The volume ratio of the original audio. Value can range from 0 to 1. */
   dry: float;
   /** The frequency threshold of the voice's low-pass filter in Hz. */

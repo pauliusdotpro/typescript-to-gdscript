@@ -1,0 +1,7 @@
+[
+  { "message": "Rename `clampi`: GDScript has a global function of that name", "severity": "error", "line": 4 },
+  { "message": "Rename `duplicate`: every script has a member of that name in Godot", "severity": "error", "line": 8 },
+  { "message": "Rename `source_code`", "severity": "error", "line": 9 },
+  { "message": "A file without an `export class` is a module", "severity": "error", "line": 11 },
+  { "message": "A file without an `export class` is a module", "severity": "error", "line": 12 }
+]

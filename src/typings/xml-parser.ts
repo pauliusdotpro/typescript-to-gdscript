@@ -295,7 +295,7 @@ export function parseClassXml(xmlContent: string): GodotClassXml | null {
   const operatorRegex =
     /<operator name="operator ([^"]+)"[^>]*>([\s\S]*?)<\/operator>/g;
   while ((match = operatorRegex.exec(xmlContent)) !== null) {
-    var opName = match[1]!
+    const opName = match[1]!
       .replace(/&amp;/g, '&')
       .replace(/&lt;/g, '<')
       .replace(/&gt;/g, '>')

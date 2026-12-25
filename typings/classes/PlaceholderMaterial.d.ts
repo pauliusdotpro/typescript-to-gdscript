@@ -3,6 +3,7 @@
 
 /** Placeholder class for a material. */
 declare class PlaceholderMaterial extends Material {
+  private __is_PlaceholderMaterial: true;
 }
 
 declare namespace PlaceholderMaterial {

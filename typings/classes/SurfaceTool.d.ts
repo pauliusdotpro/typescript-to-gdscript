@@ -3,6 +3,7 @@
 
 /** Helper tool to create geometry. */
 declare class SurfaceTool extends RefCounted {
+  private __is_SurfaceTool: true;
   /**
    * Adds a vertex to index array if you are using indexed vertices. Does not need to be called before adding vertices.
    */
@@ -30,7 +31,7 @@ declare class SurfaceTool extends RefCounted {
    * Returns a constructed {@link ArrayMesh} from current information passed in. If an existing {@link ArrayMesh} is passed in as an argument, will add an extra surface to the existing {@link ArrayMesh}.
    * The `flags` argument can be the bitwise OR of {@link Mesh.ARRAY_FLAG_USE_DYNAMIC_UPDATE}, {@link Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS}, or {@link Mesh.ARRAY_FLAG_USES_EMPTY_VERTEX_ARRAY}.
    */
-  commit(existing?: ArrayMesh, flags?: int): ArrayMesh;
+  commit(existing?: ArrayMesh | null, flags?: int): ArrayMesh;
   /**
    * Commits the data to the same format used by {@link ArrayMesh.add_surface_from_arrays}, {@link ImporterMesh.add_surface}, and {@link create_from_arrays}. This way you can further process the mesh data using the {@link ArrayMesh} or {@link ImporterMesh} APIs.
    */
@@ -101,7 +102,7 @@ declare class SurfaceTool extends RefCounted {
    */
   set_custom_format(channel_index: int, format: SurfaceTool.CustomFormat): void;
   /** Sets {@link Material} to be used by the {@link Mesh} you are constructing. */
-  set_material(material: Material): void;
+  set_material(material: Material | null): void;
   /**
    * Specifies a normal to use for the *next* vertex. If every vertex needs to have this information set and you fail to submit it for the first vertex, this information may not be used at all.
    */

@@ -3,6 +3,7 @@
 
 /** Internal database of built in shader include files. */
 declare class ShaderIncludeDB extends GodotObject {
+  private __is_ShaderIncludeDB: true;
   /**
    * Returns the code for the built-in shader fragment. You can also access this in your shader code through `#include "filename"`.
    */

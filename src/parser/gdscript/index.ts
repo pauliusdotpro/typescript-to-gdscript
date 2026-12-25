@@ -7,7 +7,7 @@ export class GDScriptParser {
 
   constructor() {
     this.parser = new TreeSitter();
-    this.parser.setLanguage(GDScript as any);
+    this.parser.setLanguage(GDScript as TreeSitter.Language);
   }
 
   parse(source: string): SyntaxNode {

@@ -3,6 +3,7 @@
 
 /** Stores the nearest collision information of a shape query. */
 declare class PhysicsGetRestInfoResult3D extends RefCounted {
+  private __is_PhysicsGetRestInfoResult3D: true;
   /** The colliding object's ID. */
   readonly collider_id: int;
   /** The intersecting object's {@link RID}. */

@@ -3,6 +3,7 @@
 
 /** Implementation for handling spatial entity anchor logic. */
 declare class OpenXRSpatialAnchorCapability extends OpenXRExtensionWrapper {
+  private __is_OpenXRSpatialAnchorCapability: true;
   /**
    * Calls {@link create_persistence_context} with a configuration that likely works with the XR runtime.
    * `user_callback` is called when the context is created.
@@ -12,7 +13,7 @@ declare class OpenXRSpatialAnchorCapability extends OpenXRExtensionWrapper {
    * Creates a new anchor that will be tracked by the XR runtime. The `transform` should be a transform in the local space of your {@link XROrigin3D} node. If `spatial_context` is not specified the default will be used, this requires {@link ProjectSettings.xr/openxr/extensions/spatial_entity/enable_builtin_anchor_detection} to be set. The returned tracker will track the location in case our reference space changes.
    * `next` must be a valid next object for the `XrSpatialAnchorCreateInfoEXT` chain.
    */
-  create_new_anchor(transform: Transform3D | Projection, spatial_context?: RID, next?: OpenXRStructureBase): OpenXRAnchorTracker | null;
+  create_new_anchor(transform: Transform3D | Projection, spatial_context?: RID, next?: OpenXRStructureBase | null): OpenXRAnchorTracker | null;
   /**
    * Creates a new persistence context for storing persistent data.
    * **Note:** This is an asynchronous method and returns an {@link OpenXRFutureResult} object with which to track the status, discarding this object will not cancel the creation process. On success `user_callback` will be called if specified. The result value for this function is the {@link RID} for our persistence context.
@@ -24,7 +25,7 @@ declare class OpenXRSpatialAnchorCapability extends OpenXRExtensionWrapper {
    * If `next_snapshot_create` is non-null, then pass this to the `next` parameter in {@link OpenXRSpatialEntityExtension.update_spatial_entities}.
    * If `next_snapshot_query` is non-null, then pass this to the `next` parameter in {@link OpenXRSpatialEntityExtension.query_snapshot}.
    */
-  do_entity_update(spatial_context: RID, component_data: Array<OpenXRSpatialComponentData>, next_snapshot_create?: OpenXRStructureBase, next_snapshot_query?: OpenXRStructureBase): void;
+  do_entity_update(spatial_context: RID, component_data: Array<OpenXRSpatialComponentData>, next_snapshot_create?: OpenXRStructureBase | null, next_snapshot_query?: OpenXRStructureBase | null): void;
   /** Frees a persistence context previously created with {@link create_persistence_context}. */
   free_persistence_context(persistence_context: RID): void;
   /**
@@ -62,7 +63,7 @@ declare class OpenXRSpatialAnchorCapability extends OpenXRExtensionWrapper {
    * `user_callback`, when non-null, is called with two parameters usually twice. The first parameter is the {@link RID} of the discovery snapshot and the second parameter is a boolean where `false` indicates the discovery snapshot is about to be processed, and `true` indicates the discovery snapshot has been processed and `component_data` has valid data. The second call is skipped if an error was encountered.
    * The returned {@link OpenXRFutureResult} is identical to the return from {@link OpenXRSpatialEntityExtension.discover_spatial_entities}.
    */
-  start_entity_discovery(spatial_context: RID, component_data: Array<OpenXRSpatialComponentData>, next_snapshot_create?: OpenXRStructureBase, next_snapshot_query?: OpenXRStructureBase, user_callback?: Callable): OpenXRFutureResult | null;
+  start_entity_discovery(spatial_context: RID, component_data: Array<OpenXRSpatialComponentData>, next_snapshot_create?: OpenXRStructureBase | null, next_snapshot_query?: OpenXRStructureBase | null, user_callback?: Callable): OpenXRFutureResult | null;
   /**
    * Removes the persistent data from this anchor. The runtime will not recreate the anchor when your application restarts. If `persistence_context` is not specified the default will be used, this requires {@link ProjectSettings.xr/openxr/extensions/spatial_entity/enabled} to be set.
    * **Note:** This is an asynchronous method and returns an {@link OpenXRFutureResult} object with which to track the status, discarding this object will not cancel the creation process. On success `user_callback` will be called if specified. The result value for this function is a boolean which will be set to `true` on successful completion.

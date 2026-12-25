@@ -1,6 +1,10 @@
 class_name NullableTypes
 extends Node
 
+# `T | null` keeps its GDScript type only when T is a reference type: a Node,
+# a Resource or a user class can hold null in GDScript. An int, a String, a
+# Vector2, a typed array or an enum can't, so the annotation is dropped.
+
 class Inner extends RefCounted:
 	pass
 
@@ -21,4 +25,3 @@ func pick(amount, node: Node):
 
 func find_target() -> Node2D:
 	return self.target
-

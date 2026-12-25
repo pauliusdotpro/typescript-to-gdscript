@@ -2,6 +2,7 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 declare class ScriptExtension extends Script {
+  private __is_ScriptExtension: true;
   _can_instantiate(): boolean;
   _editor_can_reload_from_file(): boolean;
   _get_base_script(): Script | null;

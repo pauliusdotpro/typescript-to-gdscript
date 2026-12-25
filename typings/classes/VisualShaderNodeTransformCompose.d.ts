@@ -3,6 +3,7 @@
 
 /** Composes a {@link Transform3D} from four {@link Vector3}s within the visual shader graph. */
 declare class VisualShaderNodeTransformCompose extends VisualShaderNode {
+  private __is_VisualShaderNodeTransformCompose: true;
 }
 
 declare namespace VisualShaderNodeTransformCompose {

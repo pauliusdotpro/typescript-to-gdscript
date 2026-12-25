@@ -6,6 +6,7 @@
  * Use it to create a custom equalizer if {@link AudioEffectEQ6}, {@link AudioEffectEQ10}, or {@link AudioEffectEQ21} don't fit your needs.
  */
 declare class AudioEffectEQ extends AudioEffect {
+  private __is_AudioEffectEQ: true;
   /** Returns the number of bands of the equalizer. */
   get_band_count(): int;
   /** Returns the band's gain at the specified index, in dB. */

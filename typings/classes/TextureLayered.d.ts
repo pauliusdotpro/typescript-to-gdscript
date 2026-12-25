@@ -5,6 +5,7 @@
  * Base class for texture types which contain the data of multiple {@link Image}s. Each image is of the same size and format.
  */
 declare class TextureLayered extends Texture {
+  private __is_TextureLayered: true;
   /** Called when the {@link TextureLayered}'s format is queried. */
   _get_format(): Image.Format;
   /** Called when the {@link TextureLayered}'s height is queried. */

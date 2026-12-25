@@ -3,6 +3,7 @@
 
 /** Stores the results of a shape intersection query. */
 declare class PhysicsIntersectShapeResult2D extends RefCounted {
+  private __is_PhysicsIntersectShapeResult2D: true;
   /** The maximum number of intersections this result object can store. */
   max_intersections: int;
   set_max_intersections(value: int): void;

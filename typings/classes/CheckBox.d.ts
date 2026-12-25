@@ -3,6 +3,7 @@
 
 /** A button that represents a binary choice. */
 declare class CheckBox extends Button {
+  private __is_CheckBox: true;
   alignment: HorizontalAlignment;
   toggle_mode: boolean;
 }

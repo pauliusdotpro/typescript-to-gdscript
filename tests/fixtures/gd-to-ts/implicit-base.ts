@@ -6,9 +6,9 @@ export namespace ImplicitBase {
   }
 }
 
+// No `extends`: Godot's base is RefCounted, and its members are inherited
+// like any others — they read bare here and need `this.` in TypeScript.
 export class ImplicitBase extends RefCounted {
-  // No `extends`: Godot's base is RefCounted, and its members are inherited
-  // like any others — they read bare here and need `this.` in TypeScript.
   hit = gd.signal();
 
   connect_once(): void {

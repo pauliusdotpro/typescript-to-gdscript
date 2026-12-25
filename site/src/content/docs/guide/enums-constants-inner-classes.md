@@ -139,7 +139,7 @@ To give an inner class its own constants or enums, nest a namespace with the inn
 
 ## Everything goes in the namespace
 
-A file holds one class, the script class. An `enum`, a class or a `const` written at the top of the file, outside the namespace, is an error. Move it into the namespace and add `export`, as the error message suggests.
+Next to the script class, an `enum`, a class or a `const` at the top of the file is an error. Move it into the namespace and add `export`, as the error message suggests. Only a [file without a class](/typescript-to-gdscript/guide/scripts-and-classes/#files-without-a-class) has constants and enums at its top.
 
 ## Godot's own enums
 

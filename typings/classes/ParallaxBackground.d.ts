@@ -3,6 +3,7 @@
 
 /** A node used to create a parallax scrolling background. */
 declare class ParallaxBackground extends CanvasLayer {
+  private __is_ParallaxBackground: true;
   layer: int;
   /** The base position offset for all {@link ParallaxLayer} children. */
   scroll_base_offset: Vector2;

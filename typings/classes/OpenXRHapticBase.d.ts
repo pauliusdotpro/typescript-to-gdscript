@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** OpenXR Haptic feedback base class. */
-declare class OpenXRHapticBase extends Resource {
+declare abstract class OpenXRHapticBase extends Resource {
+  private __is_OpenXRHapticBase: true;
 }
 
 declare namespace OpenXRHapticBase {

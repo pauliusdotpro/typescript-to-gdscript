@@ -3,6 +3,7 @@
 
 /** The animation output node of an {@link AnimationNodeBlendTree}. */
 declare class AnimationNodeOutput extends AnimationNode {
+  private __is_AnimationNodeOutput: true;
 }
 
 declare namespace AnimationNodeOutput {

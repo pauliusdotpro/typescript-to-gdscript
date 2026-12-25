@@ -3,10 +3,13 @@
 
 /** A 3D trimesh shape used for physics collision. */
 declare class ConcavePolygonShape3D extends Shape3D {
+  private __is_ConcavePolygonShape3D: true;
   /**
    * If set to `true`, collisions occur on both sides of the concave shape faces. Otherwise they occur only along the face normals.
    */
   backface_collision: boolean;
+  /** An internal property, not documented by Godot. */
+  data: PackedVector3Array;
   set_backface_collision_enabled(value: boolean): void;
   is_backface_collision_enabled(): boolean;
 

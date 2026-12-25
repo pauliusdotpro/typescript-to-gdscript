@@ -3,6 +3,7 @@
 
 /** A 2D capsule shape used for physics collision. */
 declare class CapsuleShape2D extends Shape2D {
+  private __is_CapsuleShape2D: true;
   /**
    * The capsule's full height, including the semicircles.
    * **Note:** The {@link height} of a capsule must be at least twice its {@link radius}. Otherwise, the capsule becomes a circle. If the {@link height} is less than twice the {@link radius}, the properties adjust to a valid value.

@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** Performs a uniform texture lookup within the visual shader graph. */
-declare class VisualShaderNodeTextureParameter extends VisualShaderNodeParameter {
+declare abstract class VisualShaderNodeTextureParameter extends VisualShaderNodeParameter {
+  private __is_VisualShaderNodeTextureParameter: true;
   /** Sets the default color if no texture is assigned to the uniform. */
   color_default: VisualShaderNodeTextureParameter.ColorDefault;
   /** Sets the texture filtering mode. */

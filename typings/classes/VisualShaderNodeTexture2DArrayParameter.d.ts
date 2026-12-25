@@ -3,6 +3,7 @@
 
 /** A visual shader node for shader parameter (uniform) of type {@link Texture2DArray}. */
 declare class VisualShaderNodeTexture2DArrayParameter extends VisualShaderNodeTextureParameter {
+  private __is_VisualShaderNodeTexture2DArrayParameter: true;
 }
 
 declare namespace VisualShaderNodeTexture2DArrayParameter {

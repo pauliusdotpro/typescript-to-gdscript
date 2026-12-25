@@ -3,6 +3,7 @@
 
 /** Generic mobile VR implementation. */
 declare class MobileVRInterface extends XRInterface {
+  private __is_MobileVRInterface: true;
   /** The distance between the display and the lenses inside of the device in centimeters. */
   display_to_lens: float;
   /** The width of the display in centimeters. */

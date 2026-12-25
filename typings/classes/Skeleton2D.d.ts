@@ -3,6 +3,7 @@
 
 /** The parent of a hierarchy of {@link Bone2D}s, used to create a 2D skeletal animation. */
 declare class Skeleton2D extends Node2D {
+  private __is_Skeleton2D: true;
   /**
    * Executes all the modifications on the {@link SkeletonModificationStack2D}, if the Skeleton2D has one assigned.
    */
@@ -26,7 +27,7 @@ declare class Skeleton2D extends Node2D {
    */
   set_bone_local_pose_override(bone_idx: int, override_pose: Transform2D, strength: float, persistent: boolean): void;
   /** Sets the {@link SkeletonModificationStack2D} attached to this skeleton. */
-  set_modification_stack(modification_stack: SkeletonModificationStack2D): void;
+  set_modification_stack(modification_stack: SkeletonModificationStack2D | null): void;
 
   /**
    * Emitted when the {@link Bone2D} setup attached to this skeletons changes. This is primarily used internally within the skeleton.

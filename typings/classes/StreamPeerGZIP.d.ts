@@ -3,6 +3,7 @@
 
 /** A stream peer that handles GZIP and deflate compression/decompression. */
 declare class StreamPeerGZIP extends StreamPeer {
+  private __is_StreamPeerGZIP: true;
   /** Clears this stream, resetting the internal state. */
   clear(): void;
   /**

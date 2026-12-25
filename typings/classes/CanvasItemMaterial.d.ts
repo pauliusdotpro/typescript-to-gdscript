@@ -3,6 +3,7 @@
 
 /** A material for {@link CanvasItem}s. */
 declare class CanvasItemMaterial extends Material {
+  private __is_CanvasItemMaterial: true;
   /** The manner in which a material's rendering is applied to underlying textures. */
   blend_mode: CanvasItemMaterial.BlendMode;
   /** The manner in which material reacts to lighting. */

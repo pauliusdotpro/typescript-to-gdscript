@@ -4,7 +4,8 @@
 /**
  * Base class for a family of nodes with variable number of input and output ports within the visual shader graph.
  */
-declare class VisualShaderNodeGroupBase extends VisualShaderNodeResizableBase {
+declare abstract class VisualShaderNodeGroupBase extends VisualShaderNodeResizableBase {
+  private __is_VisualShaderNodeGroupBase: true;
   /** Adds an input port with the specified `type` (see {@link VisualShaderNode.PortType}) and `name`. */
   add_input_port(id: int, type_: int, name: string | NodePath): void;
   /** Adds an output port with the specified `type` (see {@link VisualShaderNode.PortType}) and `name`. */

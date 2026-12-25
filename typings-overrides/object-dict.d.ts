@@ -69,7 +69,10 @@ interface Object {
   set(key: unknown, value: unknown): boolean;
   find_key<T>(this: T, value: T[keyof T]): keyof T | null;
   find_key(value: unknown): unknown;
-  keys<T>(this: T): Array<keyof T>;
+  // A dictionary of any keys has an index signature of its own, for `d['k']`.
+  keys<T>(
+    this: T,
+  ): Array<typeof __any_key_dictionary extends keyof T ? unknown : keyof T>;
   values<T>(this: T): Array<Exclude<T[keyof T], undefined>>;
   duplicate<T>(this: T, deep?: boolean): T;
   // `T` comes from the receiver alone: inferred from the argument too, a

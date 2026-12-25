@@ -5,17 +5,13 @@
 
 /**
  * Override: Global functions — adds generic type parameters to polymorphic functions.
+ *
+ * The overload for numbers comes first and is not generic: `T` would be the
+ * type of the literal, and `let a = max(0, 5); a = 3` an error.
  */
+declare function abs(x: float): float;
 declare function abs<
-  T extends
-    | int
-    | float
-    | Vector2
-    | Vector2i
-    | Vector3
-    | Vector3i
-    | Vector4
-    | Vector4i,
+  T extends Vector2 | Vector2i | Vector3 | Vector3i | Vector4 | Vector4i,
 >(x: T): T;
 /** Returns the absolute value of float parameter `x` (i.e. positive value). */
 declare function absf(x: float): float;
@@ -80,16 +76,9 @@ declare function bytes_to_var_with_objects(bytes: PackedByteArray): unknown;
  * See also {@link floor}, {@link round}, and {@link snapped}.
  * **Note:** For better type safety, use {@link ceilf}, {@link ceili}, {@link Vector2.ceil}, {@link Vector3.ceil}, or {@link Vector4.ceil}.
  */
+declare function ceil(x: float): float;
 declare function ceil<
-  T extends
-    | int
-    | float
-    | Vector2
-    | Vector2i
-    | Vector3
-    | Vector3i
-    | Vector4
-    | Vector4i,
+  T extends Vector2 | Vector2i | Vector3 | Vector3i | Vector4 | Vector4i,
 >(x: T): T;
 /**
  * Rounds `x` upward (towards positive infinity), returning the smallest whole number that is not less than `x`.
@@ -106,7 +95,10 @@ declare function ceili(x: float): int;
  * **Note:** For better type safety, use {@link clampf}, {@link clampi}, {@link Vector2.clamp}, {@link Vector2i.clamp}, {@link Vector3.clamp}, {@link Vector3i.clamp}, {@link Vector4.clamp}, {@link Vector4i.clamp}, or {@link Color.clamp} (not currently supported by this method).
  * **Note:** When using this on vectors it will *not* perform component-wise clamping, and will pick `min` if `value < min` or `max` if `value > max`. To perform component-wise clamping use the methods listed above.
  */
-declare function clamp<T extends int | float>(value: T, min: T, max: T): T;
+declare function clamp(value: float, min: float, max: float): float;
+declare function clamp<
+  T extends Vector2 | Vector2i | Vector3 | Vector3i | Vector4 | Vector4i,
+>(value: T, min: T, max: T): T;
 /** Clamps the `value`, returning a [float] not less than `min` and not more than `max`. */
 declare function clampf(value: float, min: float, max: float): float;
 /** Clamps the `value`, returning an [int] not less than `min` and not more than `max`. */
@@ -156,16 +148,9 @@ declare function exp(x: float): float;
  * See also {@link ceil}, {@link round}, and {@link snapped}.
  * **Note:** For better type safety, use {@link floorf}, {@link floori}, {@link Vector2.floor}, {@link Vector3.floor}, or {@link Vector4.floor}.
  */
+declare function floor(x: float): float;
 declare function floor<
-  T extends
-    | int
-    | float
-    | Vector2
-    | Vector2i
-    | Vector3
-    | Vector3i
-    | Vector4
-    | Vector4i,
+  T extends Vector2 | Vector2i | Vector3 | Vector3i | Vector4 | Vector4i,
 >(x: T): T;
 /**
  * Rounds `x` downward (towards negative infinity), returning the largest whole number that is not more than `x`.
@@ -193,7 +178,7 @@ declare function hash(variable: unknown): int;
 /**
  * Returns the {@link Object} that corresponds to `instance_id`. All Objects have a unique instance ID. See also {@link Object.get_instance_id}.
  */
-declare function instance_from_id(instance_id: int): GodotObject;
+declare function instance_from_id(instance_id: int): GodotObject | null;
 /**
  * Returns an interpolation or extrapolation factor considering the range specified in `from` and `to`, and the interpolated value specified in `weight`. The returned value will be between `0.0` and `1.0` if `weight` is between `from` and `to` (inclusive). If `weight` is located outside this range, then an extrapolation factor will be returned (return value lower than `0.0` or greater than `1.0`). Use {@link clamp} on the result of {@link inverse_lerp} if this is not desired.
  * See also {@link lerp}, which performs the reverse of this operation, and {@link remap} to map a continuous series of values to another.
@@ -240,10 +225,9 @@ declare function is_zero_approx(x: float): boolean;
  * See also {@link inverse_lerp} which performs the reverse of this operation. To perform eased interpolation with {@link lerp}, combine it with {@link ease} or {@link smoothstep}. See also {@link remap} to map a continuous series of values to another.
  * **Note:** For better type safety, use {@link lerpf}, {@link Vector2.lerp}, {@link Vector3.lerp}, {@link Vector4.lerp}, {@link Color.lerp}, {@link Quaternion.slerp}, {@link Basis.slerp}, {@link Transform2D.interpolate_with}, or {@link Transform3D.interpolate_with}.
  */
+declare function lerp(from_: float, to: float, weight: float): float;
 declare function lerp<
   T extends
-    | int
-    | float
     | Vector2
     | Vector3
     | Vector4
@@ -279,7 +263,7 @@ declare function log(x: float): float;
  * Returns the maximum of the given numeric values. This function can take any number of arguments.
  * **Note:** When using this on vectors it will *not* perform component-wise maximum, and will pick the largest value when compared using `x < y`. To perform component-wise maximum, use {@link Vector2.max}, {@link Vector2i.max}, {@link Vector3.max}, {@link Vector3i.max}, {@link Vector4.max}, and {@link Vector4i.max}.
  */
-declare function max<T extends int | float>(...args: T[]): T;
+declare function max(...args: float[]): float;
 /** Returns the maximum of two [float] values. */
 declare function maxf(a: float, b: float): float;
 /** Returns the maximum of two [int] values. */
@@ -288,7 +272,7 @@ declare function maxi(a: int, b: int): int;
  * Returns the minimum of the given numeric values. This function can take any number of arguments.
  * **Note:** When using this on vectors it will *not* perform component-wise minimum, and will pick the smallest value when compared using `x < y`. To perform component-wise minimum, use {@link Vector2.min}, {@link Vector2i.min}, {@link Vector3.min}, {@link Vector3i.min}, {@link Vector4.min}, and {@link Vector4i.min}.
  */
-declare function min<T extends int | float>(...args: T[]): T;
+declare function min(...args: float[]): float;
 /** Returns the minimum of two [float] values. */
 declare function minf(a: float, b: float): float;
 /** Returns the minimum of two [int] values. */
@@ -405,16 +389,9 @@ declare function rotate_toward(from_: float, to: float, delta: float): float;
  * See also {@link floor}, {@link ceil}, and {@link snapped}.
  * **Note:** For better type safety, use {@link roundf}, {@link roundi}, {@link Vector2.round}, {@link Vector3.round}, or {@link Vector4.round}.
  */
+declare function round(x: float): float;
 declare function round<
-  T extends
-    | int
-    | float
-    | Vector2
-    | Vector2i
-    | Vector3
-    | Vector3i
-    | Vector4
-    | Vector4i,
+  T extends Vector2 | Vector2i | Vector3 | Vector3i | Vector4 | Vector4i,
 >(x: T): T;
 /**
  * Rounds `x` to the nearest whole number, with halfway cases rounded away from 0.
@@ -435,16 +412,9 @@ declare function seed(base: int): void;
  * Supported types: [int], [float], {@link Vector2}, {@link Vector2i}, {@link Vector3}, {@link Vector3i}, {@link Vector4}, {@link Vector4i}.
  * **Note:** For better type safety, use {@link signf}, {@link signi}, {@link Vector2.sign}, {@link Vector2i.sign}, {@link Vector3.sign}, {@link Vector3i.sign}, {@link Vector4.sign}, or {@link Vector4i.sign}.
  */
+declare function sign(x: float): float;
 declare function sign<
-  T extends
-    | int
-    | float
-    | Vector2
-    | Vector2i
-    | Vector3
-    | Vector3i
-    | Vector4
-    | Vector4i,
+  T extends Vector2 | Vector2i | Vector3 | Vector3i | Vector4 | Vector4i,
 >(x: T): T;
 /**
  * Returns `-1.0` if `x` is negative, `1.0` if `x` is positive, and `0.0` if `x` is zero. For `nan` values of `x` it returns 0.0.
@@ -472,16 +442,9 @@ declare function smoothstep(from_: float, to: float, x: float): float;
  * See also {@link ceil}, {@link floor}, and {@link round}.
  * **Note:** For better type safety, use {@link snappedf}, {@link snappedi}, {@link Vector2.snapped}, {@link Vector2i.snapped}, {@link Vector3.snapped}, {@link Vector3i.snapped}, {@link Vector4.snapped}, or {@link Vector4i.snapped}.
  */
+declare function snapped(x: float, step: float): float;
 declare function snapped<
-  T extends
-    | int
-    | float
-    | Vector2
-    | Vector2i
-    | Vector3
-    | Vector3i
-    | Vector4
-    | Vector4i,
+  T extends Vector2 | Vector2i | Vector3 | Vector3i | Vector4 | Vector4i,
 >(x: T, step: T): T;
 /**
  * Returns the multiple of `step` that is the closest to `x`. This can also be used to round a floating-point number to an arbitrary number of decimals.
@@ -551,7 +514,7 @@ declare function weakref<T extends GodotObject>(obj: T): WeakRef<T>;
  * Wraps the {@link Variant} `value` between `min` and `max`. `min` is *inclusive* while `max` is *exclusive*. This can be used for creating loop-like behavior or infinite surfaces.
  * Variant types [int] and [float] are supported. If any of the arguments is [float], this function returns a [float], otherwise it returns an [int].
  */
-declare function wrap<T extends int | float>(value: T, min: T, max: T): T;
+declare function wrap(value: float, min: float, max: float): float;
 /**
  * Wraps the float `value` between `min` and `max`. `min` is *inclusive* while `max` is *exclusive*. This can be used for creating loop-like behavior or infinite surfaces.
  * **Note:** If `min` is `0`, this is equivalent to {@link fposmod}, so prefer using that instead. {@link wrapf} is more flexible than using the {@link fposmod} approach by giving the user control over the minimum value.
@@ -1953,7 +1916,7 @@ declare function convert(what: unknown, type_: Variant.Type): unknown;
 /**
  * Converts a `dictionary` (created with {@link inst_to_dict}) back to an Object instance. Can be useful for deserializing.
  */
-declare function dict_to_inst(dictionary: Dictionary): GodotObject;
+declare function dict_to_inst(dictionary: Dictionary): GodotObject | null;
 /**
  * Returns an array of dictionaries representing the current call stack.
  * Starting from `_ready()`, `bar()` would print:
@@ -2068,7 +2031,7 @@ declare function export_category(name: string): (target: any, context: any) => v
  * Export a {@link Color}, {@link Array}[lb]{@link Color}[rb], or {@link PackedColorArray} property without allowing its transparency ({@link Color.a}) to be edited.
  * See also {@link PROPERTY_HINT_COLOR_NO_ALPHA}.
  */
-declare function export_color_no_alpha(target: any, context: any): void;
+declare function export_color_no_alpha(target: any, context: _GDFieldContext<Color | Array<Color> | PackedColorArray>): void;
 /**
  * Allows you to set a custom hint, hint string, and usage flags for the exported property. Note that there's no validation done in GDScript, it will just pass the parameters to the editor.
  * **Note:** Regardless of the `usage` value, the {@link PROPERTY_USAGE_SCRIPT_VARIABLE} flag is always added, as with any explicitly declared script variable.
@@ -2078,30 +2041,30 @@ declare function export_custom(hint: PropertyHint, hint_string: string, usage?: 
  * Export a {@link String}, {@link Array}[lb]{@link String}[rb], or {@link PackedStringArray} property as a path to a directory. The path will be limited to the project folder and its subfolders. See  to allow picking from the entire filesystem.
  * See also {@link PROPERTY_HINT_DIR}.
  */
-declare function export_dir(target: any, context: any): void;
+declare function export_dir(target: any, context: _GDFieldContext<_GDStringField>): void;
 /**
  * Export an [int], {@link String}, {@link StringName}, {@link Array}[lb][int][rb], {@link Array}[lb]{@link String}[rb], {@link Array}[lb]{@link StringName}[rb], {@link PackedByteArray}, {@link PackedInt32Array}, {@link PackedInt64Array}, or {@link PackedStringArray} property as an enumerated list of options (or an array of options). If the property is an [int], then the index of the value is stored, in the same order the values are provided. You can add explicit values using a colon. If the property is a {@link String}, then the value is stored.
  * See also {@link PROPERTY_HINT_ENUM}.
  * If you want to set an initial value, you must specify it explicitly:
  * If you want to use named GDScript enums, then use  instead:
  */
-declare function export_enum(names: string, ...args: any[]): (target: any, context: any) => void;
+declare function export_enum(names: string, ...args: any[]): (target: any, context: _GDFieldContext<_GDNumberField | _GDStringField>) => void;
 /**
  * Export a floating-point property with an easing editor widget. Additional hints can be provided to adjust the behavior of the widget. `"attenuation"` flips the curve, which makes it more intuitive for editing attenuation properties. `"positive_only"` limits values to only be greater than or equal to zero.
  * See also {@link PROPERTY_HINT_EXP_EASING}.
  */
-declare function export_exp_easing(hints?: string, ...args: any[]): (target: any, context: any) => void;
+declare function export_exp_easing(hints?: string, ...args: any[]): (target: any, context: _GDFieldContext<_GDNumberField>) => void;
 /**
  * Export a {@link String}, {@link Array}[lb]{@link String}[rb], or {@link PackedStringArray} property as a path to a file. The path will be limited to the project folder and its subfolders. See  to allow picking from the entire filesystem.
  * If `filter` is provided, only matching files will be available for picking.
  * See also {@link PROPERTY_HINT_FILE}.
  * **Note:** The file will be stored and referenced as UID, if available. This ensures that the reference is valid even when the file is moved. You can use {@link ResourceUID} methods to convert it to path.
  */
-declare function export_file(filter?: string, ...args: any[]): (target: any, context: any) => void;
+declare function export_file(filter?: string, ...args: any[]): (target: any, context: _GDFieldContext<_GDStringField>) => void;
 /**
  * Same as , except the file will be stored as a raw path. This means that it may become invalid when the file is moved. If you are exporting a {@link Resource} path, consider using  instead.
  */
-declare function export_file_path(filter?: string, ...args: any[]): (target: any, context: any) => void;
+declare function export_file_path(filter?: string, ...args: any[]): (target: any, context: _GDFieldContext<_GDStringField>) => void;
 /**
  * Export an integer property as a bit flag field. This allows to store several "checked" or `true` values with one property, and comfortably select them from the Inspector dock.
  * See also {@link PROPERTY_HINT_FLAGS}.
@@ -2111,53 +2074,53 @@ declare function export_file_path(filter?: string, ...args: any[]): (target: any
  * **Note:** Unlike , the previous explicit value is not taken into account. In the following example, A is 16, B is 2, C is 4.
  * You can also use the annotation on {@link Array}[lb][int][rb], {@link PackedByteArray}, {@link PackedInt32Array}, and {@link PackedInt64Array}
  */
-declare function export_flags(names: string, ...args: any[]): (target: any, context: any) => void;
+declare function export_flags(names: string, ...args: any[]): (target: any, context: _GDFieldContext<_GDNumberField>) => void;
 /**
  * Export an integer property as a bit flag field for 2D navigation layers. The widget in the Inspector dock will use the layer names defined in {@link ProjectSettings.layer_names/2d_navigation/layer_1}.
  * See also {@link PROPERTY_HINT_LAYERS_2D_NAVIGATION}.
  */
-declare function export_flags_2d_navigation(target: any, context: any): void;
+declare function export_flags_2d_navigation(target: any, context: _GDFieldContext<_GDNumberField>): void;
 /**
  * Export an integer property as a bit flag field for 2D physics layers. The widget in the Inspector dock will use the layer names defined in {@link ProjectSettings.layer_names/2d_physics/layer_1}.
  * See also {@link PROPERTY_HINT_LAYERS_2D_PHYSICS}.
  */
-declare function export_flags_2d_physics(target: any, context: any): void;
+declare function export_flags_2d_physics(target: any, context: _GDFieldContext<_GDNumberField>): void;
 /**
  * Export an integer property as a bit flag field for 2D render layers. The widget in the Inspector dock will use the layer names defined in {@link ProjectSettings.layer_names/2d_render/layer_1}.
  * See also {@link PROPERTY_HINT_LAYERS_2D_RENDER}.
  */
-declare function export_flags_2d_render(target: any, context: any): void;
+declare function export_flags_2d_render(target: any, context: _GDFieldContext<_GDNumberField>): void;
 /**
  * Export an integer property as a bit flag field for 3D navigation layers. The widget in the Inspector dock will use the layer names defined in {@link ProjectSettings.layer_names/3d_navigation/layer_1}.
  * See also {@link PROPERTY_HINT_LAYERS_3D_NAVIGATION}.
  */
-declare function export_flags_3d_navigation(target: any, context: any): void;
+declare function export_flags_3d_navigation(target: any, context: _GDFieldContext<_GDNumberField>): void;
 /**
  * Export an integer property as a bit flag field for 3D physics layers. The widget in the Inspector dock will use the layer names defined in {@link ProjectSettings.layer_names/3d_physics/layer_1}.
  * See also {@link PROPERTY_HINT_LAYERS_3D_PHYSICS}.
  */
-declare function export_flags_3d_physics(target: any, context: any): void;
+declare function export_flags_3d_physics(target: any, context: _GDFieldContext<_GDNumberField>): void;
 /**
  * Export an integer property as a bit flag field for 3D render layers. The widget in the Inspector dock will use the layer names defined in {@link ProjectSettings.layer_names/3d_render/layer_1}.
  * See also {@link PROPERTY_HINT_LAYERS_3D_RENDER}.
  */
-declare function export_flags_3d_render(target: any, context: any): void;
+declare function export_flags_3d_render(target: any, context: _GDFieldContext<_GDNumberField>): void;
 /**
  * Export an integer property as a bit flag field for navigation avoidance layers. The widget in the Inspector dock will use the layer names defined in {@link ProjectSettings.layer_names/avoidance/layer_1}.
  * See also {@link PROPERTY_HINT_LAYERS_AVOIDANCE}.
  */
-declare function export_flags_avoidance(target: any, context: any): void;
+declare function export_flags_avoidance(target: any, context: _GDFieldContext<_GDNumberField>): void;
 /**
  * Export a {@link String}, {@link Array}[lb]{@link String}[rb], or {@link PackedStringArray} property as an absolute path to a directory. The path can be picked from the entire filesystem. See  to limit it to the project folder and its subfolders.
  * See also {@link PROPERTY_HINT_GLOBAL_DIR}.
  */
-declare function export_global_dir(target: any, context: any): void;
+declare function export_global_dir(target: any, context: _GDFieldContext<_GDStringField>): void;
 /**
  * Export a {@link String}, {@link Array}[lb]{@link String}[rb], or {@link PackedStringArray} property as an absolute path to a file. The path can be picked from the entire filesystem. See  to limit it to the project folder and its subfolders.
  * If `filter` is provided, only matching files will be available for picking.
  * See also {@link PROPERTY_HINT_GLOBAL_FILE}.
  */
-declare function export_global_file(filter?: string, ...args: any[]): (target: any, context: any) => void;
+declare function export_global_file(filter?: string, ...args: any[]): (target: any, context: _GDFieldContext<_GDStringField>) => void;
 /**
  * Define a new group for the following exported properties. This helps to organize properties in the Inspector dock. Groups can be added with an optional `prefix`, which would make group to only consider properties that have this prefix. The grouping will break on the first property that doesn't have a prefix. The prefix is also removed from the property's name in the Inspector dock.
  * If no `prefix` is provided, then every following property will be added to the group. The group ends when then next group or category is defined. You can also force end a group by using this annotation with empty strings for parameters, `@export_group("", "")`.
@@ -2169,25 +2132,25 @@ declare function export_group(name: string, prefix?: string): (target: any, cont
  * Export a {@link String}, {@link Array}[lb]{@link String}[rb], {@link PackedStringArray}, {@link Dictionary} or {@link Array}[lb]{@link Dictionary}[rb] property with a large {@link TextEdit} widget instead of a {@link LineEdit}. This adds support for multiline content and makes it easier to edit large amount of text stored in the property.
  * See also {@link PROPERTY_HINT_MULTILINE_TEXT}.
  */
-declare function export_multiline(hint?: string, ...args: any[]): (target: any, context: any) => void;
+declare function export_multiline(hint?: string, ...args: any[]): (target: any, context: _GDFieldContext<_GDStringField | Dictionary>) => void;
 /**
  * Export a {@link NodePath} or {@link Array}[lb]{@link NodePath}[rb] property with a filter for allowed node types.
  * See also {@link PROPERTY_HINT_NODE_PATH_VALID_TYPES}.
  * **Note:** The type must be a native class or a globally registered script (using the `class_name` keyword) that inherits {@link Node}.
  */
-declare function export_node_path(type_?: string, ...args: any[]): (target: any, context: any) => void;
+declare function export_node_path(type_?: string, ...args: any[]): (target: any, context: _GDFieldContext<NodePath | Array<NodePath>>) => void;
 /**
  * Export a {@link String}, {@link Array}[lb]{@link String}[rb], or {@link PackedStringArray} property with a placeholder text displayed in the editor widget when no value is present.
  * See also {@link PROPERTY_HINT_PLACEHOLDER_TEXT}.
  */
-declare function export_placeholder(placeholder: string): (target: any, context: any) => void;
+declare function export_placeholder(placeholder: string): (target: any, context: _GDFieldContext<_GDStringField>) => void;
 /**
  * Export an [int], [float], {@link Array}[lb][int][rb], {@link Array}[lb][float][rb], {@link PackedByteArray}, {@link PackedInt32Array}, {@link PackedInt64Array}, {@link PackedFloat32Array}, or {@link PackedFloat64Array} property as a range value. The range must be defined by `min` and `max`, as well as an optional `step` and a variety of extra hints. The `step` defaults to `1` for integer properties. For floating-point numbers this value depends on your {@link EditorSettings.interface/inspector/default_float_step} setting.
  * If hints `"or_greater"` and `"or_less"` are provided, the editor widget will not cap the value at range boundaries. The `"exp"` hint will make the edited values on range to change exponentially. The `"prefer_slider"` hint will make integer values use the slider instead of arrows for editing, while `"hide_control"` will hide the element controlling the value of the editor widget.
  * Hints also allow to indicate the units for the edited value. Using `"radians_as_degrees"` you can specify that the actual value is in radians, but should be displayed in degrees in the Inspector dock (the range values are also in degrees). `"degrees"` allows to add a degree sign as a unit suffix (the value is unchanged). Finally, a custom suffix can be provided using `"suffix:unit"`, where "unit" can be any string.
  * See also {@link PROPERTY_HINT_RANGE}.
  */
-declare function export_range(min: float, max: float, step?: float, extra_hints?: string, ...args: any[]): (target: any, context: any) => void;
+declare function export_range(min: float, max: float, step?: float, extra_hints?: string, ...args: any[]): (target: any, context: _GDFieldContext<_GDNumberField>) => void;
 /**
  * Export a property with {@link PROPERTY_USAGE_STORAGE} flag. The property is not displayed in the editor, but it is serialized and stored in the scene or resource file. This can be useful for  scripts. Also the property value is copied when {@link Resource.duplicate} or {@link Node.duplicate} is called, unlike non-exported variables.
  */
@@ -2207,7 +2170,7 @@ declare function export_subgroup(name: string, prefix?: string): (target: any, c
  * **Note:** In an exported project neither {@link EditorInterface} nor {@link EditorUndoRedoManager} exist, which may cause some scripts to break. To prevent this, you can use {@link Engine.get_singleton} and omit the static type from the variable declaration:
  * **Note:** Avoid storing lambda callables in member variables of {@link RefCounted}-based classes (e.g. resources), as this can lead to memory leaks. Use only method callables and optionally {@link Callable.bind} or {@link Callable.unbind}.
  */
-declare function export_tool_button(text: string, icon?: string): (target: any, context: any) => void;
+declare function export_tool_button(text: string, icon?: string): (target: any, context: _GDFieldContext<Callable>) => void;
 /**
  * Add a custom icon to the current script. The icon specified at `icon_path` is displayed in the Scene dock for every node of that class, as well as in various editor dialogs.
  * **Note:** Only the script can have a custom icon. Inner classes are not supported.
@@ -2218,17 +2181,14 @@ declare function icon(icon_path: string): (target: any, context: any) => void;
 /**
  * Mark the following property as assigned when the {@link Node} is ready. Values for these properties are not assigned immediately when the node is initialized ({@link Object._init}), and instead are computed and stored right before {@link Node._ready}.
  */
-declare function onready(target: any, context: any): void;
-/**
- * Mark the following method for remote procedure calls. See High-level multiplayer ($DOCS_URL/tutorials/networking/high_level_multiplayer.html).
- * If `mode` is set as `"any_peer"`, allows any peer to call this RPC function. Otherwise, only the authority peer is allowed to call it and `mode` should be kept as `"authority"`. When configuring functions as RPCs with {@link Node.rpc_config}, each of these modes respectively corresponds to the {@link MultiplayerAPI.RPC_MODE_AUTHORITY} and {@link MultiplayerAPI.RPC_MODE_ANY_PEER} RPC modes. See {@link MultiplayerAPI.RPCMode}. If a peer that is not the authority tries to call a function that is only allowed for the authority, the function will not be executed. If the error can be detected locally (when the RPC configuration is consistent between the local and the remote peer), an error message will be displayed on the sender peer. Otherwise, the remote peer will detect the error and print an error there.
- * If `sync` is set as `"call_remote"`, the function will only be executed on the remote peer, but not locally. To run this function locally too, set `sync` to `"call_local"`. When configuring functions as RPCs with {@link Node.rpc_config}, this is equivalent to setting `call_local` to `true`.
- * The `transfer_mode` accepted values are `"unreliable"`, `"unreliable_ordered"`, or `"reliable"`. It sets the transfer mode of the underlying {@link MultiplayerPeer}. See {@link MultiplayerPeer.transfer_mode}.
- * The `transfer_channel` defines the channel of the underlying {@link MultiplayerPeer}. See {@link MultiplayerPeer.transfer_channel}.
- * The order of `mode`, `sync` and `transfer_mode` does not matter, but values related to the same argument must not be used more than once. `transfer_channel` always has to be the 4th argument (you must specify 3 preceding arguments).
- * **Note:** Methods annotated with  cannot receive objects which define required parameters in {@link Object._init}. See {@link Object._init} for more details.
- */
-declare function rpc(mode?: string, sync?: string, transfer_mode?: string, transfer_channel?: int): (target: any, context: any) => void;
+declare function onready(target: any, context: ClassFieldDecoratorContext<Node, any>): void;
+/** The first three arguments in any order, as GDScript reads them. */
+declare function rpc(
+  mode?: _GDRpcArgument,
+  sync?: _GDRpcArgument,
+  transfer_mode?: _GDRpcArgument,
+  transfer_channel?: int,
+): (target: any, context: any) => void;
 /**
  * Make a script with static variables to not persist after all references are lost. If the script is loaded again the static variables will revert to their default values.
  * **Note:** As annotations describe their subject, the  annotation must be placed before the class definition and inheritance.

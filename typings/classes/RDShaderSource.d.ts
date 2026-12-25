@@ -3,6 +3,7 @@
 
 /** Shader source code (used by {@link RenderingDevice}). */
 declare class RDShaderSource extends RefCounted {
+  private __is_RDShaderSource: true;
   /** The language the shader is written in. */
   language: RenderingDevice.ShaderLanguage;
   /** Source code for the shader's any hit stage. */

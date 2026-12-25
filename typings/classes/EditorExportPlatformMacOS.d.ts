@@ -3,6 +3,7 @@
 
 /** Exporter for macOS. */
 declare class EditorExportPlatformMacOS extends EditorExportPlatform {
+  private __is_EditorExportPlatformMacOS: true;
   /**
    * Additional data added to the root `<dict>` section of the Info.plist (https://developer.apple.com/documentation/bundleresources/information_property_list) file. The value should be an XML section with pairs of key-value elements, e.g.:
    */

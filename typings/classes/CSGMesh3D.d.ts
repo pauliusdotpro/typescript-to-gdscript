@@ -3,6 +3,7 @@
 
 /** A CSG Mesh shape that uses a mesh resource. */
 declare class CSGMesh3D extends CSGPrimitive3D {
+  private __is_CSGMesh3D: true;
   /** The {@link Material} used in drawing the CSG shape. */
   material: Material | null;
   /**

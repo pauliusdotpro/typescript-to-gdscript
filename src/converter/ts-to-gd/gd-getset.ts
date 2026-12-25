@@ -27,10 +27,20 @@
  *      from source text; else `typeToString` + widening)
  */
 
-import ts from 'typescript';
+import * as ts from '../../typescript/index.ts';
 import { isReferenceType, tsTypeNodeToGdType } from '../common/index.ts';
 import { engineTypeName } from '../common/gd-names.ts';
 import type { TransformerDelegate } from './transformer-types.ts';
+import {
+  namesOwnMember,
+  returnsField,
+  setterParameterName,
+} from './accessor-field.ts';
+import { emitAnnotations, needsVariantForExport } from './annotations.ts';
+import { isStaticMember } from './own-class-ref.ts';
+import { emitFunctionEnd } from './function-end.ts';
+import { isIntLiteral } from './literals.ts';
+import { typeWithInitializer } from './typed-dictionary.ts';
 
 export function visitGdGetsetProperty(
   name: string,
@@ -118,7 +128,7 @@ export function visitGdGetsetProperty(
   const usingRefForm = getIsRef || setIsRef;
 
   // Resolve type annotation
-  const gdType = resolveGetsetType(
+  let gdType = resolveGetsetType(
     call,
     node,
     getIsNull ? null : getExpr,
@@ -127,7 +137,14 @@ export function visitGdGetsetProperty(
     name,
     t,
   );
-  const typePart = gdType ? `: ${gdType}` : '';
+  if (valueExpr) gdType = typeWithInitializer(t, gdType, valueExpr);
+  const annotations = emitAnnotations([node], t);
+  const typePart = gdType
+    ? `: ${gdType}`
+    : needsVariantForExport(annotations, valueExpr)
+      ? ': Variant'
+      : '';
+  const header = `${isStaticMember(node) ? 'static ' : ''}var ${name}`;
   const valuePart = valueExpr ? ` = ${t.emitExpression(valueExpr)}` : '';
 
   if (usingRefForm) {
@@ -156,11 +173,7 @@ export function visitGdGetsetProperty(
       }
       parts.push(`set = ${fn}`);
     }
-    t.emitter.writeLine(
-      `var ${name}${typePart}${valuePart}:`,
-      pos.line,
-      pos.col,
-    );
+    t.emitter.writeLine(`${header}${typePart}${valuePart}:`, pos.line, pos.col);
     t.emitter.indent();
     t.emitter.writeLine(parts.join(', '), pos.line, pos.col);
     t.emitter.dedent();
@@ -168,11 +181,8 @@ export function visitGdGetsetProperty(
   }
 
   // Inline form
-  t.emitter.writeLine(`var ${name}${typePart}${valuePart}:`, pos.line, pos.col);
+  t.emitter.writeLine(`${header}${typePart}${valuePart}:`, pos.line, pos.col);
   t.emitter.indent();
-
-  const savedAccessorName = t.currentAccessorName;
-  t.setCurrentAccessorName(name);
 
   if (getIsInline) {
     const getFn = getExpr as ts.ArrowFunction | ts.FunctionExpression;
@@ -181,6 +191,8 @@ export function visitGdGetsetProperty(
     t.emitter.indent();
     if (ts.isBlock(getFn.body)) {
       t.visitBlock(getFn.body);
+      const type = t.ctx.checker.getTypeAtLocation(node.name);
+      emitFunctionEnd(t, getFn.body, type, gdType);
     } else {
       t.emitter.writeLine(
         `return ${t.emitExpression(getFn.body)}`,
@@ -194,10 +206,7 @@ export function visitGdGetsetProperty(
   if (setIsInline) {
     const setFn = setExpr as ts.ArrowFunction | ts.FunctionExpression;
     const setPos = t.getLineAndCol(setFn);
-    const paramName =
-      setFn.parameters[0] && ts.isIdentifier(setFn.parameters[0].name)
-        ? setFn.parameters[0].name.text
-        : 'value';
+    const paramName = setterParameterName(t, name, setFn.parameters[0]);
     t.emitter.writeLine(`set(${paramName}):`, setPos.line, setPos.col);
     t.emitter.indent();
     if (ts.isBlock(setFn.body)) {
@@ -212,7 +221,6 @@ export function visitGdGetsetProperty(
     t.emitter.dedent();
   }
 
-  t.setCurrentAccessorName(savedAccessorName);
   t.emitter.dedent();
 }
 
@@ -237,7 +245,6 @@ function resolveGetsetType(
     const gdType = tsTypeNodeToGdType(
       written,
       t.ctx.checker,
-      t.ctx.sourceFile,
       t.currentClassName,
       t.ctx.registry,
     );
@@ -248,10 +255,10 @@ function resolveGetsetType(
   let gdType: string | null = null;
   if (setExpr) {
     const setType = t.ctx.checker.getTypeAtLocation(setExpr);
-    const sigs = setType.getCallSignatures();
-    if (sigs.length > 0 && sigs[0]!.parameters.length > 0) {
-      const param = sigs[0]!.parameters[0]!;
-      const paramDecl = param.valueDeclaration;
+    const sigs = ts.getCallSignatures(setType);
+    const param = sigs[0]?.getParameters()[0];
+    if (param) {
+      const paramDecl = ts.getValueDeclaration(param);
       if (paramDecl) {
         gdType = provableGdType(
           t.ctx.checker.getTypeOfSymbolAtLocation(param, paramDecl),
@@ -262,10 +269,10 @@ function resolveGetsetType(
     }
   }
   // The value is what reading gives only when nothing else is returned.
-  if (!gdType && valueExpr && returnsItself(getExpr, name)) {
+  if (!gdType && valueExpr && (!getExpr || returnsField(getExpr, name))) {
     if (ts.isNumericLiteral(valueExpr)) {
-      const raw = valueExpr.getText(t.ctx.sourceFile);
-      gdType = raw.includes('.') ? 'float' : 'int';
+      const raw = valueExpr.getText().replaceAll('_', '');
+      gdType = isIntLiteral(raw) ? 'int' : 'float';
     } else {
       const inferred = t.ctx.checker.getTypeAtLocation(valueExpr);
       gdType = provableGdType(
@@ -336,43 +343,17 @@ function provableName(
   // `GodotObject` is GDScript's `Object`, while TS's `Object` is the
   // plain-object interface, which a GD `Object` hint would refuse at
   // runtime (a Dictionary is no Object).
-  const symbol = nonNull.aliasSymbol ?? nonNull.getSymbol();
+  const symbol = nonNull.getAliasSymbol() ?? nonNull.getSymbol();
   return (
-    engineTypeName(name, symbol?.getDeclarations() ?? [], t.ctx.registry) ??
-    null
+    engineTypeName(name, ts.getDeclarations(symbol), t.ctx.registry) ?? null
   );
 }
 
-/**
- * True when reading the property gives its stored value: no getter, or an
- * inline one that only returns `this.<name>`.
- */
-function returnsItself(
-  getExpr: ts.Expression | null | undefined,
-  name: string,
-): boolean {
-  if (!getExpr) return true;
-  if (!ts.isArrowFunction(getExpr) && !ts.isFunctionExpression(getExpr)) {
-    return false;
-  }
-  let body: ts.Node = getExpr.body;
-  if (ts.isBlock(body)) {
-    const only = body.statements.length === 1 ? body.statements[0] : null;
-    if (!only || !ts.isReturnStatement(only) || !only.expression) return false;
-    body = only.expression;
-  }
-  while (ts.isParenthesizedExpression(body)) body = body.expression;
-  return (
-    ts.isPropertyAccessExpression(body) &&
-    body.expression.kind === ts.SyntaxKind.ThisKeyword &&
-    body.name.text === name
-  );
-}
-
+/** `fn` of `this.fn`, or of `ClassName.fn` on the class around it. */
 function extractFunctionRefName(expr: ts.Expression): string | null {
   if (
     ts.isPropertyAccessExpression(expr) &&
-    expr.expression.kind === ts.SyntaxKind.ThisKeyword &&
+    namesOwnMember(expr) &&
     ts.isIdentifier(expr.name)
   )
     return expr.name.text;

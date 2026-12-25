@@ -3,6 +3,7 @@
 
 /** A PBR (Physically Based Rendering) material to be used on 3D objects. */
 declare class StandardMaterial3D extends BaseMaterial3D {
+  private __is_StandardMaterial3D: true;
 }
 
 declare namespace StandardMaterial3D {

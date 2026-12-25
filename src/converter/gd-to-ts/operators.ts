@@ -1,296 +1,344 @@
 /**
- * Binary and unary operators for GD→TS: `emitBinaryOp`, `emitUnaryOp`
- * and the `%Unique/Child` path they have to recognise first. Split out of
- * `expressions.ts` for the 500-line cap; `emitExpr` dispatches here.
+ * Operators for GD→TS, read as Godot parses them (`precedence.ts`) and
+ * grouped as TypeScript needs them. Split out of `expressions.ts` for the
+ * 500-line cap; `emitExpr` dispatches here.
  */
 import { SyntaxType, type SyntaxNode } from '../../parser/gdscript/types.ts';
 import { GD_OPS_BY_OPERATOR } from '../common/gd-ops.ts';
 import type { GdToTsContext } from './context.ts';
 import {
+  baseTypeName,
+  contentTestMethodFor,
   inferExprType,
-  NOT_LIFT_OPS,
   GD_IS_PRIMITIVE_TYPES,
 } from './type-inference.ts';
-import { firstSyntaxChild } from './syntax-children.ts';
+import { firstSyntaxChild, typeSourceText } from './syntax-children.ts';
 import { emitExpr } from './expressions.ts';
+import { operatorText, reassociate } from './precedence.ts';
+import { reportUnconvertible } from './report.ts';
+import { isEnumTypeName, resolveTypeName } from './type-names.ts';
+
+// ─── TypeScript precedence ────────────────────────────────────
+
+/**
+ * How tightly emitted TypeScript text binds. GDScript's order differs
+ * (`a & b == c` is `(a & b) == c` there, `a & (b === c)` here), so every
+ * operand is parenthesised by what TypeScript would make of it.
+ */
+export const TS_PREC = {
+  conditional: 3,
+  or: 4,
+  and: 5,
+  bitOr: 6,
+  bitXor: 7,
+  bitAnd: 8,
+  equality: 9,
+  relational: 10,
+  shift: 11,
+  additive: 12,
+  multiplicative: 13,
+  power: 14,
+  unary: 15,
+  primary: 20,
+} as const;
+
+/** GDScript binary operators that stay operators in TypeScript. */
+const TS_BINARY: Readonly<Record<string, { op: string; prec: number }>> = {
+  or: { op: '||', prec: TS_PREC.or },
+  '||': { op: '||', prec: TS_PREC.or },
+  and: { op: '&&', prec: TS_PREC.and },
+  '&&': { op: '&&', prec: TS_PREC.and },
+  '|': { op: '|', prec: TS_PREC.bitOr },
+  '^': { op: '^', prec: TS_PREC.bitXor },
+  '&': { op: '&', prec: TS_PREC.bitAnd },
+  '==': { op: '===', prec: TS_PREC.equality },
+  '!=': { op: '!==', prec: TS_PREC.equality },
+  '<': { op: '<', prec: TS_PREC.relational },
+  '>': { op: '>', prec: TS_PREC.relational },
+  '<=': { op: '<=', prec: TS_PREC.relational },
+  '>=': { op: '>=', prec: TS_PREC.relational },
+  in: { op: 'in', prec: TS_PREC.relational },
+  '<<': { op: '<<', prec: TS_PREC.shift },
+  '>>': { op: '>>', prec: TS_PREC.shift },
+  '+': { op: '+', prec: TS_PREC.additive },
+  '-': { op: '-', prec: TS_PREC.additive },
+  '*': { op: '*', prec: TS_PREC.multiplicative },
+  '/': { op: '/', prec: TS_PREC.multiplicative },
+  '%': { op: '%', prec: TS_PREC.multiplicative },
+  '**': { op: '**', prec: TS_PREC.power },
+};
+
+export interface TsExpr {
+  text: string;
+  prec: number;
+}
+
+const primary = (text: string): TsExpr => ({ text, prec: TS_PREC.primary });
+
+/** An expression's text with how tightly it binds in TypeScript. */
+export function emitWithPrec(raw: SyntaxNode, ctx: GdToTsContext): TsExpr {
+  const node = reassociate(raw);
+  switch (node.type) {
+    case SyntaxType.BinaryOperator:
+      return emitBinaryOp(node, ctx);
+    case SyntaxType.UnaryOperator:
+      return emitUnaryOp(node, ctx);
+    case SyntaxType.ConditionalExpression:
+      return emitConditional(node, ctx);
+    case SyntaxType.AwaitExpression: {
+      const operand = firstSyntaxChild(node);
+      const text = operand ? emitOperand(operand, ctx, TS_PREC.unary) : '';
+      return { text: `await ${text}`, prec: TS_PREC.unary };
+    }
+    default:
+      return primary(emitExpr(node, ctx));
+  }
+}
+
+/** An operand, in parentheses when it binds less tightly than `minPrec`. */
+export function emitOperand(
+  node: SyntaxNode,
+  ctx: GdToTsContext,
+  minPrec: number,
+): string {
+  const { text, prec } = emitWithPrec(node, ctx);
+  return prec < minPrec ? `(${text})` : text;
+}
 
 // ─── Binary / Unary Operators ─────────────────────────────────
 
-/**
- * Detect %"UniqueNode"/Child or %UniqueNode/Child patterns.
- * Tree-sitter parses the `/` as a binary division operator.
- * Returns { path, suffix } where path is e.g. "%UniqueNode/Child" and suffix is
- * any trailing attribute chain (e.g. ".text" from `%"UniqueNode"/Child.text`), or null.
- */
-export function tryEmitUniqueNodePath(
-  node: SyntaxNode,
-): { path: string; suffix: string } | null {
-  const opNode = node.childForFieldName('op');
-  if (!opNode || opNode.text !== '/') return null;
-
-  const left = node.childForFieldName('left');
-  const right = node.childForFieldName('right');
-  if (!left || !right) return null;
-
-  // Collect path segments: left may be another binary_operator with / or a get_node
-  let basePath: string | null = null;
-  let baseSuffix = '';
-  if (left.type === SyntaxType.GetNode && left.text.startsWith('%')) {
-    // %"UniqueNode" or %UniqueNode
-    const text = left.text;
-    if (text.startsWith('%"')) {
-      basePath = `%${text.slice(2, -1)}`;
-    } else {
-      basePath = `%${text.slice(1)}`;
-    }
-  } else if (left.type === SyntaxType.BinaryOperator) {
-    // Nested: %"UniqueNode"/Child/Grandchild
-    const result = tryEmitUniqueNodePath(left);
-    if (result) {
-      basePath = result.path;
-      baseSuffix = result.suffix;
-    }
-  }
-
-  if (basePath === null) return null;
-
-  // Right side: identifier (the child name) or attribute (Child.text → path + ".text")
-  if (right.type === SyntaxType.Identifier) {
-    return { path: `${basePath}/${right.text}`, suffix: baseSuffix };
-  }
-  if (right.type === SyntaxType.Attribute) {
-    // Extract leading identifier as path component, rest becomes suffix
-    // e.g. "Child.text" → path component "Child", suffix ".text"
-    const firstChild = right.namedChildren[0];
-    if (firstChild && firstChild.type === SyntaxType.Identifier) {
-      const pathPart = firstChild.text;
-      // The rest of the attribute text after the first identifier
-      const attrSuffix = right.text.slice(firstChild.text.length);
-      return {
-        path: `${basePath}/${pathPart}`,
-        suffix: baseSuffix + attrSuffix,
-      };
-    }
-  }
-
-  return null;
+/** GD: `value if cond else other` -> TS: `cond ? value : other`. */
+function emitConditional(node: SyntaxNode, ctx: GdToTsContext): TsExpr {
+  const part = (field: string, minPrec: number) => {
+    const child = node.childForFieldName(field);
+    return child ? emitOperand(child, ctx, minPrec) : '';
+  };
+  const condition = part('condition', TS_PREC.conditional + 1);
+  const left = part('left', TS_PREC.conditional);
+  const right = part('right', TS_PREC.conditional);
+  return {
+    text: `${condition} ? ${left} : ${right}`,
+    prec: TS_PREC.conditional,
+  };
 }
 
-export function emitBinaryOp(node: SyntaxNode, ctx: GdToTsContext): string {
+/** `is` / `is not`: `instanceof`, or `gd.is()` for a type TS erases. */
+function emitTypeTest(
+  left: SyntaxNode,
+  type: SyntaxNode,
+  ctx: GdToTsContext,
+): TsExpr {
+  const typeName = emitTypeOperand(type, ctx);
+  if (GD_IS_PRIMITIVE_TYPES.has(type.text)) {
+    return primary(`gd.is(${emitExpr(left, ctx)}, ${type.text})`);
+  }
+  const value = emitOperand(left, ctx, TS_PREC.relational);
+  return {
+    text: `${value} instanceof ${typeName}`,
+    prec: TS_PREC.relational,
+  };
+}
+
+/** The class on the right of `is` / `as`, spelled as TypeScript reaches it. */
+function emitTypeOperand(type: SyntaxNode, ctx: GdToTsContext): string {
+  const raw = typeSourceText(type);
+  return resolveTypeName(raw, ctx) ?? raw;
+}
+
+function emitBinaryOp(node: SyntaxNode, ctx: GdToTsContext): TsExpr {
   const left = node.childForFieldName('left');
   const right = node.childForFieldName('right');
-  const opNode = node.childForFieldName('op');
-  const opText =
-    opNode?.text ?? node.children.find((c) => !c.isNamed)?.text ?? '??';
+  const op = operatorText(node);
+  // Only a source error leaves an operand out; the converter reports those.
+  if (!left || !right) return primary(node.text);
 
-  // GD `is not` -> !(... instanceof ...) or !gd.is<T>(...) for primitives
-  // tree-sitter parses `x is not Y` as binary_operator with children: x, "is", "not", Y
-  if (opText === 'is') {
-    const anonymousChildren = node.children.filter((c) => !c.isNamed);
-    const hasNot = anonymousChildren.some((c) => c.text === 'not');
-    if (hasNot) {
-      const leftStr = left ? emitExpr(left, ctx) : '';
-      const rightStr = right?.text ?? '';
-      if (GD_IS_PRIMITIVE_TYPES.has(rightStr)) {
-        return `!gd.is(${leftStr}, ${rightStr})`;
-      }
-      return `!(${leftStr} instanceof ${rightStr})`;
-    }
+  if (op === 'is') return emitTypeTest(left, right, ctx);
+  // Two words, one operator: `not` goes around the whole test.
+  if (op === 'is not') return negate(emitTypeTest(left, right, ctx));
+  if (op === 'in' || op === 'not in') {
+    const test = emitContentTest(left, right, ctx);
+    return op === 'in' ? test : negate(test);
   }
 
-  // GD `x not in y` -> `!(x in y)`. Same shape as `is not` above: one
-  // operator spelled in two words, so tree-sitter hangs both on the
-  // node as anonymous children and the `op` field holds only `not`.
-  // Without this the `not` reads as the unary operator and the pair
-  // emits as `x ! y` — not valid TypeScript, and reported by nothing.
-  //
-  // A leading `not` (`not x not in y`) gets the same lift the branch
-  // below gives `not X op Y`: tree-sitter hangs it on `x`, but GDScript
-  // reads `not (x not in y)` — verified, `true` for x = 1, y = [1].
-  if (
-    opText === 'not' &&
-    node.children.some((c) => !c.isNamed && c.text === 'in')
-  ) {
-    const lifted =
-      left?.type === SyntaxType.UnaryOperator &&
-      isNegation(left.children.find((c) => !c.isNamed)?.text);
-    const operand = lifted ? firstSyntaxChild(left) : left;
-    const leftStr = operand ? emitExpr(operand, ctx) : '';
-    const rightStr = right ? emitExpr(right, ctx) : '';
-    const notIn = `!(${leftStr} in ${rightStr})`;
-    return lifted ? `!${notIn}` : notIn;
-  }
-
-  // Fix tree-sitter-gdscript precedence bug: `not X op Y` is parsed as
-  // `(not X) op Y` but GDScript evaluates it as `not (X op Y)`.
-  // Lift the `not` to wrap the entire comparison.
-  if (
-    NOT_LIFT_OPS.has(opText) &&
-    left &&
-    left.type === SyntaxType.UnaryOperator
-  ) {
-    const unaryOp = left.children.find((c) => !c.isNamed)?.text;
-    if (isNegation(unaryOp)) {
-      const innerLeft = firstSyntaxChild(left);
-      const innerLeftStr = innerLeft ? emitExpr(innerLeft, ctx) : '';
-      const rightStr = right ? emitExpr(right, ctx) : '';
-      // Rebuild the comparison without `not`, then wrap with `!(...)`
-      const gdToTsOp: Record<string, string> = {
-        '==': '===',
-        '!=': '!==',
-      };
-      const tsOp = gdToTsOp[opText] ?? opText;
-      if (opText === 'is') {
-        if (GD_IS_PRIMITIVE_TYPES.has(rightStr)) {
-          return `!gd.is(${innerLeftStr}, ${rightStr})`;
-        }
-        return `!(${innerLeftStr} instanceof ${rightStr})`;
-      }
-      return `!(${innerLeftStr} ${tsOp} ${rightStr})`;
-    }
-  }
-
-  // GD `as` -> gd.as()
-  if (opText === 'as') {
-    const leftStr = left ? emitExpr(left, ctx) : '';
-    const rightStr = right?.text ?? '';
-    return `gd.as(${leftStr}, ${rightStr})`;
-  }
-
-  // GD `is` -> instanceof for classes, gd.is<T>() for primitives
-  if (opText === 'is') {
-    const leftStr = left ? emitExpr(left, ctx) : '';
-    const rightStr = right?.text ?? '';
-    if (GD_IS_PRIMITIVE_TYPES.has(rightStr)) {
-      return `gd.is(${leftStr}, ${rightStr})`;
-    }
-    return `${leftStr} instanceof ${rightStr}`;
+  // GD `as` -> gd.as(). A cast to an enum gives the number, and TypeScript
+  // has no value to name an enum's type by.
+  if (op === 'as') {
+    const type = isEnumTypeName(typeSourceText(right), ctx)
+      ? 'int'
+      : emitTypeOperand(right, ctx);
+    return primary(`gd.as(${emitExpr(left, ctx)}, ${type})`);
   }
 
   // Check if this is an arithmetic op on operator-overloaded types (Vector2, Color, etc.)
-  const mathFn = GD_OPS_BY_OPERATOR.get(opText);
-  if (mathFn && left) {
+  const mathFn = GD_OPS_BY_OPERATOR.get(op);
+  if (mathFn) {
     const leftType = inferExprType(left, ctx);
-    if (leftType && ctx.registry.hasOperators(leftType)) {
-      const leftStr = emitExpr(left, ctx);
-      const rightStr = right ? emitExpr(right, ctx) : '';
-      return `gd.ops.${mathFn}(${leftStr}, ${rightStr})`;
+    // Nothing overloads a comparison with `null`.
+    const isNullTest = right.type === SyntaxType.Null;
+    if (
+      leftType &&
+      !isNullTest &&
+      (ctx.registry.hasOperators(baseTypeName(leftType)) ||
+        // `"%s" % x` formats; TypeScript's `%` takes numbers only.
+        (op === '%' && leftType === 'String'))
+    ) {
+      return primary(
+        `gd.ops.${mathFn}(${emitExpr(left, ctx)}, ${emitExpr(right, ctx)})`,
+      );
     }
   }
 
-  const gdToTsOp: Record<string, string> = {
-    and: '&&',
-    or: '||',
-    not: '!',
-    '==': '===',
-    '!=': '!==',
-  };
+  const ts = TS_BINARY[op];
+  if (!ts) {
+    reportUnconvertible(node, ctx, `the \`${op}\` operator`);
+    return primary(node.text);
+  }
 
-  const tsOp = gdToTsOp[opText] ?? opText;
-  const leftStr = left ? emitExpr(left, ctx) : '';
-  const rightStr = right ? emitExpr(right, ctx) : '';
-
-  const result = `${leftStr} ${tsOp} ${rightStr}`;
+  // Both languages read a chain of one operator from the left — except `**`,
+  // which is left-associative in GDScript and takes no unary left operand in
+  // TypeScript.
+  const isPower = op === '**';
+  const leftText = emitOperand(
+    left,
+    ctx,
+    isPower ? TS_PREC.unary + 1 : ts.prec,
+  );
+  const rightText = emitOperand(right, ctx, ts.prec + 1);
+  const text = `${leftText} ${ts.op} ${rightText}`;
 
   // Wrap `or`/`and` in `bool()` when used as a value (assigned, argument, returned)
   // AND the expression is not already boolean (comparisons return bool naturally).
   if (
-    (opText === 'or' || opText === 'and') &&
+    (ts.op === '||' || ts.op === '&&') &&
     isGdLogicalValueContext(node) &&
-    !isGdBoolExpression(node)
+    !isGdBoolExpression(node, ctx)
   ) {
-    return `bool(${result})`;
+    return primary(`bool(${text})`);
   }
-
-  return result;
+  return { text, prec: ts.prec };
 }
 
 /**
- * Check if a GDScript `or`/`and` binary_operator is used as a value
- * (assigned, passed as argument, returned). In these contexts, we wrap
- * with `bool()` since GDScript returns bool but TS `||`/`&&` return operands.
+ * GD `x in y`. TypeScript's `in` looks for a KEY, so it only says the same
+ * thing about a dictionary or an object; an array is asked with `.has()` and
+ * a string with `.contains()`. Where the type isn't known here, the
+ * `content-test` post-pass asks the checker.
  */
-function isGdLogicalValueContext(node: SyntaxNode): boolean {
-  const parent = node.parent;
-  if (!parent) return false;
-
-  // Assignment RHS: `a = b or c`
-  if (
-    parent.type === SyntaxType.Assignment ||
-    parent.type === SyntaxType.AugmentedAssignment
-  ) {
-    return parent.childForFieldName('right')?.id === node.id;
+function emitContentTest(
+  left: SyntaxNode,
+  right: SyntaxNode,
+  ctx: GdToTsContext,
+): TsExpr {
+  const container = inferExprType(right, ctx);
+  const method = container
+    ? contentTestMethodFor(baseTypeName(container), ctx.registry)
+    : null;
+  if (method) {
+    const receiver = emitOperand(right, ctx, TS_PREC.primary);
+    return primary(`${receiver}.${method}(${emitExpr(left, ctx)})`);
   }
-
-  // Variable initializer: `var a = b or c`
-  if (parent.type === SyntaxType.VariableStatement) {
-    return parent.childForFieldName('value')?.id === node.id;
-  }
-
-  // Function argument: `func(a or b)`
-  if (parent.type === SyntaxType.Arguments) return true;
-
-  // Return statement: `return a or b`
-  if (parent.type === SyntaxType.ReturnStatement) return true;
-
-  return false;
+  return {
+    text:
+      `${emitOperand(left, ctx, TS_PREC.relational)} in ` +
+      emitOperand(right, ctx, TS_PREC.relational + 1),
+    prec: TS_PREC.relational,
+  };
 }
 
-/** Comparison operators that always return bool. */
-const GD_COMPARISON_OPS = new Set([
-  '==',
-  '!=',
-  '<',
-  '>',
-  '<=',
-  '>=',
-  'is',
-  'in',
-]);
+function negate(expr: TsExpr): TsExpr {
+  const text = expr.prec < TS_PREC.unary ? `(${expr.text})` : expr.text;
+  return { text: `!${text}`, prec: TS_PREC.unary };
+}
+
+/**
+ * Check if a GDScript `or`/`and` binary_operator is used as a value: anywhere
+ * but a condition, another logical operator, or a statement of its own. As a
+ * value it needs `bool()`, since GDScript returns bool but TS `||`/`&&` return
+ * operands.
+ */
+function isGdLogicalValueContext(node: SyntaxNode): boolean {
+  let child = node;
+  let parent = node.parent;
+  while (parent?.type === SyntaxType.ParenthesizedExpression) {
+    child = parent;
+    parent = parent.parent;
+  }
+  if (!parent) return false;
+  switch (parent.type) {
+    case SyntaxType.IfStatement:
+    case SyntaxType.ElifClause:
+    case SyntaxType.WhileStatement:
+    case SyntaxType.PatternGuard:
+    case SyntaxType.ExpressionStatement:
+      return false;
+    case SyntaxType.UnaryOperator:
+      return !isNegation(operatorText(parent));
+    case SyntaxType.BinaryOperator: {
+      const op = TS_BINARY[operatorText(parent)]?.op;
+      return op !== '||' && op !== '&&';
+    }
+    case SyntaxType.ConditionalExpression: {
+      // By position: a re-associated operand is not the node it was read from.
+      const condition = parent.childForFieldName('condition');
+      return condition?.startIndex !== child.startIndex;
+    }
+    default:
+      return true;
+  }
+}
 
 /**
  * Check if a GDScript expression is inherently boolean — composed entirely of
  * comparisons and logical operators. If so, `bool()` wrapper is unnecessary.
  */
-function isGdBoolExpression(node: SyntaxNode): boolean {
+function isGdBoolExpression(raw: SyntaxNode, ctx: GdToTsContext): boolean {
+  const node = reassociate(raw);
+  if (node.type === SyntaxType.ParenthesizedExpression) {
+    const inner = firstSyntaxChild(node);
+    return !!inner && isGdBoolExpression(inner, ctx);
+  }
   if (node.type === SyntaxType.BinaryOperator) {
-    const op = node.children.find((c) => !c.isNamed)?.text ?? '';
-    if (GD_COMPARISON_OPS.has(op)) return true;
-    if (op === 'or' || op === 'and') {
-      const left = node.childForFieldName('left');
-      const right = node.childForFieldName('right');
-      return (
-        (left ? isGdBoolExpression(left) : true) &&
-        (right ? isGdBoolExpression(right) : true)
-      );
+    const op = TS_BINARY[operatorText(node)]?.op;
+    if (op === '||' || op === '&&') {
+      return ['left', 'right'].every((side) => {
+        const operand = node.childForFieldName(side);
+        return !operand || isGdBoolExpression(operand, ctx);
+      });
     }
   }
-  if (node.type === SyntaxType.UnaryOperator) {
-    const op = node.children.find((c) => !c.isNamed)?.text ?? '';
-    if (op === 'not' || op === '!') return true;
-  }
-  // `true` / `false` literals
-  if (node.text === 'true' || node.text === 'false') return true;
-  return false;
+  return inferExprType(node, ctx) === 'bool';
 }
 
 /**
  * GDScript spells logical negation two ways, `not` and `!`, and both bind
- * alike (verified at runtime: `!x == y` is `not (x == y)`), so every lift
- * of a leading negation over a comparison has to know both.
+ * alike (verified at runtime: `!x == y` is `not (x == y)`).
  */
-function isNegation(op: string | undefined): boolean {
+function isNegation(op: string): boolean {
   return op === 'not' || op === '!';
 }
 
-export function emitUnaryOp(node: SyntaxNode, ctx: GdToTsContext): string {
+function emitUnaryOp(node: SyntaxNode, ctx: GdToTsContext): TsExpr {
+  const op = operatorText(node);
   const operand = firstSyntaxChild(node);
-  const op = node.children.find((c) => !c.isNamed)?.text ?? '';
-  const tsOp = op === 'not' ? '!' : op;
-  const operandStr = operand ? emitExpr(operand, ctx) : '';
-  // `not X is Y` → `!(X instanceof Y)` — needs parens so `!` applies to the whole expression
-  if (tsOp === '!' && operand?.type === SyntaxType.BinaryOperator) {
-    return `!(${operandStr})`;
+  if (!operand) return primary(node.text);
+  const value = emitWithPrec(operand, ctx);
+  if (isNegation(op)) {
+    // `not X is Y` keeps its parentheses, so it stays apart from `X is not Y`.
+    const isTypeTest =
+      operand.type === SyntaxType.BinaryOperator &&
+      operatorText(operand) === 'is';
+    if (isTypeTest) return { text: `!(${value.text})`, prec: TS_PREC.unary };
+    return negate(value);
   }
-  return `${tsOp}${operandStr}`;
+  const helper = GD_OPS_BY_OPERATOR.get(`unary${op}`);
+  const type = helper && inferExprType(operand, ctx);
+  if (type && ctx.registry.hasOperators(baseTypeName(type))) {
+    return primary(`gd.ops.${helper}(${value.text})`);
+  }
+  // `--x` and `++x` would be other operators; `-b ** c` is no TypeScript.
+  const grouped = value.prec < TS_PREC.unary || value.text.startsWith(op);
+  return {
+    text: `${op}${grouped ? `(${value.text})` : value.text}`,
+    prec: TS_PREC.unary,
+  };
 }

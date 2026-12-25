@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** Base class for CSG primitives. */
-declare class CSGPrimitive3D extends CSGShape3D {
+declare abstract class CSGPrimitive3D extends CSGShape3D {
+  private __is_CSGPrimitive3D: true;
   /**
    * If set, the order of the vertices in each triangle are reversed resulting in the backside of the mesh being drawn.
    */

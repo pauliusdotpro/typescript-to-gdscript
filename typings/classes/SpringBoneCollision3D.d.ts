@@ -3,6 +3,7 @@
 
 /** A base class of the collision that interacts with {@link SpringBoneSimulator3D}. */
 declare class SpringBoneCollision3D extends Node3D {
+  private __is_SpringBoneCollision3D: true;
   /** The index of the attached bone. */
   bone: int;
   /** The name of the attached bone. */

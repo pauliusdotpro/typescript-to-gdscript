@@ -3,6 +3,7 @@
 
 /** Object for storing the query persistence result data. */
 declare class OpenXRSpatialComponentPersistenceList extends OpenXRSpatialComponentData {
+  private __is_OpenXRSpatialComponentPersistenceList: true;
   /** Returns the persistent state (`XrSpatialPersistenceStateEXT`) for the entity at this `index`. */
   get_persistent_state(index: int): int;
   /** Returns the persistent uuid for the entity at this `index`. */

@@ -3,6 +3,7 @@
 
 /** UDP packet peer. */
 declare class PacketPeerUDP extends PacketPeer {
+  private __is_PacketPeerUDP: true;
   /**
    * Binds this {@link PacketPeerUDP} to the specified `port` and `bind_address` with a buffer size `recv_buf_size`, allowing it to receive incoming packets.
    * If `bind_address` is set to `"*"` (default), the peer will be bound on all available addresses (both IPv4 and IPv6).

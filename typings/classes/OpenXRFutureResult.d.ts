@@ -2,7 +2,8 @@
 // Manual overrides applied from typings-overrides/*.d.ts
 
 /** Result object tracking the asynchronous result of an OpenXR Future object. */
-declare class OpenXRFutureResult extends RefCounted {
+declare abstract class OpenXRFutureResult extends RefCounted {
+  private __is_OpenXRFutureResult: true;
   /** Cancel this future, this will interrupt and stop the asynchronous function. */
   cancel_future(): void;
   /** Return the `XrFutureEXT` value this result relates to. */

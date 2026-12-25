@@ -3,6 +3,7 @@
 
 /** A unit of execution in a process. */
 declare class Thread extends RefCounted {
+  private __is_Thread: true;
   /**
    * Returns the current {@link Thread}'s ID, uniquely identifying it among all threads. If the {@link Thread} has not started running or if {@link wait_to_finish} has been called, this returns an empty string.
    */

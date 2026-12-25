@@ -3,6 +3,7 @@
 
 /** Imports scenes from third-parties' 3D files. */
 declare class EditorSceneFormatImporter extends RefCounted {
+  private __is_EditorSceneFormatImporter: true;
   /** Return supported file extensions for this scene importer. */
   _get_extensions(): PackedStringArray;
   /**

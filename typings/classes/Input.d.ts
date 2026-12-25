@@ -374,7 +374,7 @@ declare interface Input extends GodotObject {
    * **Note:** The **Lossless**, **Lossy** or **Uncompressed** compression modes are recommended. The **Video RAM** compression mode can be used, but it will be decompressed on the CPU, which means loading times are slowed down and no memory is saved compared to lossless modes.
    * **Note:** On the web platform, the maximum allowed cursor image size is 128×128. Cursor images larger than 32×32 will also only be displayed if the mouse cursor image is entirely located within the page for security reasons (https://chromestatus.com/feature/5825971391299584).
    */
-  set_custom_mouse_cursor(image: Resource, shape?: Input.CursorShape, hotspot?: Vector2 | Vector2i): void;
+  set_custom_mouse_cursor(image: Resource | null, shape?: Input.CursorShape, hotspot?: Vector2 | Vector2i): void;
   /**
    * Sets the default cursor shape to be used in the viewport instead of {@link CURSOR_ARROW}.
    * **Note:** If you want to change the default cursor shape for {@link Control}'s nodes, use {@link Control.mouse_default_cursor_shape} instead.

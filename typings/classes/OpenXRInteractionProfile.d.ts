@@ -3,6 +3,7 @@
 
 /** Suggested bindings object for OpenXR. */
 declare class OpenXRInteractionProfile extends Resource {
+  private __is_OpenXRInteractionProfile: true;
   /** Binding modifiers for this interaction profile. */
   binding_modifiers: Array<unknown>;
   /** Action bindings for this interaction profile. */

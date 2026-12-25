@@ -3,6 +3,7 @@
 
 /** Imports a {@link BitMap} resource (2D array of boolean values). */
 declare class ResourceImporterBitMap extends ResourceImporter {
+  private __is_ResourceImporterBitMap: true;
   /**
    * The data source to use for generating the bitmap.
    * **Black & White:** Pixels whose HSV value is greater than the {@link threshold} will be considered as "enabled" (bit is `true`). If the pixel is lower than or equal to the threshold, it will be considered as "disabled" (bit is `false`).

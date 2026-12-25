@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach } from 'bun:test';
 import { mkdirSync, rmSync, writeFileSync, readFileSync, existsSync } from 'fs';
 import { join } from 'path';
 import { tmpdir } from 'os';
@@ -30,7 +30,6 @@ async function waitFor<T>(
   step = 50,
 ): Promise<T | undefined> {
   const start = Date.now();
-  // eslint-disable-next-line no-constant-condition
   while (true) {
     const v = predicate();
     if (v) return v;

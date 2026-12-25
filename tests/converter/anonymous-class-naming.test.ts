@@ -9,7 +9,7 @@
  *   - `class _Foo` in TS source (anonymous)       → GD with NO `class_name`
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'bun:test';
 import { mkdirSync, rmSync, writeFileSync } from 'fs';
 import { join, resolve } from 'path';
 import { tmpdir } from 'os';

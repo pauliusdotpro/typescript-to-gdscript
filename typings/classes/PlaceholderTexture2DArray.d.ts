@@ -3,6 +3,7 @@
 
 /** Placeholder class for a 2-dimensional texture array. */
 declare class PlaceholderTexture2DArray extends PlaceholderTextureLayered {
+  private __is_PlaceholderTexture2DArray: true;
 }
 
 declare namespace PlaceholderTexture2DArray {

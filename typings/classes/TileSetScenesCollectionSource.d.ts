@@ -3,6 +3,7 @@
 
 /** Exposes a set of scenes as tiles for a {@link TileSet} resource. */
 declare class TileSetScenesCollectionSource extends TileSetSource {
+  private __is_TileSetScenesCollectionSource: true;
   /**
    * Creates a scene-based tile out of the given scene.
    * Returns a newly generated unique ID.
@@ -33,7 +34,7 @@ declare class TileSetScenesCollectionSource extends TileSetSource {
   /**
    * Assigns a {@link PackedScene} resource to the scene tile with `id`. This will fail if the scene does not extend {@link CanvasItem}, as positioning properties are needed to place the scene on the {@link TileMapLayer}.
    */
-  set_scene_tile_scene(id: int, packed_scene: PackedScene): void;
+  set_scene_tile_scene(id: int, packed_scene: PackedScene | null): void;
 }
 
 declare namespace TileSetScenesCollectionSource {

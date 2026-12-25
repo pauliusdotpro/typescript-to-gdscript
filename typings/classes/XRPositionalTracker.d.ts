@@ -3,6 +3,7 @@
 
 /** A tracked object. */
 declare class XRPositionalTracker extends XRTracker {
+  private __is_XRPositionalTracker: true;
   /** Defines which hand this tracker relates to. */
   hand: XRPositionalTracker.TrackerHand;
   /**

@@ -6,6 +6,7 @@
  * Gives you control over frequencies from 32 Hz to 10000 Hz. Each frequency can be modulated between -60/+24 dB.
  */
 declare class AudioEffectEQ6 extends AudioEffectEQ {
+  private __is_AudioEffectEQ6: true;
 }
 
 declare namespace AudioEffectEQ6 {

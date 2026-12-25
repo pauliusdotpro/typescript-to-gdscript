@@ -3,6 +3,7 @@
 
 /** Version Control System (VCS) interface, which reads and writes to the local VCS in use. */
 declare class EditorVCSInterface extends GodotObject {
+  private __is_EditorVCSInterface: true;
   /** Returns whether or not the plugin allows commit amends. */
   _allow_amends(): boolean;
   /** Checks out a `branch_name` in the VCS. */
