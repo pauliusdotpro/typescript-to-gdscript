@@ -1,6 +1,54 @@
 # typescript-to-gdscript
 
-> This is a fork of [nnn3d/typescript-to-gdscript](https://github.com/nnn3d/typescript-to-gdscript), based on its v0.2.1. It isn't published to npm: `typescript-to-gdscript` there is the original. See [what's different](#whats-different-in-this-fork) and [how to install it](#quick-start).
+> **This repository is archived.** It is a finished experiment, kept so that others can read and use it. Nobody maintains it, and it takes no issues or pull requests.
+>
+> **What comes next:** we are making a public extension for Godot 4.8 that runs TypeScript inside the engine, on [Ibex](https://github.com/expo/ibex), Expo's TypeScript VM. It isn't published yet. [More below](#what-comes-next).
+
+This is a fork of [nnn3d/typescript-to-gdscript](https://github.com/nnn3d/typescript-to-gdscript), based on its v0.2.1. The original has its own maintainer and isn't affected by this. This fork was never published to npm: `typescript-to-gdscript` there is the original.
+
+## Where this project ended
+
+We wanted to write mobile games for Godot 4.8 in TypeScript, and took the converter as far as we could towards "it does what the TypeScript says, or it tells you".
+
+### What we achieved
+
+- **A modern base:** TypeScript 7.1, Bun 1.5, a language server and a VS Code extension.
+- **A test suite that looks for wrong results.** 6,118 small programs cover the features of TypeScript, JavaScript and Godot one by one. Most run both as JavaScript and, converted, in Godot, and the results have to match. Random programs, the official JavaScript tests (test262) and TypeScript's own tests look for what the list misses.
+- **Far fewer silent wrong results.** When we wrote those tests, 1,049 of the then 5,755 programs gave a wrong result that nothing reported. Now none does that we know of, apart from the documented differences below. 4,178 give the right result, 1,393 are refused with an error, and 176 give a warning.
+- **More of TypeScript works:** `?.`, `??`, `||` as a value, captured variables that change, JavaScript's order of evaluation, and `7 / 2` is `3.5` unless it goes into an `int`.
+- **Tried on real projects:** 122 Godot demos, open-rpg, Lorien and Pixelorama, moved to TypeScript and back. One demo is refused, because it tests a signal where it means a property.
+- **[A complete list of what works](site/src/content/docs/reference/typescript-support.md)**, generated from those tests:
+
+|                                        | Yes | Partly | No  |
+| -------------------------------------- | --- | ------ | --- |
+| JavaScript syntax (245 features)       | 16% | 51%    | 33% |
+| TypeScript syntax and types (158)      | 36% | 49%    | 15% |
+| Mistakes that have to be reported (34) | 88% | 3%     | 9%  |
+| JavaScript standard library (477)      | 0%  | 3%     | 97% |
+| Godot (114)                            | 68% | 32%    | 0%  |
+
+Each feature counts once, and a single unusual case that fails makes it "Partly". So this measures how complete the support is, not how much of your code will work.
+
+### What is not done
+
+- **Never tried on a phone.** The output is plain GDScript, so it should run on iOS and Android, but nobody has checked. macOS and Linux weren't tested either.
+- **JavaScript's library and npm packages.** You write Godot's functions instead (`append`, not `push`). A package that needs a JavaScript runtime can't work.
+- **Everyday syntax that is still refused:** destructuring, spread, `do...while`, string enums, `#private` and parameter properties. The converter could support them; [our notes](docs/research/README.md) say how.
+- **Parts of the language that need a runtime inside the game:** `try` / `throw`, generators, stored promises and `Promise.all`, and JavaScript's timers.
+- **Exported games hide errors.** Some mistakes that stop the function in the editor go on with a wrong value in a release build, because GDScript leaves those checks out. Of 4,851 programs that run, 189 do that, and 5 end the game.
+- **Differences that remain.** Some things behave differently from JavaScript without an error. The [known differences](site/src/content/docs/reference/typescript-support.md#known-differences) list them.
+- **Editor speed.** In a very large file, checking an edit takes a few seconds.
+- **A few tests time out now and then** on a busy computer, and pass when run alone.
+
+### What comes next
+
+A converter can only offer what GDScript can express. That is why most of the list above can't be fixed here: exceptions, promises, npm packages and JavaScript's library need a real JavaScript engine in the game.
+
+So we are making a public extension for Godot 4.8 with [Ibex](https://ibex.expo.dev/), Expo's open-source TypeScript VM. It is small, made for embedding, and doesn't need a JIT, which iOS doesn't allow for games. The extension isn't published yet, and Ibex itself is before version 1.0.
+
+Our notes may help others who try the same: [what is missing and how it could be added](docs/research/README.md), and [what it takes to put a JavaScript engine into Godot](docs/research/v8.md), which was written about V8.
+
+## What it does
 
 Write Godot 4 scripts in TypeScript. You get autocomplete and type-checking for the whole Godot API, errors in your editor as you type, and clean `.gd` files that Godot runs as usual.
 
@@ -18,7 +66,7 @@ You still write GDScript, just in TypeScript syntax: Godot's API (`append`, not 
 
 The output is ordinary GDScript you can read and ship. TypeScript is only how you write it, not something Godot runs.
 
-## What's different in this fork
+## What's different from the original
 
 - **TypeScript 7.1.** Converting is faster: about 1.6 s instead of 2.4 s for 300 files in our measurements. tstogd brings its own TypeScript, so your project can use any version.
 - **A language server instead of the TypeScript plugin.** TypeScript 7 has no such plugins. Errors in the editor come from `tstogd lsp` and a [VS Code extension](editors/vscode/README.md). If your `tsconfig.json` still lists the old plugin, `convert` tells you.
@@ -27,7 +75,7 @@ The output is ordinary GDScript you can read and ship. TypeScript is only how yo
 - **`tstogd map-trace`** turns the `.gd` lines of a stack trace or device log into TypeScript lines.
 - **Bun 1.5** installs, checks, lints, formats and tests this repository. Your project only needs Node.js.
 
-**Not tested yet:** exported games on iOS and Android. The output is plain GDScript, so a phone needs nothing extra, but nobody has tried this version on one. npm packages that need a JavaScript runtime can't be used in scripts. See [Caveats](site/src/content/docs/guide/caveats.md).
+For what doesn't work, see [What is not done](#what-is-not-done) and [Caveats](site/src/content/docs/guide/caveats.md).
 
 ## Features
 
@@ -75,7 +123,7 @@ GDScript doesn't allow a static and an instance member to share the same name �
 
 ![](https://raw.githubusercontent.com/nnn3d/typescript-to-gdscript/HEAD/site/src/assets/showcase_gdscript_error.png)
 
-For edge cases — like using the result of `&&` as a value — you get a converter error instead, because logical operations in GDScript always return a boolean:
+For what GDScript can't express you get a converter error instead:
 
 ![](https://raw.githubusercontent.com/nnn3d/typescript-to-gdscript/HEAD/site/src/assets/showcase_converter_error.png)
 
@@ -166,11 +214,11 @@ These pages describe this fork. The [original's website](https://nnn3d.github.io
 
 **Going further:** [Migrating from GDScript](site/src/content/docs/guide/migrating-from-gdscript.md) · [Shared packages](site/src/content/docs/guide/shared-packages.md) · [Addons](site/src/content/docs/guide/addons.md) · [Exported games](site/src/content/docs/guide/exported-games.md) · [Custom Godot builds](site/src/content/docs/guide/custom-godot-builds.md) · [Escape hatches](site/src/content/docs/guide/escape-hatches.md) · [Caveats](site/src/content/docs/guide/caveats.md) · [FAQ](site/src/content/docs/guide/faq.md)
 
-**Reference:** [Conversion rules](site/src/content/docs/reference/transform-rules.md) · [`gd` namespace](site/src/content/docs/reference/gd-helpers.md) · [CLI](site/src/content/docs/reference/cli.md) · [Configuration](site/src/content/docs/reference/configuration.md) · [Typings](site/src/content/docs/reference/typings.md) · [IDE integration](site/src/content/docs/reference/ide-integration.md)
+**Reference:** [Conversion rules](site/src/content/docs/reference/transform-rules.md) · [`gd` namespace](site/src/content/docs/reference/gd-helpers.md) · [CLI](site/src/content/docs/reference/cli.md) · [Configuration](site/src/content/docs/reference/configuration.md) · [Typings](site/src/content/docs/reference/typings.md) · [IDE integration](site/src/content/docs/reference/ide-integration.md) · [Supported TypeScript](site/src/content/docs/reference/typescript-support.md) · [JavaScript names](site/src/content/docs/reference/javascript-names.md)
 
 ## Contributing
 
-Pull requests are welcome. If a bug is in the npm version too, report it in the [original's issues](https://github.com/nnn3d/typescript-to-gdscript/issues). To set up a development environment, see [Development](site/src/content/docs/development.md).
+This fork is archived and takes no changes. You can fork it and go on from here: [Development](site/src/content/docs/development.md) explains the setup. For the version on npm, go to the [original](https://github.com/nnn3d/typescript-to-gdscript).
 
 ## License
 
