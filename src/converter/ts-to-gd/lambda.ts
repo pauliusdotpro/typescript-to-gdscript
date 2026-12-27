@@ -1,9 +1,58 @@
 import * as ts from '../../typescript/index.ts';
 import { tsTypeNodeToGdType } from '../common/index.ts';
+import { emitParameterBoxes } from './capture-boxes.ts';
+import { isBoxed } from './captures.ts';
 import { emitFunctionEnd, writtenReturn } from './function-end.ts';
+import { emitObjectHolder, holdsItsObject } from './lifetime.ts';
 import type { TransformerDelegate } from './transformer-types.ts';
+import { discard } from './discard.ts';
+import type { Prelude } from './emitter.ts';
+import { isControlOperator } from './operands.ts';
+import { withoutOuterWrappers } from './operator-tokens.ts';
+import { openLink } from './optional-chain.ts';
+import { isStep } from './place-names.ts';
+import { append, capture } from './prelude.ts';
 import { opaque, type GdExpr } from './precedence.ts';
+import { withRecursiveParameters } from './recursion.ts';
 import { isVoidExpression } from './void-value.ts';
+
+/**
+ * `() => (this.n = 1)` or `() => this.target?.hit()` as a callback that gives
+ * nothing: there it is a statement.
+ */
+function isStatement(
+  t: TransformerDelegate,
+  node: ts.Expression,
+  value: ts.Expression,
+): boolean {
+  const body = withoutOuterWrappers(value);
+  const isDone =
+    isStep(body) ||
+    ts.isDeleteExpression(body) ||
+    (ts.isBinaryExpression(body) &&
+      isControlOperator(body.operatorToken.kind)) ||
+    openLink(t, body) !== null;
+  if (!isDone) return false;
+  const type = t.ctx.checker.getContextualType(node);
+  const [signature] = type ? ts.getCallSignatures(type) : [];
+  return (
+    !!signature &&
+    !!(
+      t.ctx.checker.getReturnTypeOfSignature(signature).flags &
+      ts.TypeFlags.Void
+    )
+  );
+}
+
+function inlineOrBlock(t: TransformerDelegate, lines: Prelude): string {
+  const [only] = lines;
+  if (!only) return ' pass';
+  if (lines.length === 1 && 'text' in only) return ` ${only.text}`;
+  return t.emitter.reserveBlock(() => {
+    append(t, lines);
+    t.emitter.flushPrelude();
+  });
+}
 
 export const GENERATOR_ERROR =
   'Generators are not supported in GDScript; return an array, or use a ' +
@@ -28,7 +77,11 @@ export function emitLambda(
   if (node.asteriskToken) {
     t.addDiagnostic(node.asteriskToken, 'error', GENERATOR_ERROR);
   }
-  const params = t.emitParameters(node.parameters);
+  const params = withRecursiveParameters(
+    t,
+    node,
+    t.emitParameters(node.parameters),
+  );
 
   // Return type
   const returnType = tsTypeNodeToGdType(
@@ -51,12 +104,45 @@ export function emitLambda(
         t.visitBlock(body);
         emitFunctionEnd(t, body, writtenReturn(t, node), returnType);
       });
-  } else if (isVoidExpression(t, node.body)) {
+  } else if (
+    holdsItsObject(t, node) ||
+    node.parameters.some((p) => isBoxed(t, p.name))
+  ) {
+    const { body } = node;
+    lambda =
+      header +
+      t.emitter.reserveBlock(() => {
+        emitObjectHolder(t, node);
+        emitParameterBoxes(t, node);
+        if (isVoidExpression(t, body) || isStatement(t, node, body)) {
+          discard(t, body);
+          t.emitter.flushPrelude();
+          return;
+        }
+        const { line, col } = t.getLineAndCol(body);
+        t.emitter.writeLine(`return ${t.emitExpression(body)}`, line, col);
+      });
+  } else if (
+    isVoidExpression(t, node.body) ||
+    isStatement(t, node, node.body)
+  ) {
     // The lambda ends with its one expression either way, and GDScript
     // refuses to take the value of a call that returns nothing.
-    lambda = `${header} ${t.emitExpression(node.body)}`;
+    const body = node.body;
+    const [, lines] = capture(t, () => discard(t, body));
+    lambda = header + inlineOrBlock(t, lines);
   } else {
-    lambda = `${header} return ${t.emitExpression(node.body)}`;
+    const body = node.body;
+    const [value, lines] = capture(t, () => t.emitExpression(body));
+    if (lines.length === 0) lambda = `${header} return ${value}`;
+    else {
+      lambda =
+        header +
+        inlineOrBlock(t, [
+          ...lines,
+          { text: `return ${value}`, ...t.getLineAndCol(body) },
+        ]);
+    }
   }
 
   // The body runs to the end of the expression: `func(): f() if c else g` is

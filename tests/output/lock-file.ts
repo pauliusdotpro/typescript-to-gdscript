@@ -9,10 +9,12 @@ export async function lockFile(
   path: string,
   ms = 60_000,
 ): Promise<() => Promise<void>> {
+  // Not `Start-Sleep`: loading its module, with the lock held already, takes
+  // longer on a busy PC than a write waits.
   const script =
     `$f = [IO.File]::Open('${path}', 'Open', 'Read', 'None'); ` +
     `[Console]::Out.WriteLine('locked'); ` +
-    `Start-Sleep -Milliseconds ${ms}; $f.Close()`;
+    `[Threading.Thread]::Sleep(${ms}); $f.Close()`;
   const child = spawn('powershell', ['-NoProfile', '-Command', script], {
     stdio: ['ignore', 'pipe', 'inherit'],
   });

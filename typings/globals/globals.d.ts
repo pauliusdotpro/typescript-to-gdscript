@@ -35,7 +35,15 @@ interface IArguments {
 // ─── Utility types ──────────────────────────────────────────
 
 type PropertyKey = string | number | symbol;
-type Record<K extends PropertyKey, T> = { [P in K]: T };
+/** `number` for `int` and `float`: `{ 1: v }` doesn't fit an index of these. */
+type _GDNumberKey<K> = K extends number
+  ? typeof __int extends keyof K
+    ? number
+    : typeof __float extends keyof K
+      ? number
+      : never
+  : never;
+type Record<K extends PropertyKey, T> = { [P in K | _GDNumberKey<K>]: T };
 type Partial<T> = { [P in keyof T]?: T[P] };
 type Required<T> = { [P in keyof T]-?: T[P] };
 type Readonly<T> = { readonly [P in keyof T]: T[P] };

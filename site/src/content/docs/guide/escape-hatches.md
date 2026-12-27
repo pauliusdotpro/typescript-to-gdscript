@@ -50,7 +50,7 @@ export class Hud extends Control {
 
   split(total: int) {
     // @gd.eval: @warning_ignore("integer_division")
-    let half = total / 2;
+    let half: int = total / 2;
     print(half);
   }
 }
@@ -65,7 +65,7 @@ var _secret: int = 0
 
 func split(total: int):
 	@warning_ignore("integer_division")
-	var half = total / 2
+	var half: int = total / 2
 	print(half)
 ```
 

@@ -8,6 +8,7 @@
  */
 
 import * as ts from '../../../typescript/index.ts';
+import { isNumberType, numberName } from '../../common/number-type.ts';
 import type { GodotClassRegistry } from '../../../typings/godot-registry.ts';
 import type { SourceFix } from '../ts-helpers.ts';
 import { contentTestMethodFor, LETTERS } from '../type-inference.ts';
@@ -21,13 +22,13 @@ function singleType(type: ts.Type): ts.Type | null {
   if (parts.length === 1) return parts[0]!;
   // `'a' | 'b'` is a string, an enum a number.
   const shared = (flag: ts.TypeFlags) => parts.every((t) => t.flags & flag);
-  return shared(ts.TypeFlags.StringLike) || shared(ts.TypeFlags.NumberLike)
+  return shared(ts.TypeFlags.StringLike) || parts.every(isNumberType)
     ? parts[0]!
     : null;
 }
 
 /** The Godot builtin type an expression has, null for anything else. */
-function builtinTypeName(
+export function builtinTypeName(
   node: ts.Expression,
   checker: ts.TypeChecker,
   registry: GodotClassRegistry,
@@ -35,7 +36,7 @@ function builtinTypeName(
   const type = singleType(checker.getTypeAtLocation(node));
   if (!type) return null;
   if (type.flags & ts.TypeFlags.StringLike) return 'String';
-  if (type.flags & ts.TypeFlags.NumberLike) return 'int';
+  if (isNumberType(type)) return 'int';
   if (checker.isArrayType(type) || checker.isTupleType(type)) return 'Array';
   // By name first: a packed array has an index signature as well.
   for (const symbol of [type.getAliasSymbol(), type.getSymbol()]) {
@@ -69,7 +70,7 @@ function isClass(type: ts.Type): boolean {
 }
 
 /** The expression's text, fit to have a `.method()` put after it. */
-function asReceiver(node: ts.Expression): string {
+export function asReceiver(node: ts.Expression): string {
   const text = node.getText();
   return ts.isLeftHandSideExpression(node) && !ts.isNumericLiteral(node)
     ? text
@@ -98,7 +99,7 @@ function needlessConversion(
   const type = declared.type.getText();
   const given = checker.getTypeAtLocation(element);
   const isSame =
-    given.flags & ts.TypeFlags.NumberLike
+    numberName(given) === 'number'
       ? type === 'int' && /^range\(/.test(loop.expression.getText())
       : checker.typeToString(given) === type;
   return isSame ? { element, name: name!, conversion: first } : null;
@@ -123,11 +124,10 @@ function dictionaryStore(
   }
   const key = checker.getTypeAtLocation(node.left.argumentExpression);
   const indexable =
-    ts.TypeFlags.StringLike |
-    ts.TypeFlags.NumberLike |
-    ts.TypeFlags.ESSymbolLike |
-    ts.TypeFlags.Any;
-  if (key.flags & indexable || key.isUnionType()) return null;
+    ts.TypeFlags.StringLike | ts.TypeFlags.ESSymbolLike | ts.TypeFlags.Any;
+  if (key.flags & indexable || key.isUnionType() || isNumberType(key)) {
+    return null;
+  }
   const type = singleType(checker.getTypeAtLocation(node.left.expression));
   return type && isDictionary(type)
     ? { target: node.left, value: node.right }

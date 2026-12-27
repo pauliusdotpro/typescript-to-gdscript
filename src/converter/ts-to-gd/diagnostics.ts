@@ -1,4 +1,5 @@
 import * as ts from '../../typescript/index.ts';
+import { isNumberType } from '../common/number-type.ts';
 import type { GodotClassRegistry } from '../../typings/godot-registry.ts';
 import type { DiagnosticsTypeInfo } from '../common/index.ts';
 
@@ -100,7 +101,7 @@ export function classifyInRhsType(
   if (checker.isTupleType?.(type)) return null;
 
   // Number/boolean primitives: `x in 42` / `x in true` is always wrong too.
-  if (type.flags & ts.TypeFlags.NumberLike) return 'a number';
+  if (isNumberType(type)) return 'a number';
   if (type.flags & ts.TypeFlags.BooleanLike) return 'a boolean';
 
   return null;

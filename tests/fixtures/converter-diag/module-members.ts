@@ -2,7 +2,7 @@ export const list: int[] = [];
 
 // The module's own call would run Godot's `clampi`.
 export function clampi(a: int, b: int, c: int): int {
-  return a;
+  return a > b ? clampi(b, a, c) : a;
 }
 // `preload(...).duplicate()` copies the script.
 export function duplicate(): void {}

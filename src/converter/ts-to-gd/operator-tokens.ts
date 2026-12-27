@@ -1,13 +1,55 @@
 import * as ts from '../../typescript/index.ts';
+import { emitBitNotOperand } from './number-operators.ts';
 import { atom, Prec, prefix, type GdExpr } from './precedence.ts';
 import type { TransformerDelegate } from './transformer-types.ts';
+import { emitTest } from './truthiness.ts';
 
 /** `=` and every compound assignment. */
+/** `a = b`, `a ??= b`, `a ||= b` and `a &&= b`: `b` itself goes into `a`. */
+export function storesRight(kind: ts.SyntaxKind): boolean {
+  return (
+    kind === ts.SyntaxKind.EqualsToken ||
+    kind === ts.SyntaxKind.QuestionQuestionEqualsToken ||
+    kind === ts.SyntaxKind.BarBarEqualsToken ||
+    kind === ts.SyntaxKind.AmpersandAmpersandEqualsToken
+  );
+}
+
 export function isAssignmentOperator(kind: ts.SyntaxKind): boolean {
   return (
     kind >= ts.SyntaxKind.FirstAssignment &&
     kind <= ts.SyntaxKind.LastAssignment
   );
+}
+
+const COMPOUND = new Map<ts.SyntaxKind, ts.SyntaxKind>([
+  [ts.SyntaxKind.PlusEqualsToken, ts.SyntaxKind.PlusToken],
+  [ts.SyntaxKind.MinusEqualsToken, ts.SyntaxKind.MinusToken],
+  [ts.SyntaxKind.AsteriskEqualsToken, ts.SyntaxKind.AsteriskToken],
+  [ts.SyntaxKind.SlashEqualsToken, ts.SyntaxKind.SlashToken],
+  [ts.SyntaxKind.PercentEqualsToken, ts.SyntaxKind.PercentToken],
+  [
+    ts.SyntaxKind.AsteriskAsteriskEqualsToken,
+    ts.SyntaxKind.AsteriskAsteriskToken,
+  ],
+  [ts.SyntaxKind.AmpersandEqualsToken, ts.SyntaxKind.AmpersandToken],
+  [ts.SyntaxKind.BarEqualsToken, ts.SyntaxKind.BarToken],
+  [ts.SyntaxKind.CaretEqualsToken, ts.SyntaxKind.CaretToken],
+  [
+    ts.SyntaxKind.LessThanLessThanEqualsToken,
+    ts.SyntaxKind.LessThanLessThanToken,
+  ],
+  [
+    ts.SyntaxKind.GreaterThanGreaterThanEqualsToken,
+    ts.SyntaxKind.GreaterThanGreaterThanToken,
+  ],
+]);
+
+/** `+` for `+=`; null for `=` and for what GDScript has no operator for. */
+export function operatorOfAssignment(
+  kind: ts.SyntaxKind,
+): ts.SyntaxKind | null {
+  return COMPOUND.get(kind) ?? null;
 }
 
 /** The message for an operator {@link binaryOperator} has no answer for. */
@@ -16,10 +58,8 @@ export function unsupportedOperator(kind: ts.SyntaxKind): string {
 }
 
 /**
- * The GDScript spelling of a TS binary operator, or null when GDScript
- * has none — `>>>`, `&&=`, `||=`, `??`, the comma operator. The caller
- * reports those; this used to fall back to `??` without a word, which
- * turned `k |= 2` into `k ?? 2`.
+ * The GDScript spelling of a TS binary operator, or null when GDScript has
+ * none. `??`, `>>>`, the comma and their assignments have emitters of their own.
  */
 export function binaryOperator(kind: ts.SyntaxKind): string | null {
   switch (kind) {
@@ -100,7 +140,6 @@ export function binaryOperator(kind: ts.SyntaxKind): string | null {
 
 /** The GDScript spelling and level of the prefix operators. */
 const PREFIX_OPERATORS = new Map<ts.PrefixUnaryOperator, [string, number]>([
-  [ts.SyntaxKind.ExclamationToken, ['not ', Prec.Not]],
   [ts.SyntaxKind.MinusToken, ['-', Prec.Sign]],
   [ts.SyntaxKind.PlusToken, ['+', Prec.Sign]],
   [ts.SyntaxKind.TildeToken, ['~', Prec.BitNot]],
@@ -108,14 +147,17 @@ const PREFIX_OPERATORS = new Map<ts.PrefixUnaryOperator, [string, number]>([
 
 /**
  * A prefix operator and its operand. `++` / `--` never get here: they are
- * statements in GDScript, handled by {@link emitIncrement}.
+ * statements in GDScript (`assignment.ts`).
  */
 export function emitPrefixUnary(
   t: TransformerDelegate,
   node: ts.PrefixUnaryExpression,
 ): GdExpr {
+  if (node.operator === ts.SyntaxKind.ExclamationToken) {
+    return emitTest(t, node.operand).no;
+  }
   const [text, level] = PREFIX_OPERATORS.get(node.operator)!;
-  const operand = t.emitGdExpr(node.operand);
+  const operand = emitBitNotOperand(t, node);
   // Godot reads a plus in front of one of these as part of the number, and
   // then fails to read the number: `+0x1f` is 0.
   if (text === '+' && /^0[xb]/i.test(operand.text)) {
@@ -125,7 +167,7 @@ export function emitPrefixUnary(
 }
 
 /** Parentheses, or a wrapper the emitter erases (`!`, `as`, `satisfies`, `<T>`). */
-function isOuterWrapper(node: ts.Node): node is ts.Expression & {
+export function isOuterWrapper(node: ts.Node): node is ts.Expression & {
   expression: ts.Expression;
 } {
   return (
@@ -147,45 +189,4 @@ export function withoutOuterWrappers(expr: ts.Expression): ts.Expression {
   let inner = expr;
   while (isOuterWrapper(inner)) inner = inner.expression;
   return inner;
-}
-
-/**
- * `++` / `--` on either side, as GDScript's `+= 1` / `-= 1` — which is a
- * statement there, not a value. Only where the result is discarded (an
- * expression statement, a `for` incrementor, through any parentheses) is
- * that the same thing; anywhere else the TS reads the value, and that is
- * reported, with `null` left in its place so `--emit-on-error` output
- * still parses. Null for any other unary operator.
- *
- * The prefix form used to emit nothing but its operand: `++this.n`
- * became `self.n`, and the increment was lost.
- */
-export function emitIncrement(
-  t: TransformerDelegate,
-  node: ts.PrefixUnaryExpression | ts.PostfixUnaryExpression,
-): string | null {
-  const op =
-    node.operator === ts.SyntaxKind.PlusPlusToken
-      ? '+='
-      : node.operator === ts.SyntaxKind.MinusMinusToken
-        ? '-='
-        : null;
-  if (op === null) return null;
-  let site: ts.Node = node;
-  while (isOuterWrapper(site.parent)) site = site.parent;
-  const p = site.parent;
-  const discarded =
-    ts.isExpressionStatement(p) ||
-    (ts.isForStatement(p) && p.incrementor === site);
-  if (!discarded) {
-    t.addDiagnostic(
-      node,
-      'error',
-      `\`${ts.tokenToString(node.operator)}\` used as a value has no GDScript ` +
-        `equivalent: GDScript's \`${op} 1\` is a statement. Move it to a ` +
-        `statement of its own.`,
-    );
-    return 'null';
-  }
-  return `${t.emitExpression(withoutOuterWrappers(node.operand))} ${op} 1`;
 }

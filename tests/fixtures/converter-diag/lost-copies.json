@@ -1,0 +1,14 @@
+[
+  {"message":"This changes a copy that is lost: `this.get_home()` gives a `Vector2`, which GDScript copi","severity":"error","line":31,"column":5},
+  {"message":"This changes a copy that is lost: `this.get_transform()` gives a `Transform2D`, which GDSc","severity":"error","line":32,"column":5},
+  {"message":"`read_only` has a getter and no setter, so this changes a copy that is lost: `Vector2` is ","severity":"error","line":33,"column":5},
+  {"message":"`other` has a getter and no setter, so this changes a copy that is lost: `Vector2` is copi","severity":"error","line":34,"column":5},
+  {"message":"This changes a copy that is lost: `this.spots.front()` gives a `Vector2`, which GDScript c","severity":"error","line":35,"column":5},
+  {"message":"This changes a copy that is lost: `by_name.values()` gives a new array, and its values are","severity":"error","line":36,"column":5},
+  {"message":"`line.get_points()` gives a copy, so this change is lost","severity":"error","line":37,"column":5},
+  {"message":"Reading `line.points` gives a copy, so this change is lost","severity":"error","line":38,"column":11},
+  {"message":"`given` is a copy, and nothing reads it after this change: GDScript copies a `Vector2` whe","severity":"error","line":46,"column":5},
+  {"message":"`p` is a copy, and nothing reads it after this change: GDScript copies a `Vector2` when it","severity":"error","line":44,"column":5},
+  {"message":"`spot` is a copy, and nothing reads it after this change: GDScript copies a `Vector2` when","severity":"error","line":47,"column":34},
+  {"message":"`points` is a copy, and nothing reads it after this change: GDScript copies an array of th","severity":"error","line":49,"column":5}
+]

@@ -68,7 +68,7 @@ func test():
 	# A dictionary typed for floats makes one of a whole-number key.
 	var weights: Dictionary[float, String] = {
 		1: "a",
-		2.0: "b",
+		2: "b",
 	}
 	weights[3] = "c"
 	var found = [1.0, 2, 3.0].all(func(w): return weights.has(w))

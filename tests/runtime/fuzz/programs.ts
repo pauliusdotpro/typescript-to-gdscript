@@ -31,7 +31,8 @@ const MEMBERS = `
   note(value: unknown) { this.log.append(this.tag(value)); }
 ${TYPES.map((type) => {
   const [name, text] = [typeName(type), written(type)];
-  return `  pass_${name}(value: ${text}): ${text} { return value; }`;
+  return `  pass_${name}(value: ${text}): ${text} { return value; }
+  maybe_${name}(value: ${text}, there: boolean): ${text} | null { return there ? value : null; }`;
 }).join('\n')}
 ${TAG_METHOD}`;
 
@@ -45,13 +46,25 @@ const SHAPES = `${[WAVE, PLAN]
   })
   .join('\n')}`;
 
+/** A first value for a static field, which can't do without. */
+function emptyOf(type: string): string {
+  if (/^(int|float|number)$/.test(type)) return '0';
+  if (type === 'string') return "''";
+  if (type === 'boolean') return 'false';
+  if (type === 'Vector2') return 'Vector2.ZERO';
+  return type.endsWith(']') ? '[]' : `{} as ${type}`;
+}
+
 /** Ways a field is declared, with the code that gives it its first value. */
 const FIELDS: readonly {
   declare: (name: string, type: string) => string;
   read?: string;
 }[] = [
   { declare: (name, type) => `${name}!: ${type};` },
-  { declare: (name, type) => `static ${name}: ${type};`, read: '$C.$' },
+  {
+    declare: (name, type) => `static ${name}: ${type} = ${emptyOf(type)};`,
+    read: '$C.$',
+  },
   { declare: (name, type) => `${name}?: ${type};`, read: 'this.$!' },
   {
     declare: (name, type) => `${name}: ${type} | null = null;`,
@@ -155,6 +168,8 @@ class ProgramWriter extends Expressions {
       () => this.assignment(),
       () => this.assignment(),
       () => this.compound(),
+      () => this.stored(),
+      () => this.stored(),
       () => this.note(this.float(2)),
       () => this.note(this.float(2)),
       () => this.note(this.int(3)),
@@ -164,6 +179,8 @@ class ProgramWriter extends Expressions {
       () => this.emit(),
       () => this.json(),
       () => this.coroutine(),
+      () => this.closure(),
+      () => this.closure(),
     ];
     if (depth < 2) {
       kinds.push(
@@ -201,6 +218,32 @@ class ProgramWriter extends Expressions {
     const { text, value } = this.into(type, 2);
     this.lines.push(`${place.text} = ${text};`);
     place.set(passed(value));
+  }
+
+  /** `const v: T = (this.f = x)`, and `v ??= x` of one that may be null. */
+  private stored(): void {
+    const type = this.pick(TYPES);
+    const { text, value } = this.into(type, 1);
+    const name = `v${this.locals++}`;
+    if (this.chance(0.5)) {
+      const other = this.into(type, 1);
+      const isThere = this.chance(0.5);
+      this.lines.push(
+        `let ${name}: ${written(type)} | null = this.maybe_${typeName(type)}(${text}, ${isThere});`,
+        `${name} ??= ${other.text};`,
+      );
+      // TypeScript may still take `null` for possible.
+      const kept = passed(isThere ? value : other.value);
+      this.place(`${name}!`, type, kept, true);
+      return;
+    }
+    const place = this.find(type, true);
+    if (!place) return;
+    this.lines.push(
+      `const ${name}: ${written(type)} = (${place.text} = ${text});`,
+    );
+    place.set(passed(value));
+    this.place(name, type, passed(value), false);
   }
 
   private compound(): void {
@@ -274,6 +317,25 @@ class ProgramWriter extends Expressions {
     target.splice(0, target.length, ...values.map(BigInt));
   }
 
+  /** A lambda writes to what is around it, and another one reads it later. */
+  private closure(): void {
+    const type = this.pick(TYPES);
+    const place = this.find(type, true);
+    if (!place) return;
+    const [write, read] = [`v${this.locals++}`, `v${this.locals++}`];
+    const { text, value } = this.into(type, 1);
+    this.lines.push(
+      `const ${read} = () => ${place.text};`,
+      `const ${write} = () => { ${place.text} = ${text}; };`,
+      `this.note(${read}());`,
+      `${write}();`,
+      `this.note(${read}());`,
+    );
+    this.log.push(tagged(place.get()));
+    place.set(passed(value));
+    this.log.push(tagged(place.get()));
+  }
+
   private coroutine(): void {
     const { text, value } = this.number(1);
     const name = `v${this.locals++}`;
@@ -343,11 +405,19 @@ class ProgramWriter extends Expressions {
   private choice(depth: number): void {
     const { text, value } = this.int(1);
     const taken = ((value % 3n) + 3n) % 3n;
-    this.lines.push(`switch ((((${text}) % 3) + 3) % 3) {`);
+    // A float finds a whole number, too.
+    const kind = this.pick(['', ' * 1.0']);
+    this.lines.push(`switch ((((${text}) % 3) + 3) % 3${kind}) {`);
     for (const option of [0n, 1n]) {
       this.lines.push(`case ${option}: {`);
       this.block(depth, option === taken);
-      this.lines.push('}');
+      // A `break` in the middle leaves out what follows.
+      const test = this.bool(1);
+      if (this.below(3) === 0) {
+        this.lines.push(`if (${test.text}) break;`);
+        this.block(depth, option === taken && !test.value);
+      }
+      this.lines.push('break;', '}');
     }
     this.lines.push('default: {');
     this.block(depth, taken === 2n);

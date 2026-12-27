@@ -15,7 +15,7 @@ declare class GLTFSkin extends Resource {
   skeleton: int;
   skin_root: int;
   /** An internal property, not documented by Godot. */
-  inverse_binds: Array<unknown>;
+  inverse_binds: Array<Transform3D>;
   /** An internal property, not documented by Godot. */
   joint_i_to_bone_i: Dictionary;
   /** An internal property, not documented by Godot. */

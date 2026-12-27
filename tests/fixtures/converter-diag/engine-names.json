@@ -1,0 +1,7 @@
+[
+  {"message":"Godot never calls `_Ready`: its callback is `_ready`","severity":"warning","line":3,"column":3},
+  {"message":"Godot never calls `_enterTree`: its callback is `_enter_tree`","severity":"warning","line":4,"column":3},
+  {"message":"Godot never calls `_proccess`: its callback is `_process`","severity":"warning","line":5,"column":3},
+  {"message":"`new Object()` makes Godot's `Object`, which takes no new properties and has to be freed","severity":"warning","line":17,"column":20},
+  {"message":"`__proto__` means nothing in Godot: an object inherits only from its class","severity":"error","line":20,"column":13}
+]

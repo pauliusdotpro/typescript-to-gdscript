@@ -5,13 +5,11 @@ export const modernTs: Record<string, CaseSource> = {
     run: `
 let o: { a: int } | null = null as any;
 return o?.a ?? 1;`,
-    reported: 'converter',
   },
   mo_optchain_only: {
     run: `
 let o: { a: int } | null = null as any;
 return o?.a == null;`,
-    reported: 'converter',
   },
   mo_optcall: {
     run: `
@@ -21,40 +19,34 @@ return o.f?.();`,
   f(): int {
     return 1;
   }`,
-    reported: 'converter',
   },
   mo_optindex: {
     run: `
 let o: int[] | null = null as any;
 return o?.[0] == null;`,
-    reported: 'converter',
   },
   mo_nullish: {
     run: `
 let o: int | null = 5;
 return o ?? 1;`,
-    reported: 'converter',
   },
   mo_nullish_assign: {
     run: `
 let o: int | null = null as any;
 o ??= 1;
 return o;`,
-    reported: 'converter',
   },
   mo_or_assign: {
     run: `
 let o: int = 0;
 o ||= 1;
 return o;`,
-    reported: 'converter',
   },
   mo_and_assign: {
     run: `
 let o: int = 1;
 o &&= 2;
 return o;`,
-    reported: 'converter',
   },
   mo_destr_arr: {
     run: `
@@ -157,13 +149,11 @@ return 1;`,
     run: `
 let a: int = 1;
 return typeof a;`,
-    reported: 'converter',
   },
   mo_typeof_cmp: {
     run: `
 let a: int | string = 1 as any;
 return typeof a === 'number';`,
-    reported: 'converter',
   },
   mo_delete: {
     run: `
@@ -180,33 +170,28 @@ return 1;`,
   f(): int {
     return 1;
   }`,
-    reported: 'converter',
   },
   mo_comma: {
     run: `
 let a: int = 1; let b: int = 2;
-return (a, b);`,
-    reported: 'converter',
+return (a++, b + a);`,
   },
   mo_ushr: {
     run: `
 let a: int = -1;
 return a >>> 28;`,
-    reported: 'converter',
   },
   mo_chain_assign: {
     run: `
 let a: int; let b: int;
 a = b = 3;
 return [a, b];`,
-    reported: 'converter',
   },
   mo_assign_in_if: {
     run: `
 let a: int = 0;
 if ((a = 5)) return a;
 return 0;`,
-    reported: 'converter',
   },
   mo_regex: {
     run: `
@@ -311,7 +296,6 @@ return o.g;`,
   mo_optional_method: {
     run: 'return this.f == null;',
     members: '  f?(): int;',
-    reported: 'godot',
   },
   mo_arguments: {
     run: 'return this.f(1);',
@@ -448,8 +432,7 @@ return 1;`,
   mo_export_default: {
     run: 'return 1;',
     top: 'export default 5;',
-    js: false,
-    expect: 1,
+    reported: 'converter',
   },
   mo_in_this: {
     run: "return ['n' in this, 'zz' in this];",
@@ -466,8 +449,7 @@ return 1;`,
   mo_declare_field: {
     run: 'return this.n;',
     members: '  declare n: int;',
-    js: false,
-    expect: 0,
+    reported: 'converter',
   },
   mo_getter_in_iface: {
     run: `

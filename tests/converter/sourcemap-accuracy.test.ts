@@ -304,4 +304,39 @@ describe('Source map accuracy', () => {
 
     reader.destroy();
   });
+
+  it('maps what goes in front of a line to where it was written', async () => {
+    const code = [
+      'export class Test extends Node {', // TS 1
+      '  n: int = 0;', // TS 2
+      '  next(): int { return ++this.n; }', // TS 3
+      '  run() {', // TS 4
+      '    print(', // TS 5
+      '      this.n,', // TS 6
+      '      this.next(),', // TS 7
+      '    );', // TS 8
+      '    while (', // TS 9
+      '      this.n + this.next() < 9', // TS 10
+      '    ) print(1);', // TS 11
+      '  }', // TS 12
+      '}', // TS 13
+    ].join('\n');
+
+    const { result } = convert(code);
+    const reader = await SourceMapReader.fromJSON(result.sourceMap!);
+    const gdLines = result.code.split('\n');
+    const lineOf = (text: string) => {
+      const at = gdLines.findIndex((l) => l.includes(text));
+      expect(at, `${text} in\n${result.code}`).toBeGreaterThan(-1);
+      return reader.originalPositionFor(at + 1, 0).line;
+    };
+
+    expect(lineOf('var _n = self.n')).toBe(6);
+    expect(lineOf('print(_n')).toBe(5);
+    expect(lineOf('while true')).toBe(9);
+    expect(lineOf('var _n2 = self.n')).toBe(10);
+    expect(lineOf('break')).toBe(10);
+
+    reader.destroy();
+  });
 });

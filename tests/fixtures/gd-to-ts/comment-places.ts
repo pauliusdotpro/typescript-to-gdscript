@@ -31,10 +31,9 @@ export class CommentPlaces extends Node {
         // behind a branch
         print(0); // behind a statement
         // at the end of a branch
+        break;
       case 1:
-        {
         // only this
-        }
     }
     if (m) {
       // behind if

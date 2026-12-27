@@ -1,5 +1,6 @@
 import * as ts from '../../typescript/index.ts';
 import { atom, infix, opaque, type GdExpr } from './precedence.ts';
+import { emitText } from './text.ts';
 import type { TransformerDelegate } from './transformer-types.ts';
 
 /**
@@ -12,7 +13,7 @@ export function emitTemplateExpression(
 ): GdExpr {
   let result = atom(t.emitStringLiteral(node.head));
   for (const span of node.templateSpans) {
-    const value = atom(`str(${t.emitExpression(span.expression)})`);
+    const value = atom(emitText(t, span.expression));
     result = infix('+', result, value);
     if (span.literal.text) {
       result = infix('+', result, atom(t.emitStringLiteral(span.literal)));

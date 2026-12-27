@@ -169,6 +169,7 @@ export abstract class Player extends CharacterBody2D {
     switch (this.health) {
       case 0:
         this.died.emit();
+        break;
       default:
         print('alive');
     }
@@ -389,7 +390,9 @@ let price: Dictionary<int, int> = { 10: 5 }; // → { 10: 5 }
 let names: Record<string, int> = { 1: 5 }; // → { "1": 5 }
 ```
 
-A key known only at runtime can't be respelled, so a number in a dictionary with string keys is an error: write `d[str(i)]`. The same goes for passing a dictionary with number keys where one with string keys is expected. A plain `Dictionary` takes keys as written, as in GDScript.
+A number known only at runtime becomes text on the way into a dictionary with string keys: `d[i]` is `d[str(i)]`. With number keys, a number that may be a float goes through a small function `_key` at the end of the script, as `2.0` would not find the key `2`. A string where number keys are expected is an error, and so is passing a dictionary with number keys where one with string keys is expected. A plain `Dictionary` takes keys as written, as in GDScript.
+
+Writing to a key that may be missing, `d.b = 1`, becomes `d["b"] = 1`: with a dot, GDScript would add a `StringName` key, which sorts apart from strings.
 
 ## Primitive types — case mapping
 
@@ -405,7 +408,9 @@ Lowercase TypeScript primitive names map to GDScript's PascalCase value-type nam
 | `string`  | `String` |
 | `String`  | `String` |
 
-`int`, `float`, and `bool` are also **cast functions**: `int(x)`, `float(x)` and `bool(x)` transpile verbatim. `String(x)` does for a string; of anything else it becomes `str(x)`, since GDScript's `String()` doesn't take a number.
+`int`, `float`, and `bool` are also **cast functions**: `int(x)`, `float(x)` and `bool(x)` transpile verbatim. `String(x)` does for a string; anything else becomes [text as in a template](#strings-and-template-literals).
+
+A type hint also converts a value that TypeScript didn't see: with `const on: boolean = data.on` for an `any`, a `5` becomes `true`.
 
 ### `Object` and `GodotObject`
 
@@ -457,7 +462,31 @@ let wave: Wave = { interval: 1 }; // → { "interval": 1.0 }
 wave.interval = this.count; // → wave.interval = float(self.count)
 ```
 
-Without a type there is nothing to go by: `[0.5, 1]` in an unannotated variable holds the int `1`.
+Without a type, `[0.5, 1]` holds the int `1`. Dividing it still gives `0.5`, and `has(1.0)` finds it.
+
+### Numbers in a list without a type
+
+`this.speeds = [0.5, 1.0]` has no element type, and Godot's `has`, `find`, `rfind`, `count`, `erase` and a dictionary's `find_key` tell `1` from `1.0`. So a number goes through a small function that gives it the kind it has in the list: `this.speeds.has(1)` becomes `self.speeds.has(_as_in(self.speeds, 1))`. With a type, `speeds: float[]`, Godot does that itself.
+
+### Division, remainder and power
+
+| TypeScript                   | GDScript                      |
+| ---------------------------- | ----------------------------- |
+| `n / 2`, `a / b` of ints     | `n / 2.0`, `float(a) / b`     |
+| `const half: int = n / 2`    | `var half: int = n / 2`       |
+| `int(a / b)`, `list[n / 2]`  | `a / b`, `list[n / 2]`        |
+| `(a / b) \| 0`               | `(a / b) \| 0`                |
+| `x % 2` of a float           | `fmod(x, 2)`                  |
+| `10 ** -2`, `a ** b` of ints | `10.0 ** -2`, `float(a) ** b` |
+| `x \| 0`, `x & 7` of a float | `int(x) \| 0`, `int(x) & 7`   |
+
+A division whose operands are surely floats stays as written. Where the result goes into an `int`, all of it is counted with ints, so `const p: int = a / b * 100` cuts off the fraction before it multiplies.
+
+### Fractions in an `int`
+
+A number that isn't surely an int is converted where the place has no hint: `{ level: x }` becomes `{"level": int(x)}`. A warning tells about a float that may have a fraction: `hp -= 12.5`, `const n: int = x * 0.5`, `list[x * 2]`, a function that takes an `int` where its type passes a `float`. `int(...)`, `floor`, `ceil`, `round` and the like silence it.
+
+TypeScript tests `T extends object` as true for an `int` or a `float`. In a type of your own such as `Deep<T>`, test `T extends number` first. An index signature `{ [id: int]: T }` refuses the literal `{ 1: v }`: write `Record<int, T>`.
 
 The guiding principle: GD type hints are **optional**, so the converter only emits a type it can prove is valid GDScript and drops anything it can't — dropping a type is always safe, emitting a wrong one breaks the `.gd`. Godot built-ins are matched by **name** against the class registry (so they keep their annotation even when the Godot `.d.ts` typings aren't loaded); user types are classified by resolving their declaration through the TS checker.
 
@@ -472,6 +501,8 @@ hp: int = 0; // a value type: write the default GDScript uses anyway
 cached: Node | null = null; // may really be absent
 ```
 
+A function type, `on_hit!: () => void`, starts at `null` and goes out without a type, since a GDScript `Callable` is never `null`.
+
 An optional field (`x?: T`) starts unset, which GDScript says with `null`, so it is typed like `x: T | null`: `target?: Node2D` becomes `var target: Node2D`, and `count?: int` becomes an untyped `var count`, since an `int` can't hold `null`. So every `undefined` the dialect can produce is `null` in GDScript: an unset `?` field, an omitted `?` parameter, a missing key. There `x === null` is `true` for an unset `x?:`. To narrow such a value, test `== null` / `!= null`: TypeScript drops both `null` and `undefined` then, while `=== null` leaves `undefined` in the type. For a field that keeps its type, drop the `?`: `speed: float = 5`, or `target!: Node2D`. An `@export` needs that too: untyped, it gets a `Variant` editor in the inspector.
 
 An optional parameter defaults to `null` and keeps its type only for objects. For example, `mode?: Node.ProcessMode` becomes `mode = null`, while `target?: Node` becomes `target: Node = null`.
@@ -482,21 +513,108 @@ The `!` is TypeScript-only and disappears from the `.gd`. The `@onready` line ty
 
 ## Operators
 
-| TS                                | GD                   | Notes                                                                                                                                                    |
-| --------------------------------- | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `===` / `!==`                     | `==` / `!=`          | TS loose `==` / `!=` are also accepted and emit the same GD operators — GDScript has no coercion-vs-identity distinction. Prefer strict on the TS side.  |
-| `&&` / `\|\|` / `!`               | `and` / `or` / `not` | See [Logical operators](#logical-operators---) for the value-vs-bool nuance.                                                                             |
-| `**`                              | `**`                 | GDScript groups `2 ** 3 ** 2` to the left, so it is written `2 ** (3 ** 2)`. Between two ints the result is an int: `2 ** -1` is `0`.                    |
-| `\|=` `&=` `^=` `<<=` `>>=` `**=` | the same             | Every compound assignment GDScript has converts as written.                                                                                              |
-| `x++` / `++x` / `x--` / `--x`     | `x += 1` / `x -= 1`  | Only where the value is discarded — a statement, or a `for` incrementor. GDScript's `+=` is a statement, so reading the result is an error.              |
-| `a = b`                           | the same             | A statement in GDScript. An assignment used as a value (`a = b = 1`, `if (a = b)`, `() => (this.n = 1)`) is an error.                                    |
-| `gd.ops.add(a, b)`                | `(a + b)`            | Wraps in parentheses to preserve precedence. Same for `sub`, `mul`, `div`, `rem`, `eq`, `ne`, `gt`, `gte`, `lt`, `lte`, `plus` (unary), `minus` (unary). |
-| `cond ? a : b`                    | `a if cond else b`   | TS ternary order (cond/then/else) inverts to GD's value-first form.                                                                                      |
-| `instanceof Type`                 | `is Type`            | For class types. Use `gd.is(x, int)` for primitives.                                                                                                     |
-| `!(x instanceof Type)`            | `not (x is Type)`    | Negation parenthesizes the `is` to keep precedence.                                                                                                      |
-| `new Foo(args)`                   | `Foo.new(args)`      | GDScript constructs Objects via `.new()`.                                                                                                                |
+| TS                                                               | GD                      | Notes                                                                                                                                                                    |
+| ---------------------------------------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `===` / `!==`                                                    | `==` / `!=`             | `==` / `!=` do the same. For values that may have different types, and for arrays and dictionaries, see [Equality](#equality).                                           |
+| `&&` / `\|\|` / `!`                                              | `and` / `or` / `not`    | As a value they become a ternary, see [Logical operators](#logical-operators---).                                                                                        |
+| `**`                                                             | `**`                    | GDScript groups `2 ** 3 ** 2` to the left, so it is written `2 ** (3 ** 2)`. Of two ints it goes out with a float, `2.0 ** -1`, so the result is `0.5` as in TypeScript. |
+| `\|=` `&=` `^=` `<<=` `>>=` `**=`                                | the same                | Every compound assignment GDScript has converts as written.                                                                                                              |
+| `x++` / `++x` / `x--` / `--x`                                    | `x += 1` / `x -= 1`     | As a value, in a line of its own before the one that uses it: `list[i++] = v` → `var _i = i`, `i = _i + 1`, `list[_i] = v`.                                              |
+| `>>>`                                                            | `(a & 0xFFFFFFFF) >> n` | 32 bits, unsigned, as in TypeScript.                                                                                                                                     |
+| `??`, `?.`, `\|\|=` `&&=` `??=`, `,`, `void`, `typeof`, `delete` |                         | See [Operators GDScript lacks](#operators-gdscript-lacks).                                                                                                               |
+| `a = b`                                                          | the same                | As a value (`a = b = 1`, `if ((a = b))`), in a line of its own before the one that uses it.                                                                              |
+| `gd.ops.add(a, b)`                                               | `(a + b)`               | Wraps in parentheses to preserve precedence. Same for `sub`, `mul`, `div`, `rem`, `eq`, `ne`, `gt`, `gte`, `lt`, `lte`, `plus` (unary), `minus` (unary).                 |
+| `cond ? a : b`                                                   | `a if cond else b`      | TS ternary order (cond/then/else) inverts to GD's value-first form.                                                                                                      |
+| `instanceof Type`                                                | `is Type`               | For class types. Use `gd.is(x, int)` for primitives.                                                                                                                     |
+| `!(x instanceof Type)`                                           | `not (x is Type)`       | Negation parenthesizes the `is` to keep precedence.                                                                                                                      |
+| `new Foo(args)`                                                  | `Foo.new(args)`         | GDScript constructs Objects via `.new()`.                                                                                                                                |
 
 GDScript's precedence is not TypeScript's: `not a == b` is `not (a == b)`, `==` and `<` share a level, `is` binds tighter than `+`. The converter adds parentheses wherever GDScript would group an expression differently, and keeps the ones you wrote.
+
+### Operators GDScript lacks
+
+What such an operator needs goes in front of the line it is in.
+
+| TS                                | GD                                                                                                                                                        |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `a ?? b`                          | `a if a != null else b`                                                                                                                                   |
+| `a?.b`, `a?.[i]`, `f?.()`         | `a.b if a != null else null`; as a statement `if a != null:`. A freed object counts as `null`                                                             |
+| `a ??= b`, `a \|\|= b`, `a &&= b` | `if a == null:` / `if not a:` / `if a:` with `a = b` in it                                                                                                |
+| `a, b`                            | `a` as a line of its own, then `b`                                                                                                                        |
+| `void f()`                        | `f()` as a line of its own, `null` as its value                                                                                                           |
+| `typeof x === 'number'`           | `typeof(x) == TYPE_INT or typeof(x) == TYPE_FLOAT`. Any other use gives the name as text. `null` is `'object'`, or `'undefined'` when `x` can't be `null` |
+| `delete d.x`                      | `d.erase("x")`                                                                                                                                            |
+
+`a` is evaluated once: anything but a plain variable or field is kept in a variable (`var _find = self.find()`).
+
+### Order of evaluation
+
+TypeScript evaluates from left to right. GDScript runs the arguments of a call before what is in front of the dot, and reads a variable or a field of the script only when the operator or call around it runs. Where that gives another result, the earlier part is kept in a variable first:
+
+```ts
+export class Order extends RefCounted {
+  n: int = 1;
+  log: int[] = [];
+
+  next(): int {
+    this.n += 1;
+    return this.n;
+  }
+
+  add(value: int): Order {
+    this.log.append(value);
+    return this;
+  }
+
+  run(): void {
+    this.add(this.next()).add(this.next());
+    this.n += this.next();
+  }
+}
+```
+
+```gdscript
+class_name Order
+extends RefCounted
+
+var n: int = 1
+var log: Array[int] = []
+
+func next() -> int:
+	self.n += 1
+	return self.n
+
+func add(value: int) -> Order:
+	self.log.append(value)
+	return self
+
+func run() -> void:
+	var _add = self.add(self.next())
+	_add.add(self.next())
+	var _n = self.n
+	self.n = _n + self.next()
+```
+
+The converter looks at what your functions change, so a line where nothing can tell the difference stays as written. Where no line can go in front (the initializer of a field, a default value), it is a function that is called in place.
+
+### Equality
+
+`===` becomes `==`, except where the two differ:
+
+- **Different types.** Godot stops at `"auto" == 3`, and an exported game goes on with a wrong result. When the types say this can happen (`mode: 'auto' | int`), or say nothing (`any`), the comparison becomes `is_same(mode, "auto")`, which looks at the type first. A number or a text that can meet another type is compared by a small function `_equal` at the end of the script, because `is_same` tells `1` from `1.0`. TypeScript's `==` would convert one of them (`5 == '5'`), and Godot doesn't: write `===`.
+- **Arrays and dictionaries.** `===` asks whether both are the same one, `==` compares what is in them. That is an error: write `is_same(a, b)` or `gd.ops.eq(a, b)`. `<` and the like on arrays are errors, too; `gd.ops.lt(a, b)` compares them as Godot does.
+
+## Parsed JSON
+
+`JSON.parse_string()` and the `data` of a `JSON` object hold floats only, and arrays and dictionaries without element types. Where such a value gets a type, by a cast (`raw as Save`) or by its place (`const save: Save = raw`), it goes through a function that gives it the types:
+
+- An `int`, an enum member and a whole number such as the `1` of `v: 1` become ints.
+- `int[]`, `string[]` and `Dictionary<string, int>` become typed. The keys of `Record<int, V>` become ints.
+- Nested types, optional and nullable parts, tuples and types that contain themselves work. The members of a union are told apart by a property with a different text or number in each.
+
+There is one function per type, `_json_save` for `Save`, at the end of the script that has the cast. It changes the value it is given, and leaves alone what has the right type already. Only an array or a dictionary that becomes typed is a new one: after `const ids = raw.ids as int[]`, changes to `ids` don't show in `raw`.
+
+The converter follows a value through variables, fields, parameters and results, also into other files. It warns when the type doesn't tell what is an int, as in `raw as T` with a type parameter. A value that never gets a type stays as Godot parsed it.
 
 ## `switch` → `match`
 
@@ -516,21 +634,25 @@ match dir:
 		return 0
 ```
 
-Branches never fall through, so cases are written without a trailing `break`. Keep `noFallthroughCasesInSwitch` **off** in your `tsconfig.json` (it's off by default, and not part of `strict`): it assumes a missing `break` is a mistake, which is backwards here — it would flag every case you write. A `break` that would leave the `switch` is an error: GDScript has no such jump, and dropping it would change what the code does. A `break` belonging to a loop **inside** a case is untouched.
+A `match` branch never runs into the next one:
 
-`default` becomes the `_` pattern, which matches everything, so it is always emitted **last** — write it wherever you like and the converter moves it. Nothing is lost by the move: TypeScript tests every `case` label before falling back to `default` regardless of where `default` sits, so the position carries no meaning. Comments attached to the branch move with it. An empty `case` body written as a block (`case 1: {}`) is its own branch with `pass`, not a fall-through — only a case with no body at all stacks onto the next. A `switch` with no cases at all is dropped silently — a branchless `match` doesn't parse. The value being switched on goes with it, so a call there (`switch (this.bump(v)) {}`) never runs.
+- A `break` at the end of a case is dropped.
+- A `break` in the middle skips the rest of the case, so the rest moves into the other side of its `if`: `if (done) break; more();` becomes `if not done: more()`. When several ways lead to the rest, that is not possible, and the `break` is an error.
+- A case that has a body and no `break`, `return` or `continue` at its end gets a warning, because TypeScript goes on with the next case. `noFallthroughCasesInSwitch` in `tsconfig.json` reports the same.
 
-Migrating code written with `break;` in every case? Remove them — the trailing `break` is now an error, and each case already ends where the next begins.
+`default` becomes the `_` pattern, which matches everything, so it is always emitted **last** — write it wherever you like and the converter moves it. TypeScript tests every `case` label before falling back to `default`, so nothing changes. Comments attached to the branch move with it. A `switch` with no cases is dropped, but a call in it still runs.
 
 A comment sitting between two cases is kept, above the branch it was written above; one after the last case stays in that branch, and travels with it if the branch moves.
 
-**Numbers are matched by type.** GDScript's `match` compares a number's type as well as its value, unlike `===`: a float `1.0` doesn't match the pattern `1`, and an int `1` doesn't match `1.0` (a pattern list `1, 1.0` matches both). Since `number` becomes `float`, a `switch` on a `number` value with whole-number cases never takes those branches, silently. The converter can't fix this for you: TypeScript can't tell an `int` value from a `number` one (`int` is an alias of `number`), and a case written as a named constant (`case LIMIT:`) can't be given a float twin. Switch on an `int`-typed value when the cases are whole numbers, or use `if` / `==`, which compares numbers by value. Enum values are ints, so a `switch` on an enum is safe, and so are strings: a `StringName` matches a string pattern.
+**Numbers.** GDScript's `match` compares a number's type as well as its value. Where a type hint tells the kind, the pattern is written in it: `case 1:` becomes `1:` for an `int` and `1.0:` for a `float`. Where the value can be either (`any`, a key of a dictionary), both are listed: `1, 1.0:`, and `LIMIT, float(LIMIT):` for a constant or an enum member.
+
+**Cases that are no constants.** Godot takes only constants and names as patterns. A call, an element or a dictionary key becomes a guard, `var _value when _value == list[0]:`, and `switch (true)` becomes `_ when hp > 10:`. Arrays and dictionaries are compared with `is_same`, as TypeScript does; a literal such as `case [1]:` can never match and is an error.
 
 A `switch` that returns for every value of an enum needs no `default` in TypeScript, while Godot says "Not all code paths return a value". The output ends such a function, and one that ends in `while (true)`, with a `return` that is never reached.
 
 `case undefined:` is an error, like `undefined` anywhere else — write `case null:`. (`gd.match` spells its wildcard `undefined`; a `switch` label does not, or the branch would quietly become a catch-all.)
 
-A `match` pattern can't start with `self`, so `case this.limit:` becomes `limit:` and `case this.config.limit:` becomes `config.limit:`. When a local, a parameter or a loop variable has the field's name, the pattern would name that one, which is an error: rename the local.
+A `match` pattern can't start with `self`, so `case this.limit:` becomes `limit:` and `case this.config.limit:` becomes `config.limit:`. When a local, a parameter or a loop variable has the field's name, the pattern would name that one, so the case becomes a guard. In `gd.match` it is an error: rename the local.
 
 For patterns `switch` cannot express — arrays, dictionaries, bindings, guards — use [`gd.match()`](/typescript-to-gdscript/reference/gd-helpers/).
 
@@ -578,7 +700,7 @@ TypeScript `constructor()` maps to GDScript `_init()`.
 
 The `async` keyword is stripped — GDScript coroutines use `await` without an `async` marker on the function. The `await` expression itself is preserved.
 
-A return type of `Promise<T>` is unwrapped to a plain `T` annotation on the generated `func` (`Promise<void>` drops the annotation entirely). The return type may also be left out, and TypeScript infers it. Writing `Promise<T>` is only meaningful as the **return type of an `async` method**:
+A return type of `Promise<T>` is unwrapped to a plain `T` annotation on the generated `func` (`Promise<void>` drops the annotation entirely). The return type may also be left out, and TypeScript infers it. Writing `Promise<T>` is only meaningful as the **return type of an `async` method**, or of a function type, a method signature or an abstract method:
 
 ```typescript
 async long_task(): Promise<int> { return 42; }
@@ -605,6 +727,10 @@ async wait_for_damage(): Promise<int> {
   return amount;
 }
 ```
+
+An `async` method of a class that Godot counts references for (`RefCounted`, `Resource`), and an async arrow function in one that uses `this`, starts with `var _keep_self = self`. Godot drops a waiting coroutine when its object is freed, and the coroutine itself doesn't keep it.
+
+`await` on a number, a string or `null` gives a warning: it doesn't pause in Godot. An object with a `then` method of its own is an error, Godot doesn't call it.
 
 One case the types get wrong: a coroutine that **returns** a signal. `await` on it is typed as the signal's value, but if the coroutine paused before returning, Godot gives the `Signal` object itself. TypeScript can't express the difference. If you need the `Signal` itself, store it in a field instead of returning it.
 
@@ -634,6 +760,46 @@ An arrow whose body **returns nothing** converts without a `return` — GDScript
 A lambda used as an **operand** of a larger expression is wrapped in parentheses. A GDScript lambda body runs to the end of the expression, so `func(): f() if c else g` would be one lambda whose body is the conditional rather than a conditional choosing between two callables.
 
 An immediately-invoked arrow (`(() => 1)()`) becomes `(func(): return 1).call()` — see [Callables and function references](#callables-and-function-references). A lambda written as a whole statement (`() => {};`) converts as written, and GDScript then rejects it ("Standalone lambdas cannot be accessed") — assign it, pass it, or call it.
+
+### Shared variables
+
+GDScript copies the local variables a lambda uses when it makes the lambda. That is as good as sharing them while nothing is written afterwards. A local, a parameter or a loop variable that is written inside the lambda, or after it was made, goes into an array of one element, which the copy shares:
+
+```typescript
+counter(from: int): () => int {
+  return () => {
+    from += 1;
+    return from;
+  };
+}
+```
+
+```gdscript
+func counter(from: int) -> Callable:
+	var from_box: Array[int] = [from]
+	return func():
+		from_box[0] += 1
+		return from_box[0]
+```
+
+- Each round of a `for` loop has its own variable, as in TypeScript: `i = [i[0]]` in front of the step.
+- Raw GDScript (`gd.eval`) can't use such a variable. That is an error: copy it into a `const` first.
+- A function in the default value of a parameter can't share another parameter that changes. That is an error, too.
+
+An arrow function that uses its own variable, or several that call each other, get themselves as arguments. That way nothing keeps itself alive:
+
+```typescript
+const fact = (n: int): int => (n < 2 ? 1 : n * fact(n - 1));
+```
+
+```gdscript
+var fact_rec = func(n: int, fact_rec: Callable) -> int: return (1 if n < 2 else n * fact_rec.call(n - 1, fact_rec))
+var fact = fact_rec.bind(fact_rec)
+```
+
+Where a variable has to hold a function that uses the variable, and may get another one later, Godot never frees the function. The converter warns about that.
+
+GD → TS writes the copy out where it matters: `const speed2 = speed;` in front of a lambda when `speed` changes later, `let count2 = count;` in the lambda when it changes its copy.
 
 ## Callables and function references
 
@@ -672,6 +838,8 @@ Direct method calls (`this.method()`) are not rewritten — a method is a name G
 
 - `this.property` → `self.property` — the explicit form is always preserved.
 - Inside a `static` member, `this` is the class itself: `this.property` → `ClassName.property`. GDScript has no `self` in a `static func`, so routing through the class name is the only valid form. In TypeScript `this` can also be a subclass the member was called on, which GDScript can't tell: `this.member` is an error when a subclass has a static `member` of its own, and `this` as a value (`new this()`) when there is any subclass. Write the class name.
+- A static field exists once, in GDScript also for the subclasses. TypeScript gives a subclass a field of its own when you assign through it, so `Boss.count = 5` is an error when `count` belongs to `Enemy`: write `Enemy.count`. The same goes for `this.count += 1` in a static function that something calls on a subclass.
+- A static field needs a first value. Without one it is `undefined` in TypeScript, which only checks the fields of an instance, and `0` or empty in Godot: a warning.
 - A static member can't have the name of a member of Godot's `GDScript` class (`duplicate`, `reload`, `source_code`, …). `Foo.duplicate()` would copy the script `Foo` instead, so the converter reports the name.
 - Godot 4.8 rejects `self.free()`, the result of converting `this.free()`. To remove the current node, call `this.queue_free()`.
 
@@ -681,7 +849,7 @@ Direct method calls (`this.method()`) are not rewritten — a method is a name G
 
 The type hint is the one you wrote. One is added: a variable, field or parameter that starts with a float is a `float` (`let x = 1.0` becomes `var x: float = 1.0`), so that after `x = 3` it still divides as a fraction. A `let x = 0` stays untyped, since TypeScript can't tell an `int` from a `float`.
 
-GDScript has one scope per function, so a variable that repeats a name around it goes out under a new one: the second `for (let i = 0; …)` of a function uses `i2`. `_` isn't a name in GDScript and becomes `_unused`.
+GDScript has one scope per function, so a variable that repeats a name around it goes out under a new one: the second `for (let i = 0; …)` of a function uses `i2`. So does one in a `for` or a bare block that has the name of a variable of the file the function uses. `_` isn't a name in GDScript and becomes `_unused`.
 
 `debugger` becomes `breakpoint`.
 
@@ -693,6 +861,8 @@ GDScript has two kinds of class-level storage — **constants** (immutable, `con
 | ------------------------- | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | `const MAX_HP = 100`      | `export const MAX_HP = 100;` inside the paired `namespace` | Class-level constants are declared via the namespace block (same place enums and inner classes live). |
 | `static var HEALTH = 100` | `static HEALTH = 100;` on the class                        | Per-class mutable static, shared across instances.                                                    |
+
+A namespace constant goes out as a `static var` when GDScript can't take it as a `const`: it is an array or a dictionary that the project changes (`Player.names.append('x')`; a GDScript `const` makes it read-only), or its value is computed when the game runs (`new Foo()`, a function).
 
 The `readonly` keyword on a class field is a **TS-only contract** — the TypeScript compiler prevents reassignment, but on the GD side it emits a regular `var` (or `static var` when combined with `static`). Use it to express intent in TS without changing the runtime shape:
 
@@ -713,7 +883,7 @@ export class ConstClass extends Node {
 
 Referring to the class's own members by class name is emitted as written — `ConstClass.HEALTH` stays `ConstClass.HEALTH`. For an **anonymous** class (the `_FileName` convention, which emits no `class_name`) there is no name to use, so it falls back to `self.HEALTH`, or to a bare `HEALTH` inside a `static` member where GDScript has no `self`.
 
-Those two fallbacks only reach members of the class body they sit in, and a bare name loses to a local or parameter spelled the same way. So in an anonymous class the converter reports an error instead of emitting when the reference comes from inside an inner class, or when a local shadows the member — Godot accepts both spellings and would quietly read the wrong thing. Giving the class a name (so it emits a `class_name`) resolves either case.
+Where those two would mean something else, the script gets a constant for itself, `const _HudScript = preload("res://hud.gd")`, and the member goes through it: in an inner class, and for a static function that a subclass has as well (`self.f()` would run that one).
 
 ## Enums
 
@@ -755,6 +925,7 @@ The enum lifts into the class as a nested enum, accessible from outside as `MyCl
 ### Restrictions
 
 - Values are integers, as in GDScript: a literal, or an expression of constants such as `1 << 2`. String enums are rejected.
+- A value goes out as written where GDScript computes the same (`1 << 3`, `A | B`), and as the resulting number otherwise (`1 << 31`, a constant of another file). A fraction such as `7 / 2` is an error.
 - The legacy `static X = gd.enum('A', 'B')` form is no longer supported — use native `enum`.
 
 ### Godot's own enums
@@ -835,6 +1006,32 @@ Anything written with `declare` is erased the same way: `declare global { … }`
 
 Overload signatures are types and are erased, like any other type. The implementation goes out with its own signature, and the comments of the signatures above it.
 
+## Overriding a method
+
+TypeScript lets a method take fewer or narrower parameters than the one it overrides, Godot doesn't. The missing ones are added, and a type that is too narrow is left out:
+
+```ts
+export class Boss extends Enemy {
+  // `Enemy` has `hit(damage: int, by: Unit)`
+  hit(): void {}
+}
+```
+
+```gdscript
+func hit(_damage = null, _by = null) -> void:
+	pass
+```
+
+## Optional methods, `declare` fields and merged interfaces
+
+An optional method, `on_hit?(): void`, is `null` until something is there. If a subclass writes it, every use asks the object: `if (this.on_hit) this.on_hit()` becomes `if self.get("on_hit"): self.call("on_hit")`. Otherwise it goes out as a variable, `var on_hit = null`.
+
+`declare target: Enemy` gives a field of the parent class a narrower type and emits nothing. For a field that no parent has it is an error.
+
+A field that only an interface of the same name declares (`interface Player { mark: string }` beside `class Player`) becomes a variable that starts at `null`. A method declared that way is an error, since nothing gives it a body.
+
+An index signature in a class adds nothing in GDScript, which reaches only declared members by name. `this['x'] = 1` for an undeclared `x` is an error, and `this[key] = 1` a warning. Keep such values in a `Dictionary`.
+
 ## Abstract methods
 
 `abstract take_damage(amount: int): void;` → `@abstract func take_damage(amount: int) -> void` — the signature alone, with no `:` and no body. Godot rejects both a body and a bare trailing colon after an abstract function.
@@ -847,7 +1044,7 @@ That holds for a parent class of your own as well. A property with accessors is 
 
 ## Decorators and annotations
 
-GDScript annotations (`@tool`, `@export`, `@onready`, `@export_range(...)`, `@icon(...)`, `@warning_ignore(...)`, `@abstract`, `@static_unload`, etc.) are written as TypeScript decorators on the class, fields, or methods. The list of bare annotations is derived from the Godot class registry — any annotation Godot recognises is accepted. They also work on signals (`@warning_ignore('unused_signal')`), accessors and inner classes.
+GDScript annotations (`@tool`, `@export`, `@onready`, `@export_range(...)`, `@icon(...)`, `@warning_ignore(...)`, `@abstract`, `@static_unload`, etc.) are written as TypeScript decorators on the class, fields, or methods. The list of bare annotations is derived from the Godot class registry — any annotation Godot recognises is accepted. A decorator function of your own is an error, also one with the name of an annotation: Godot runs none. They also work on signals (`@warning_ignore('unused_signal')`), accessors and inner classes.
 
 ### Bare form
 
@@ -939,12 +1136,31 @@ GDScript `or` / `and` always return `bool`, unlike JS/TS where `||` / `&&` retur
 
 ### TS → GD
 
-When `||` / `&&` is used **as a value** (assigned, passed as argument, returned), the converter raises an error with two suggested fixes:
+In a condition, and where both sides are booleans, they are `or` and `and`. Used as a value they become a ternary:
 
-- Wrap in `bool()` to accept the boolean result: `let x = bool(a || b)`
-- Use a ternary for value coalescing: `let x = a ? a : b`
+```ts
+export class Label2 extends Node {
+  title: string = '';
 
-The error is suppressed when the expression is in a **boolean context** (`if` / `while` condition, the condition of a ternary, negation, nested in another logical operator, or already wrapped in `bool()`).
+  text(fallback: string): string {
+    return this.title || fallback;
+  }
+}
+```
+
+```gdscript
+class_name Label2
+extends Node
+
+var title: String = ""
+
+func text(fallback: String) -> String:
+	return self.title if self.title else fallback
+```
+
+### Conditions
+
+An empty array or dictionary and a zero vector are false in GDScript, while in TypeScript every object is true. So `if (x)` with `x: Vector2 | null` or `T[] | null` becomes `if x != null:`. When the type has no `null`, the condition would always be true and is an error: say what you mean with `!list.is_empty()` or `offset !== Vector2.ZERO`. Numbers, strings, booleans and nodes mean the same in both languages and stay as written. GD → TS writes such conditions out: `if list:` becomes `if (!list.is_empty())`.
 
 ### GD → TS
 
@@ -991,7 +1207,9 @@ Inside a larger expression the template is put in parentheses, so that a method 
 
 Verbose, but GDScript has no native f-strings.
 
-Numbers go out as written. An octal (`0o17`) becomes a decimal, and a whole number above GDScript's 64-bit limit becomes a float, which it is in TypeScript.
+`str` is what TypeScript gives for strings, booleans and ints. A value that can be a float or `null` goes through a small function `_text` at the end of the script, so that `3.0` is written as `3` and `null` as `null`. `String(x)` and a `+` next to a string do the same: `'hp ' + this.hp` becomes `"hp " + str(self.hp)`. [`str(x)` stays Godot's](/typescript-to-gdscript/guide/caveats/#text-of-a-value).
+
+Numbers go out as written. An octal (`0o17`) becomes a decimal, `1e3` becomes `1000` where an `int` is meant, a fraction with more digits than Godot reads gets an exponent, and a whole number above GDScript's 64-bit limit becomes a float, which it is in TypeScript.
 
 ## GD-side shorthand literals (GD → TS only)
 
@@ -1016,7 +1234,11 @@ GDScript has shorthand literal syntax for common node-tree and string types. The
 
 ### Inferred types (`:=`)
 
-`:=` fixes a variable's type, and what is assigned later converts to it. TypeScript's own inference can't carry that back, since `int` and `float` are both `number`, so GD → TS writes the type out: for value types from the source, for the rest from the typings. It is left out for non-empty arrays and dictionaries, where TypeScript infers the element types, and for `get_node()`, whose scene type is narrower than what GDScript would infer. A number the typings don't tell the kind of is reported as a warning.
+`:=` fixes a variable's type, and what is assigned later converts to it. TypeScript's own inference makes a plain `number` of `42`, so GD → TS writes the type out: for value types from the source, for the rest from the typings. It is left out for non-empty arrays and dictionaries, where TypeScript infers the element types, and for `get_node()`, whose scene type is narrower than what GDScript would infer. A number the typings don't tell the kind of is reported as a warning.
+
+### Divisions
+
+GDScript drops the fraction of two ints. GD → TS keeps that: `a / b` of ints becomes `int(a / b)` unless it goes straight into an `int`, and `gd.ops.div(a, b)` where the kinds aren't known.
 
 ### Dictionary keys
 
@@ -1051,9 +1273,27 @@ GDScript and TypeScript rank some operators differently. GD → TS reads each ex
 | `super()`        | `super.<method>()` | GD's bare `super()` calls the same-named method on the parent; the TS side names it explicitly. |
 | `super.method()` | `super.method()`   | Direct parent-method invocation, identical syntax.                                              |
 
-**`super()` is optional in a constructor.** TypeScript normally demands it, but that rule exists because a JavaScript object doesn't exist until the base constructor has run — GDScript's `_init` has no such rule, so the two codes that enforce it (`TS2377`, `TS17009`) are left out by the CLI checker and [the VS Code extension](/typescript-to-gdscript/reference/ide-integration/#errors-of-typescript-that-mean-nothing-here). Write `super()` when you mean to run the parent's `_init`; leave it out when you don't, and the `.gd` won't have it either.
+**`super()` in a constructor.** Write it as TypeScript wants it. GDScript refuses it where no class of yours above has a constructor, so it is left out there. A constructor without it is fine as well, except when a parent has a constructor that does something: GDScript never runs a parent's `_init` on its own, so that is an error.
 
-If you do write it, it goes out as written, whatever the base. It runs the nearest `_init` a script ancestor defines. GDScript never runs a parent `_init` on its own, so a `super()` you leave out means that `_init` doesn't run. If no script ancestor defines `_init` (a class directly under an engine class, say), Godot reports the `super()` as an error when it parses the script, before anything runs. Delete it.
+**Fields and constructors.** TypeScript sets the fields of a class after the constructor of its parent has run. Godot sets the fields of all classes first. Where something can tell the difference, the value moves into `_init`, behind `super()`. A class without a constructor gets one:
+
+```ts
+export class Boss extends Enemy {
+  speed: int = 3;
+  max_hp: int = this.hp * 2; // `Enemy` sets `hp` in its constructor
+}
+```
+
+```gdscript
+var speed: int = 3
+var max_hp: int
+
+func _init():
+	super()
+	self.max_hp = self.hp * 2
+```
+
+An `@exports` field keeps a constant value in its declaration too, so that the inspector shows it; values from a scene are set after `_init`. `@onready` fields wait for `_ready`, as always. A field without a value (`hp!: int`) keeps what the parent's constructor stored in it; JavaScript sets it back to `undefined`, unless `useDefineForClassFields` is off.
 
 Other uses of `super` are emitted as written, and Godot reports what it can't reach: an engine **virtual** has no implementation to call (`super._ready()` works only if a base class of yours defines `_ready`), and `super` may only stand in front of a call (`super.some_property` — write `this.some_property`, it's the same storage).
 
@@ -1081,10 +1321,13 @@ The TS → GD converter preserves source order for class members (fields, method
 | `extends _Anon` (after the import above) | `extends "res://anon.gd"`                                                 |
 | `extends preload("res://some.gd")`       | `extends "res://some.gd"`                                                 |
 | `import type { ... } from '...'`         | _(erased — type-only)_                                                    |
+| `import './setup'`                       | `const _Setup = preload("res://setup.gd")` if loading it runs any code    |
 | `import Foo from '...'` (default)        | **error** — no GD equivalent                                              |
 | `import * as ns from '...'` (namespace)  | **error** — no GD equivalent, except for a [plain module](#plain-modules) |
 
 A field name that collides with an imported local is a hard error (the emitted `const` would shadow the field).
+
+The constants stand in the order of the imports, since Godot runs the static variables of a script when it loads it, as TypeScript runs the imported files. It does so when the importing script is loaded, not when the game starts, and a class with a `class_name` runs when it is first used. A subclass that imports the same thing as its parent uses the constant of the parent, or gets one with another name.
 
 Projects use absolute `res://` paths by default. A project with `lib: true` uses relative paths for imports inside its own source tree:
 
@@ -1108,13 +1351,14 @@ The linked library maps its TypeScript target through its own `tsDir` and `gdDir
 
 A file that exports top-level functions, variables or enums, and has no `export class`, becomes a script of static members. It extends `RefCounted` and has no `class_name`.
 
-| TS                                                  | GD                       |
-| --------------------------------------------------- | ------------------------ |
-| `export function f(a: int) {}`                      | `static func f(a: int):` |
-| `export const N = 5`, `Vector2(1, 2)`, `1 << 3`, …  | `const N = 5`            |
-| `export const list = []`, `() => 1`, `new Foo()`, … | `static var list = []`   |
-| `export let count = 0`                              | `static var count = 0`   |
-| `export enum Mode { A }`                            | `enum Mode { A }`        |
+| TS                                                  | GD                        |
+| --------------------------------------------------- | ------------------------- |
+| `export function f(a: int) {}`                      | `static func f(a: int):`  |
+| `export const N = 5`, `Vector2(1, 2)`, `1 << 3`, …  | `const N = 5`             |
+| `export const list = []`, `() => 1`, `new Foo()`, … | `static var list = []`    |
+| `export let count = 0`                              | `static var count = 0`    |
+| `export enum Mode { A }`                            | `enum Mode { A }`         |
+| `export default { hp: 4 }`                          | `static var _default = …` |
 
 A `const` GDScript can't compute while parsing goes out as a `static var`, set once when the script loads. So does an array or a dictionary, which a GDScript `const` would make read-only. Names that aren't exported go out the same way; TypeScript keeps other files from using them.
 
@@ -1129,7 +1373,22 @@ In the importing file, every reference goes through the script that declares the
 
 Re-exports (`export { f } from './math_utils'`, `export * from`) lead to the declaring file as well, and two modules may import each other. The constant is named after the file, with a number added when the name is taken.
 
-Errors: a class or a statement at the top level, a module used as a value (`let m = M`), a function named like a GDScript global function (`clamp`: a call in the same file would run Godot's), and a name that Godot's `GDScript` class has as well (`duplicate`).
+Import a default value by name, `import { default as config } from './config'`. `export default count` of a `let` is a copy, as in TypeScript.
+
+Errors: a class or a statement at the top level, an `await` there that has to wait (Godot loads a script at once), `import defer` of a file that runs code, a module used as a value (`let m = M`), a function named like a global function or a type of Godot that its own file calls (`clamp`, `Vector2i`: the call would run Godot's), and a name that Godot's `GDScript` class has as well (`duplicate`).
+
+## Elements that may be missing
+
+TypeScript gives `undefined` for an index outside of a list. Godot takes `-1` for the last element and stops at one past the end. Where your code asks whether the element is there, it goes through a small function that gives `null`:
+
+```typescript
+const before = this.path[i - 1] ?? this.start; // → _item_at(self.path, i - 1)
+this.units[i]?.hit(1);
+const first = this.units[0];
+if (!first) return; // first → _item_at(self.units, 0)
+```
+
+That is `??`, `||` and `?.` behind the element, a number or text compared with `null`, and a condition with a computed or written index. Every other `list[i]` stays as it is.
 
 ## Typed dictionaries
 
@@ -1145,7 +1404,7 @@ this.score_changed.emit({ a: 1 }); // fine, too: Dictionary({"a": 1}, TYPE_STRIN
 this.scores.assign(plain); // fine: `assign` converts
 ```
 
-A `Record<K, V>` and parsed JSON count as untyped. `TSOnly<Dictionary<K, V>>` on a declaration keeps it untyped in GDScript, and `as any` turns the check off.
+A `Record<K, V>` counts as untyped. `TSOnly<Dictionary<K, V>>` on a declaration keeps it untyped in GDScript, and `as any` turns the check off.
 
 ## Restrictions — unsupported TypeScript features
 
@@ -1153,37 +1412,45 @@ The converter rejects TS features that have no faithful GDScript equivalent. Eac
 
 ### Syntax-level restrictions (errors)
 
-| TS feature                                                                                                                | Why it's rejected                                                                                                                                                             |
-| ------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Destructuring** — `let [a, b] = ...` / `[a, b] = arr` / `({a} = obj)` / `f({ a }: T)` / `for (let [a] of list)`         | GDScript has no destructuring. Assign each binding manually.                                                                                                                  |
-| **Parameter properties** — `constructor(public x: int)`                                                                   | GDScript has no parameter properties. Declare `x` as a class field and assign it in the constructor (`this.x = x;`).                                                          |
-| **`for...in`**                                                                                                            | GDScript `for in` always iterates **values** (TS `for...of` semantics). Use `for...of` to avoid confusion.                                                                    |
-| **`for (x of list)`** with an existing variable                                                                           | GDScript's `for` always makes a new variable. Declare it: `for (let x of list)`.                                                                                              |
-| **Generators** — `*items() {}`, `yield`                                                                                   | GDScript has none, and dropping the `*` would leave an ordinary function. Return an array, or use a signal or a coroutine.                                                    |
-| **Static blocks** — `static { ... }`                                                                                      | GDScript has `static func _static_init()` for this. Write a `static _static_init()` method.                                                                                   |
-| **Accessor with a computed or quoted name** — `get 'x'()`                                                                 | The accessor becomes a `var`, which needs a plain name.                                                                                                                       |
-| **Labels** — `outer:` and `break`/`continue` naming one                                                                   | GDScript has no labels, and a labelled jump emitted bare would bind to the nearest loop instead. Use an early `return`, or a flag the loop condition checks.                  |
-| **Nullish coalescing** — `??` / `??=`                                                                                     | GDScript distinguishes `null` from default values differently; no direct equivalent.                                                                                          |
-| **Operators with no GDScript counterpart** — `>>>`, `&&=`, `\|\|=`, the comma operator, and `x++`/`x = 1` used as a value | GDScript has no unsigned shift, no logical assignment and no comma operator, and its assignments are statements, not values.                                                  |
-| **Optional chaining** — `?.` / `?.[`                                                                                      | GDScript has no `?.` short-circuit. Use explicit `null` checks or `obj.get("key")` for Dictionary access.                                                                     |
-| **Spread** — `f(...args)` / `[...arr]` / `{ ...obj }`                                                                     | Variadic call sites can't be desugared to GDScript. Function declarations may use `...rest` (rest parameters).                                                                |
-| **Methods and accessors in an object literal** — `{ m() {} }` / `{ get g() {} }`                                          | A dictionary only holds `key: value` entries. Store a function as `{ m: () => 1 }`.                                                                                           |
-| **`void` operator** — `void f()`                                                                                          | Its result is `undefined`, which has no GDScript equivalent. Drop it — an arrow whose body returns nothing already converts without a `return`.                               |
-| **`using`** / **`await using`**                                                                                           | Nothing disposes of a value when a GDScript block ends. Use `const`, and free or close the value yourself.                                                                    |
-| **`this` in a `static` member** that a subclass gives another meaning                                                     | A `static func` can't know the subclass it was called on. Write the class name. See [`this` / `self`](#this--self).                                                           |
-| **Overriding a property or accessor**, and `abstract` ones                                                                | GDScript only overrides functions. See [Getters and setters](/typescript-to-gdscript/reference/gd-helpers/#getters-and-setters).                                              |
-| **`case this.x`** with a local named `x`                                                                                  | A pattern can't say `self.x`, and `x` is the local. Rename the local.                                                                                                         |
-| **`\0` in a string**                                                                                                      | A GDScript string can't hold a NUL character. Use a `PackedByteArray`.                                                                                                        |
-| **`var` keyword** — function-scoped `var x`                                                                               | Warning (not error). Use `let` or `const`. GD `var` ≈ TS `let`.                                                                                                               |
-| **File-scope `const`/`let`/`var`** (no `declare`)                                                                         | Next to an `export class`. Put them in the class or its namespace, or in a [plain module](#plain-modules).                                                                    |
-| **Multiple `export class` per file**                                                                                      | Each `.gd` is one class. Split additional classes into separate files, or use inner classes via namespace merging.                                                            |
-| **Code in a file without `export class`**                                                                                 | Nothing in it becomes the script, so the code would be dropped, unless the file is a [plain module](#plain-modules). Otherwise it may hold only imports, types and `declare`. |
-| **Missing `extends` clause**                                                                                              | GDScript defaults to `RefCounted` — declare the base explicitly (`RefCounted`, `Node`, `Resource`, ...).                                                                      |
-| **`extends Object`**                                                                                                      | TypeScript's `Object` is its own name; the typings call Godot's class `GodotObject`. Write `extends GodotObject` — it goes out as `extends Object`.                           |
-| **`import Foo from '...'`** (default import)                                                                              | GDScript has no default-export concept.                                                                                                                                       |
-| **`import * as ns from '...'`** (namespace)                                                                               | Same reason. Works for a [plain module](#plain-modules).                                                                                                                      |
-| **Namespace member without `export`**                                                                                     | The paired class can only see `export`ed members from the namespace.                                                                                                          |
-| **Field name conflicts with a file-scope declaration**                                                                    | The emitted `preload` const would shadow the field — name them differently.                                                                                                   |
+| TS feature                                                                                                        | Why it's rejected                                                                                                                                                                        |
+| ----------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Destructuring** — `let [a, b] = ...` / `[a, b] = arr` / `({a} = obj)` / `f({ a }: T)` / `for (let [a] of list)` | GDScript has no destructuring. Assign each binding manually.                                                                                                                             |
+| **An array, dictionary or value type as a condition** — `if (list)`, `!offset`, `stats ? a : b`                   | Always true in TypeScript, false when empty or zero in GDScript. Write `!list.is_empty()` or `offset !== Vector2.ZERO`. Fine when the type has `\| null`. See [Conditions](#conditions). |
+| **`=== null` / `!== null`** on a value that may be `undefined`                                                    | `undefined` and `null` are the same `null` in GDScript, so it would be true for an unset `x?: T`. Write `== null` / `!= null`.                                                           |
+| **`delete`** of anything but a dictionary's key                                                                   | An object keeps its fields in Godot, and an array its length. Assign `null`, or use `remove_at`.                                                                                         |
+| **Parameter properties** — `constructor(public x: int)`                                                           | GDScript has no parameter properties. Declare `x` as a class field and assign it in the constructor (`this.x = x;`).                                                                     |
+| **`for...in`**                                                                                                    | GDScript `for in` always iterates **values** (TS `for...of` semantics). Use `for...of` to avoid confusion.                                                                               |
+| **`for (x of list)`** with an existing variable                                                                   | GDScript's `for` always makes a new variable. Declare it: `for (let x of list)`.                                                                                                         |
+| **Generators** — `*items() {}`, `yield`                                                                           | GDScript has none, and dropping the `*` would leave an ordinary function. Return an array, or use a signal or a coroutine.                                                               |
+| **Static blocks** — `static { ... }`                                                                              | GDScript has `static func _static_init()` for this. Write a `static _static_init()` method.                                                                                              |
+| **Accessor with a computed or quoted name** — `get 'x'()`                                                         | The accessor becomes a `var`, which needs a plain name.                                                                                                                                  |
+| **Labels** — `outer:` and `break`/`continue` naming one                                                           | GDScript has no labels, and a labelled jump emitted bare would bind to the nearest loop instead. Use an early `return`, or a flag the loop condition checks.                             |
+| **Spread** — `f(...args)` / `[...arr]` / `{ ...obj }`                                                             | Variadic call sites can't be desugared to GDScript. Function declarations may use `...rest` (rest parameters).                                                                           |
+| **Methods and accessors in an object literal** — `{ m() {} }` / `{ get g() {} }`                                  | A dictionary only holds `key: value` entries. Store a function as `{ m: () => 1 }`.                                                                                                      |
+| **`using`** / **`await using`**                                                                                   | Nothing disposes of a value when a GDScript block ends. Use `const`, and free or close the value yourself.                                                                               |
+| **`this` in a `static` member** that a subclass gives another meaning                                             | A `static func` can't know the subclass it was called on. Write the class name. See [`this` / `self`](#this--self).                                                                      |
+| **Overriding a property or accessor**, and `abstract` ones                                                        | GDScript only overrides functions. See [Getters and setters](/typescript-to-gdscript/reference/gd-helpers/#getters-and-setters).                                                         |
+| **`case this.x`** with a local named `x`                                                                          | A pattern can't say `self.x`, and `x` is the local. Rename the local.                                                                                                                    |
+| **`\0` in a string**                                                                                              | A GDScript string can't hold a NUL character. Use a `PackedByteArray`.                                                                                                                   |
+| **`var` keyword** — function-scoped `var x`                                                                       | Warning (not error). Use `let` or `const`. GD `var` ≈ TS `let`.                                                                                                                          |
+| **File-scope `const`/`let`/`var`** (no `declare`)                                                                 | Next to an `export class`. Put them in the class or its namespace, or in a [plain module](#plain-modules).                                                                               |
+| **Multiple `export class` per file**                                                                              | Each `.gd` is one class. Split additional classes into separate files, or use inner classes via namespace merging.                                                                       |
+| **Code in a file without `export class`**                                                                         | Nothing in it becomes the script, so the code would be dropped, unless the file is a [plain module](#plain-modules). Otherwise it may hold only imports, types and `declare`.            |
+| **Missing `extends` clause**                                                                                      | GDScript defaults to `RefCounted` — declare the base explicitly (`RefCounted`, `Node`, `Resource`, ...).                                                                                 |
+| **`extends Object`**                                                                                              | TypeScript's `Object` is its own name; the typings call Godot's class `GodotObject`. Write `extends GodotObject` — it goes out as `extends Object`.                                      |
+| **`import Foo from '...'`** (default import)                                                                      | GDScript has no default-export concept.                                                                                                                                                  |
+| **`import * as ns from '...'`** (namespace)                                                                       | Same reason. Works for a [plain module](#plain-modules).                                                                                                                                 |
+| **A change to a copy** — `this.get_pos().x = 5`, `let p = this.position; p.x = 1;` with `p` never read            | GDScript copies value types, so nothing keeps the change. Change a variable and assign it back.                                                                                          |
+| **A result that nothing uses** — `v.normalized();`, `s.to_upper();`                                               | The method returns a new value and leaves the old one as it is. Assign the result.                                                                                                       |
+| **A method without `()`** — `s.length`, `` `${list.size}` ``                                                      | It is the method itself, a `Callable`. Write `s.length()`.                                                                                                                               |
+| **JavaScript's meaning of a shared name** — `list.find(callback)`, `s.split()`, `const b = a.sort()`              | The name means Godot's method. See [Names JavaScript has, too](/typescript-to-gdscript/reference/javascript-names/).                                                                     |
+| **Using a variable after `free()`**                                                                               | The object is gone, and a released game crashes.                                                                                                                                         |
+| **A sign in front of a text or a boolean** — `+text`, `-flag`                                                     | GDScript has no such operator, and the function ends there. Write `float(text)` or `int(flag)`.                                                                                          |
+| **A callback that changes the list it runs over** — `list.map((x) => { list.append(x); … })`                      | It can crash Godot. Change the list afterwards.                                                                                                                                          |
+| **Namespace member without `export`**                                                                             | The paired class can only see `export`ed members from the namespace.                                                                                                                     |
+| **Field name conflicts with a file-scope declaration**                                                            | The emitted `preload` const would shadow the field — name them differently.                                                                                                              |
+| **`this` in a `function`** — `{ n: 1, get: function () { return this.n } }`                                       | A lambda has the `self` of the class around it, not the object it is called on. Use an arrow function, and the variable for the object.                                                  |
+| **A `map`, `filter` or `reduce` callback that changes its array**                                                 | Godot leaves holes or crashes. Use a `for...of` loop over `list.duplicate()`.                                                                                                            |
 
 ### Type-system restrictions
 
@@ -1194,10 +1461,21 @@ The converter rejects TS features that have no faithful GDScript equivalent. Eac
 | **A callback that takes fewer arguments than it is called with** — `signal.connect(() => …)` on a `Signal<[int]>` | GDScript fails such a call at runtime, where TypeScript ignores the extra argument. Use `(_x) => …`, or drop it: `(() => …).unbind(1)`.          |
 | **String-valued enum members** — `enum E { A = "alpha" }`                                                         | GDScript enums are integers.                                                                                                                     |
 | **Explicit `Promise<T>` annotation outside an `async` return**                                                    | GDScript has no `Promise` runtime — the type can only describe an `async` method's return.                                                       |
+| **A list of promises** — `list.map(async (x) => …)` used as a value, `await job` of a variable                    | An `await` on a coroutine that has ended waits forever. Await the call where you make it.                                                        |
 | **Promise value used without `await`**                                                                            | Storing or passing a coroutine result as a value has no GDScript equivalent.                                                                     |
 | **`Promise.then` / `.catch` / `.finally`**                                                                        | No GDScript equivalent. Use `await`; GDScript has no exceptions either, so return an error value and check it.                                   |
 | **An engine value where an object type is expected** — a `Vector2` for `{ x: float; y: float }`                   | An object type is a `Dictionary`, and a `Vector2` or an `Array` has no `.get("x")`. Pass `{ x: v.x, y: v.y }`, or type it as `Vector2`.          |
 | **Mixing number and string keys** — `d[i]` on a `Record<string, V>`                                               | `1` and `'1'` are different keys in GDScript. See [Dictionary keys](#dictionary-keys).                                                           |
+
+### Warnings
+
+These convert, and are most likely not what you mean:
+
+- **A callback name with other capitals or underscores**, such as `_Ready` or `_enterTree`: Godot never calls it.
+- **`assert(...)` that does something**, such as `assert(this.load())`: a released game leaves out the whole line. Do it before, and assert the result.
+- **`v.x === 0.7`** on a part of a vector or a color: it has 32 bits, so it is never equal. Use `is_equal_approx`.
+- **`if (list.find(x))`**: `find` gives an index, and `-1` counts as true.
+- **JavaScript's methods on a value typed `any`**, such as `x.push(1)` or `x.length`: they don't exist in Godot, and a released game goes on without a word.
 
 ### `in` operator
 

@@ -65,7 +65,7 @@ func any_keys() -> void:
 
 func patterns(value) -> void:
 	match value:
-		{1: "a", "2": "b", "c": 1}:
+		{1: "a", "2": "b", "c": 1}, {1: "a", "2": "b", "c": 1.0}:
 			print("hit")
 
 func nested() -> void:

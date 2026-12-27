@@ -23,9 +23,8 @@ func trailing_empty(value: int):
 		2:
 			pass
 
-# The shape `gd-to-ts` emits for a GDScript branch that has no
-# statement: an explicit empty block keeps the case off the one
-# below it, where a body-less `case` would stack onto it.
+# A GDScript branch that has no statement: the `break` keeps the case off
+# the one below it, where a body-less `case` would stack onto it.
 func blocked_empty_case(value: int):
 	match value:
 		1:
@@ -85,11 +84,9 @@ func empty_switch(value: int):
 func empty_switch_only(value: int):
 	pass
 
-# The discriminant goes with the dropped `switch`, side effects and
-# all — `bump()` is never called in the GDScript, and nothing is
-# reported. Accepted for now: an empty `switch` is dead code, and a
-# branchless `match` does not parse.
+# A branchless `match` does not parse, but the call has to run.
 func empty_switch_call(value: int):
+	self.bump(value)
 	print("after")
 
 func bump(value: int) -> int:

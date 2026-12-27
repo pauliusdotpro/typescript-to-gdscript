@@ -19,7 +19,7 @@ func test_dict():
 	var dict2 = {
 		key1: "value",
 		"key2": "value",
-		key1 + key2: "value",
+		key1 + str(key2): "value",
 	}
 	var dict3 = {
 		"key": "value",
@@ -40,8 +40,8 @@ func test_optional_access():
 	var a = d.get("a")
 	# Non-optional prop → also .get() (plain objects are Dictionaries in GD)
 	var b = d.get("b")
-	# Assignment target — stays dot access (valid for Dictionary and Object)
-	d.a = 5.0
+	# `d.a = v` may add the key, which has to be a string. Another write stays a dot
+	d["a"] = 5.0
 	d.b += 1
 	d.b += 1
 	d["a"] = 2.0
@@ -53,7 +53,7 @@ func test_optional_access():
 	var f = e.get("f")
 	# Chained access — inner link stays dot, final read → .get()
 	var g = e.f.get("g")
-	if e.get("f"):
+	if e.get("f") != null:
 		var g2 = e.f.get("g")
 	# Call on optional — no .get() (used as callee)
 	var h = {}

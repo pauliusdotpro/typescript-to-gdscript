@@ -86,7 +86,7 @@ var p = 5:
 
 # What GD-to-TS writes for `var r = e` with a getter returning the field:
 # `typeof` is resolved, and the `int` behind it reads as `float`.
-var r: float = self.e:
+var r: int = self.e:
 	get:
 		return r
 

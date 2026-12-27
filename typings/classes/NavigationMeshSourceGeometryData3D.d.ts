@@ -5,7 +5,7 @@
 declare class NavigationMeshSourceGeometryData3D extends Resource {
   private __is_NavigationMeshSourceGeometryData3D: true;
   /** An internal property, not documented by Godot. */
-  vertices: PackedVector3Array;
+  vertices: PackedFloat32Array;
   /** An internal property, not documented by Godot. */
   indices: PackedInt32Array;
   /** An internal property, not documented by Godot. */

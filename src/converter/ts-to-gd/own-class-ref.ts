@@ -1,8 +1,8 @@
 /**
  * Resolution of references to the enclosing class's own members.
  *
- * A TS `Example.BAR` or `this.BAR` has three possible GDScript
- * spellings, and none of them is valid everywhere:
+ * A TS `Example.BAR` or `this.BAR` has several possible GDScript
+ * spellings:
  *
  *   - `Example.BAR` — valid in every context and immune to shadowing,
  *     but only when the class actually emits a `class_name` line.
@@ -10,19 +10,17 @@
  *     inside `static func`, and resolves to `Nil` inside a `static var`
  *     initializer, which fails at runtime instead of at parse time.
  *   - `BAR` — valid anywhere inside the class body, but a local or
- *     parameter of the same name shadows it silently.
+ *     parameter of the same name shadows it silently, also one of a
+ *     block that has ended.
+ *   - `_ExampleScript.BAR` — valid everywhere, but needs a line of its
+ *     own, `const _ExampleScript = preload("res://example.gd")`.
  *
  * So the class name is preferred; `self.` is the fallback for
  * anonymous classes in instance context, and the bare name the
- * fallback where `self` doesn't exist at all.
- *
- * Both fallbacks reach the member through the class body they sit in,
- * so neither can cross a class boundary: an anonymous script class's
- * member is unreachable from inside one of its inner classes. And the
- * bare form loses to a same-named local. Those two cases have no valid
- * GDScript spelling at all, so they are reported rather than guessed —
- * emitting either form would compile to something that silently reads
- * the wrong thing.
+ * fallback where `self` doesn't exist at all. The constant is for what
+ * is left (`self-constant.ts`): a shadowed name, an inner class that
+ * reaches a member of the anonymous script, and a static function that a
+ * child class replaces, which `self.f()` would call.
  *
  * Type positions (`s: MyClass.State` → `s: State`) are resolved by
  * `tsTypeNodeToGdType` and never reach this module.
@@ -37,13 +35,12 @@ import { isAnonymousClassName } from '../common/index.ts';
  * `prefix` carries the text to put in front of the member name —
  * `'MyClass.'`, `'self.'`, or `''` for the bare form. `fallthrough`
  * means this isn't an own-class reference and ordinary emission is
- * already correct. `unsupported` means no spelling works and the
- * caller must raise a diagnostic.
+ * already correct. `script` means only the constant for the script does.
  */
 export type OwnClassRef =
   | { kind: 'prefix'; text: string }
   | { kind: 'fallthrough' }
-  | { kind: 'unsupported'; reason: string };
+  | { kind: 'script' };
 
 const FALLTHROUGH: OwnClassRef = { kind: 'fallthrough' };
 
@@ -184,30 +181,6 @@ export function isShadowedByLocal(node: ts.Node, target: string): boolean {
 }
 
 /**
- * The bare-name form, guarded. It is the last spelling available when
- * the class emits no `class_name` and `self` doesn't exist — but a
- * same-named local captures it silently, and GDScript reports nothing,
- * so that case is surfaced instead of emitted.
- */
-function bareRef(
-  node: ts.Node,
-  memberName: string,
-  scriptClassName: string,
-): OwnClassRef {
-  if (!isShadowedByLocal(node, memberName)) return { kind: 'prefix', text: '' };
-  return {
-    kind: 'unsupported',
-    reason:
-      `\`${memberName}\` is a member of \`${scriptClassName}\` and also a ` +
-      'local or parameter in scope here. The class is anonymous (the ' +
-      '`_Name` convention emits no `class_name`) and a `static` member ' +
-      'has no `self`, so the only spelling left is the bare name — which ' +
-      'would silently resolve to the local. Rename the local, or rename ' +
-      'the class so it emits a `class_name`.',
-  };
-}
-
-/**
  * How to spell a member access on the enclosing class in GDScript.
  *
  * `this` in instance context is deliberately `fallthrough` rather than
@@ -226,7 +199,8 @@ export function resolveOwnClassRef(
     if (name !== null) return { kind: 'prefix', text: `${name}.` };
     // `getOwnClassName` only returns null for the anonymous script
     // class itself, so the member is in this very body — bare works.
-    return bareRef(objExpr, memberName, scriptClassName);
+    // A local of that name gets another one (`local-names.ts`).
+    return { kind: 'prefix', text: '' };
   }
   // Only the script class's own name. Any other identifier — including
   // an inner class naming itself — refers to a class that exists in
@@ -241,17 +215,8 @@ export function resolveOwnClassRef(
   // fallbacks resolve inside the class body they sit in, so they can't
   // reach out of an inner class into the script class.
   if (getEnclosingClass(objExpr)?.name?.text !== scriptClassName) {
-    return {
-      kind: 'unsupported',
-      reason:
-        `\`${scriptClassName}.${memberName}\` can't be reached from inside ` +
-        `an inner class. \`${scriptClassName}\` is anonymous (the \`_Name\` ` +
-        'convention emits no `class_name`), and in an inner class `self` is ' +
-        'the inner instance while the bare name is out of scope. Rename ' +
-        `\`${scriptClassName}\` so it emits a \`class_name\`, or move ` +
-        `\`${memberName}\` into the inner class.`,
-    };
+    return { kind: 'script' };
   }
   if (!isStaticContext(objExpr)) return { kind: 'prefix', text: 'self.' };
-  return bareRef(objExpr, memberName, scriptClassName);
+  return { kind: 'prefix', text: '' };
 }

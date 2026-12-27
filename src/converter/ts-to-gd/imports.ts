@@ -44,6 +44,7 @@ import {
   type TransformDiagnostic,
 } from '../common/index.ts';
 import { resolvedDeclarations } from '../common/gd-names.ts';
+import { importedDefault } from './module-default.ts';
 import { moduleDeclaration } from './modules.ts';
 
 /**
@@ -198,6 +199,7 @@ function isClassImport(
   checker: ts.TypeChecker,
 ): boolean {
   if (moduleDeclaration(checker, element.name)) return false;
+  if (importedDefault(checker, element.name)) return false;
   const declarations = resolvedDeclarations(checker, element.name);
   return (
     declarations.length === 0 ||

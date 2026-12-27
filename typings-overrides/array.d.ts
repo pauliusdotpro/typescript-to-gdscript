@@ -47,7 +47,9 @@ interface Array<T = unknown> {
   push_back(value: T): void;
   push_front(value: T): void;
   reduce<U>(method: (accum: U, value: T) => U, accum: U): U;
-  reduce(method: (accum: T, value: T) => T, accum?: T): T;
+  // Without a start, an empty array gives `null`.
+  reduce(method: (accum: T, value: T) => T): T | null;
+  reduce(method: (accum: T, value: T) => T, accum: T): T;
   rfind(what: T, from_?: int): int;
   rfind_custom(method: (value: T) => boolean, from_?: int): int;
   set(index: int, value: T): void;

@@ -32,15 +32,23 @@ import {
   madeType,
   runtimeType,
 } from './runtime-type.ts';
+import { typeConstant } from './fresh-names.ts';
+import { namesConversion } from './string-names.ts';
+import { goesOutConverted } from './json-cast.ts';
 import type { TransformerDelegate } from './transformer-types.ts';
 import { isDictionaryLiteral, withoutWrappers } from './typed-dictionary.ts';
-import { dictionaryPlace, placeType } from './value-type.ts';
+import { dictionaryPlace, siblingType } from './literal-place.ts';
+import { placeType } from './value-type.ts';
 
-/** `text`, the output for `node`, typed when the place it goes to needs it. */
+/**
+ * `text`, the output for `node`, typed when the place it goes to needs it.
+ * `isKept`: a variable holds it first, so the place can't type a literal.
+ */
 export function withCollectionType(
   t: TransformerDelegate,
   node: ts.Expression,
   text: string,
+  isKept = false,
 ): string {
   const isLiteral =
     ts.isArrayLiteralExpression(node) || isDictionaryLiteral(t, node);
@@ -54,15 +62,19 @@ export function withCollectionType(
     return text;
   }
   if (!t.ctx.registry) return text;
-  const type = isLiteral ? dictionaryPlace(t, node) : placeType(t, node);
+  const type = isLiteral
+    ? (dictionaryPlace(t, node) ?? siblingType(t, node))
+    : placeType(t, node);
   const wanted = type && collectionType(t, type);
   if (!wanted) return text;
+  const names = namesConversion(t, node, wanted);
+  if (names) return `Array(${text}, ${typeConstant(t, node, names)}, "", null)`;
   const place = gdPlaceOf(t, node);
   if (place.isEngine) return text;
   const isTypedPlace = isSameType(place.gdType, wanted);
 
   if (isLiteral) {
-    if (isTypedPlace && place.typesLiteral) return text;
+    if (isTypedPlace && place.typesLiteral && !isKept) return text;
   } else if (!ts.isCallExpression(node) || !isFreshCollection(t, node)) {
     if (isTypedPlace || place.isHandedOver) check(t, node, wanted);
     return text;
@@ -79,13 +91,28 @@ export function withCollectionType(
   return text;
 }
 
+/** The output for a literal that goes into a variable of its own first. */
+export function keptCollection(
+  t: TransformerDelegate,
+  expr: ts.Expression,
+  text: string,
+): string {
+  const node = withoutWrappers(expr);
+  // Any other place has typed it already.
+  const isUntyped = /^[[{(]/.test(text);
+  return isUntyped &&
+    (ts.isArrayLiteralExpression(node) || isDictionaryLiteral(t, node))
+    ? withCollectionType(t, node, text, true)
+    : text;
+}
+
 /** Report a value whose runtime type is certain, and isn't the wanted one. */
 function check(
   t: TransformerDelegate,
   node: ts.Expression,
   wanted: string,
 ): void {
-  if (isVouchedFor(node)) return;
+  if (isVouchedFor(node) || goesOutConverted(t, node)) return;
   const type = runtimeType(t, node, 'values');
   if (type === null || isSameType(type, wanted)) return;
   // An array of another type is Godot's to report, it knows classes better.
@@ -173,16 +200,17 @@ function typeArguments(
           v.name.replace(/^TYPE_|_/g, '').toLowerCase() ===
           gdName.toLowerCase(),
       )?.name;
-    return name ? `${name}, "", null` : null;
+    return name ? `${typeConstant(t, node, name)}, "", null` : null;
   }
   const { checker } = t.ctx;
   const type = checker.getNonNullableType(checker.getTypeFromTypeNode(node));
   if (type.flags & ts.TypeFlags.EnumLike || registry.isGlobalEnum(gdName)) {
-    return 'TYPE_INT, "", null';
+    return `${typeConstant(t, node, 'TYPE_INT')}, "", null`;
   }
   const base = engineBase(t, type);
   if (!base) return null;
-  if (base === gdName) return `TYPE_OBJECT, "${base}", null`;
+  if (base === gdName)
+    return `${typeConstant(t, node, 'TYPE_OBJECT')}, "${base}", null`;
   if (node.getSourceFile() !== t.ctx.sourceFile) {
     // Written in another file: only a `class_name` means the same here.
     const d = ts.getValueDeclaration(type.getSymbol());
@@ -194,7 +222,7 @@ function typeArguments(
       !gdName.startsWith('_');
     if (!isGlobal) return null;
   }
-  return `TYPE_OBJECT, "${base}", ${gdName}`;
+  return `${typeConstant(t, node, 'TYPE_OBJECT')}, "${base}", ${gdName}`;
 }
 
 /** The first engine class of `type` and its bases, by its Godot name. */

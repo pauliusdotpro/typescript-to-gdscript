@@ -1,5 +1,0 @@
-[
-  { "message": "Nullish coalescing (`??`) is not supported in GDScript", "severity": "error", "line": 7, "column": 13 },
-  { "message": "The `,` operator has no GDScript equivalent", "severity": "error", "line": 8, "column": 14 },
-  { "message": "An assignment used as a value has no GDScript equivalent", "severity": "error", "line": 9, "column": 15 }
-]

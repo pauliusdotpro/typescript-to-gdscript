@@ -1,6 +1,6 @@
 import * as ts from '../../typescript/index.ts';
 import { withTsProgram } from '../../parser/typescript/index.ts';
-import { resolveRegistry } from '../../config/index.ts';
+import { tryResolveRegistry } from '../../config/index.ts';
 import type { TransformResult } from '../common/index.ts';
 import { TsToGdTransformer } from './transformer.ts';
 import { buildDiagnosticsTypeInfo } from './diagnostics.ts';
@@ -101,14 +101,7 @@ function convertIn(
   }
 
   // Registry is optional — if unavailable, diagnostics fall back to primitive checks only.
-  let registry = options.registry;
-  if (!registry) {
-    try {
-      registry = resolveRegistry();
-    } catch {
-      /* registry unavailable */
-    }
-  }
+  const registry = options.registry ?? tryResolveRegistry();
   const diagInfo = buildDiagnosticsTypeInfo(registry);
 
   const checker = ts.getTypeChecker(program);

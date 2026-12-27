@@ -77,27 +77,31 @@ func _ready():
 
 The helpers are typed from Godot's own operator list, so the result has the right type (`Vector2` times `float` is a `Vector2`), and a pair Godot can't combine is an error in your editor. They work for every type with operators: `gd.ops.mul(this.transform, point)` transforms a point, and `gd.ops.add(a, b)` joins two arrays.
 
-An integer vector times an `int` stays an integer vector, and becomes a `Vector2` with a `float`. TypeScript sees both as `number`, so give the result a type when you multiply by a variable: `const size: Vector2i = gd.ops.mul(cell, count)`.
+An integer vector times an `int` stays an integer vector, and becomes a `Vector2` with a `float`. For a plain `number` it could be either, so give the result a type: `const size: Vector2i = gd.ops.mul(cell, count)`.
 
 `gd.ops.rem` is the `%` for vectors, such as `gd.ops.rem(Vector2i(7, 9), 4)`. For plain numbers, write `%` as usual.
 
 ## Comparing values
 
-Comparisons need no helper. `===` and `!==` become `==` and `!=`, which compare value types by their contents: `offset === Vector2.ZERO` checks whether `offset` is a zero vector. `gd.ops.eq` and the other comparison helpers give the same result.
+Comparisons need no helper. `===` and `!==` become `==` and `!=`, which compare value types by their contents: `offset === Vector2.ZERO` checks whether `offset` is a zero vector. `gd.ops.eq` and the other comparison helpers give the same result, also for arrays and dictionaries, where [`===` is an error](/typescript-to-gdscript/guide/caveats/#-on-arrays-and-dictionaries).
 
 ## `int` and `float`
 
-TypeScript has one number type. The typings add `int` and `float` as names for it, and your annotation decides the GDScript type: `hp: int` becomes `var hp: int`, `speed: float` becomes `var speed: float`. Plain `number` becomes `float`. `int(x)` and `float(x)` convert, as in GDScript.
+TypeScript has one number type. The typings add `int` and `float`, which any number fits, and your annotation decides the GDScript type: `hp: int` becomes `var hp: int`, `speed: float` becomes `var speed: float`. Plain `number` becomes `float`. `int(x)` and `float(x)` convert, as in GDScript.
 
-Because TypeScript can't tell `int` from `float`, it can't warn you about integer division. The `.gd` does what GDScript does:
+A division keeps its fraction, as in TypeScript, unless the result goes into an `int`:
 
 ```ts
 export class Loot extends Node {
   _ready() {
     let coins: int = 7;
-    let per_player = coins / 2;
-    let exact = coins / 2.0;
-    let also_exact = float(coins) / 2;
+    let share = coins / 2;
+    let per_player: int = coins / 2;
+    this.pay(int(coins / 2));
+  }
+
+  pay(amount: int) {
+    print(amount);
   }
 }
 ```
@@ -108,12 +112,17 @@ extends Node
 
 func _ready():
 	var coins: int = 7
-	var per_player = coins / 2
-	var exact: float = coins / 2.0
-	var also_exact = float(coins) / 2
+	var share = coins / 2.0
+	var per_player: int = coins / 2
+	self.pay(coins / 2)
+
+func pay(amount: int):
+	print(amount)
 ```
 
-`per_player` is `3`, not `3.5`: both sides are integers. Make one side a float to get `3.5`. For the remainder of floats use `fmod`, as GDScript's `%` fails on a float.
+`share` is `3.5` and `per_player` is `3`. The remainder works for both: `%` becomes `fmod` for floats.
+
+An `int` drops the fraction of what it is given. The converter warns where that may happen, as in `hp -= 12.5`; write `int(x)` or `roundi(x)` to say that it is meant.
 
 ## Math functions
 

@@ -216,7 +216,8 @@ declare interface Array<T = unknown> {
    * See also {@link map}, {@link filter}, {@link any}, and {@link all}.
    */
   reduce<U>(method: (accum: U, value: T) => U, accum: U): U;
-  reduce(method: (accum: T, value: T) => T, accum?: T): T;
+  reduce(method: (accum: T, value: T) => T): T | null;
+  reduce(method: (accum: T, value: T) => T, accum: T): T;
   /**
    * Removes the element from the array at the given index (`position`). If the index is out of bounds, this method fails. If the index is negative, `position` is considered relative to the end of the array.
    * If you need to return the removed element, use {@link pop_at}. To remove an element by value, use {@link erase} instead.

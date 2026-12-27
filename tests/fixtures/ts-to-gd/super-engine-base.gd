@@ -1,10 +1,8 @@
-# A `super()` goes out as written, whatever the base. Directly under an
-# engine class there is no parent `_init` for it to reach, and Godot
-# reports that when it parses the script — so the converter adds no rule
-# of its own (the Godot-validate runner expects exactly that error).
+# TypeScript wants this `super()`, and Godot refuses it: the engine class has
+# no `_init` to call. So it is left out, with its comment kept.
 class_name SuperEngineBase
 extends Node2D
 
 func _init():
-	super()
+	# nothing above
 	print("built")

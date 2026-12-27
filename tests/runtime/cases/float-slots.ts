@@ -154,7 +154,7 @@ export class $C extends FlBase { run(): unknown {
 eps = gd.getset({ value: 1e-3, get: (): float => { return this.eps; }, set: null });
 far = gd.getset({ value: 0x10, get: (): int => { return this.far; }, set: null });`,
     js: false,
-    expect: [1, 5],
+    expect: [1, 16 / 3],
   },
   fl_let_from_float_expr: {
     run: `
@@ -191,8 +191,6 @@ const e: Box<int> = { v: 5, l: [5] };
 return [b.v / 2, b.l[0] / 2, c.v / 2, c.l[0] / 2, d.a / 2, d.b / 2, e.v / 2];`,
     top: `
 type Box<T> = { v: T; l: T[] }; type FBox = Box<float>; interface Base<T> { a: T } interface Der extends Base<float> { b: int }`,
-    js: false,
-    expect: [0.5, 0.5, 1.5, 1.5, 2.5, 2, 2],
   },
   fl_partial: {
     run: `
@@ -201,8 +199,6 @@ const r: Readonly<W> = { f: 3, n: 3 };
 const q: Partial<Record<string, float>> = { a: 1 };
 return [p.f! / 2, r.f / 2, r.n / 2, q.a! / 2];`,
     top: `type W = { f: float; n: int };`,
-    js: false,
-    expect: [0.5, 1.5, 1, 0.5],
   },
   fl_index_sig: {
     run: `
@@ -286,11 +282,6 @@ return o.v / 2;`,
     run: `return [this.f(), this.f({ v: 3 }, [3, 3])];`,
     members: `
 f(o: { v: float } = { v: 1 }, t: [float, int] = [1, 1]): unknown { return [o.v / 2, t[0] / 2, t[1] / 2]; }`,
-    js: false,
-    expect: [
-      [0.5, 0.5, 0],
-      [1.5, 1.5, 1],
-    ],
   },
   fl_field_shape: {
     run: `
@@ -298,8 +289,6 @@ this.cfg.speed = 5;
 this.cfg.n = 5;
 return [this.cfg.speed / 2, this.cfg.n / 2];`,
     members: `cfg = { speed: 200.0, n: 3 };`,
-    js: false,
-    expect: [2.5, 2],
   },
   fl_let_chain: {
     run: `
@@ -386,15 +375,11 @@ return next / 2;`,
     run: `
 const n: int = 7;
 return [(n as float) / 2, (n as float) | 8];`,
-    js: false,
-    expect: [3, 15],
   },
   fl_reduce_counts_with_ints: {
     run: `
 const ids: int[] = [1, 2, 4];
 const all: float = ids.reduce((a, b) => a | b, 0);
 return [all / 2, ids.reduce((a, b) => a / 2 + b, 1)];`,
-    js: false,
-    expect: [3.5, 5],
   },
 };

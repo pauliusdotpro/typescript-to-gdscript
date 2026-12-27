@@ -38,6 +38,15 @@ export interface GdToTsContext {
   classMembers: Set<string>;
   /** Local variables in current scope (params + local vars) — these shadow classMembers */
   localVars: Set<string>;
+  /** The locals a lambda has under another name, see `lambda-copies.ts`. */
+  localCopies: Map<string, string>;
+  /** Every name made for such a copy. */
+  copyNames: Set<string>;
+  /**
+   * Lines to go in front of the statement being emitted. Null where an
+   * expression runs again without its statement, as the condition of a loop.
+   */
+  linesBefore: string[] | null;
   /** Tracked types of local variables (for gd.ops detection) */
   localVarTypes: Map<string, string>;
   /** Tracked types of class member variables (for gd.ops detection) */

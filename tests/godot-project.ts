@@ -80,8 +80,14 @@ export class GodotProject {
  */
 export function parseGodotJson(base64: string): unknown {
   const json = Buffer.from(base64, 'base64').toString('utf8');
-  // Godot escapes a vertical tab as `\v`, which JSON does not have.
+  // Godot escapes a vertical tab as `\v`, which JSON does not have, and leaves
+  // the other control characters as they are.
   return JSON.parse(
-    json.replace(/\\[\\v]/g, (m) => (m === '\\v' ? '\\u000b' : m)),
+    json
+      .replace(/\\[\\v]/g, (m) => (m === '\\v' ? '\\u000b' : m))
+      .replace(
+        /\p{Cc}/gu,
+        (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`,
+      ),
   );
 }

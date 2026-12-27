@@ -1,0 +1,419 @@
+diff -ru ../../typescript-to-gdscript/src/converter/ts-to-gd/access-rewrite.ts proto/src/converter/ts-to-gd/access-rewrite.ts
+--- ../../typescript-to-gdscript/src/converter/ts-to-gd/access-rewrite.ts	2026-12-23 21:57:37.040148100 +0200
++++ proto/src/converter/ts-to-gd/access-rewrite.ts	2026-12-25 09:31:26.082532500 +0200
+@@ -18,6 +18,7 @@
+ import * as ts from '../../typescript/index.ts';
+ import type { GodotClassRegistry } from '../../typings/godot-registry.ts';
+ import { effectiveNode } from './effective-parent.ts';
++import { isInAssignmentPattern } from './bindings.ts';
+ 
+ /**
+  * True when every non-nullish union constituent of `type` is a plain
+@@ -160,6 +161,7 @@
+   const current = effectiveNode(node);
+   const { parent } = current;
+   if (!parent) return false;
++  if (isInAssignmentPattern(current)) return true;
+ 
+   if (
+     ts.isBinaryExpression(parent) &&
+Only in proto/src/converter/ts-to-gd: bindings.ts
+diff -ru ../../typescript-to-gdscript/src/converter/ts-to-gd/callable-call.ts proto/src/converter/ts-to-gd/callable-call.ts
+--- ../../typescript-to-gdscript/src/converter/ts-to-gd/callable-call.ts	2026-12-23 21:57:37.043148600 +0200
++++ proto/src/converter/ts-to-gd/callable-call.ts	2026-12-25 09:32:41.680018200 +0200
+@@ -70,6 +70,7 @@
+   callee: ts.Expression,
+   d: ts.Declaration,
+ ): boolean {
++  if (ts.isMethodDeclaration(d) && ts.isObjectLiteralExpression(d.parent)) return true;
+   return (
+     ts.isMethodSignatureDeclaration(d) &&
+     !isAmbient(d) &&
+diff -ru ../../typescript-to-gdscript/src/converter/ts-to-gd/calls.ts proto/src/converter/ts-to-gd/calls.ts
+--- ../../typescript-to-gdscript/src/converter/ts-to-gd/calls.ts	2026-12-23 21:57:37.044149200 +0200
++++ proto/src/converter/ts-to-gd/calls.ts	2026-12-25 09:31:26.083533500 +0200
+@@ -1,5 +1,6 @@
+ import * as ts from '../../typescript/index.ts';
+ import { isUserDeclared, resolvedDeclarations } from '../common/gd-names.ts';
++import { emitSpreadCall } from './bindings.ts';
+ import { emitOwnField } from './accessor-field.ts';
+ import { isCallableMemberCall, isCallableValueCall } from './callable-call.ts';
+ import { emitDictionaryKey, takesDictionaryKey } from './dictionary-keys.ts';
+@@ -65,6 +66,9 @@
+     if (gdResult !== null) return gdResult;
+   }
+ 
++  const spreadCall = emitSpreadCall(t, node);
++  if (spreadCall) return spreadCall;
++
+   const keyed = takesDictionaryKey(t, node)
+     ? t.ctx.checker.getTypeAtLocation(node.expression.expression)
+     : undefined;
+diff -ru ../../typescript-to-gdscript/src/converter/ts-to-gd/class-members.ts proto/src/converter/ts-to-gd/class-members.ts
+--- ../../typescript-to-gdscript/src/converter/ts-to-gd/class-members.ts	2026-12-23 21:57:37.045149700 +0200
++++ proto/src/converter/ts-to-gd/class-members.ts	2026-12-25 09:31:26.082532500 +0200
+@@ -3,6 +3,7 @@
+  * Handles signals, enums, properties, accessor pairs, gd.getset(),
+  * inner classes, constructors, and methods.
+  */
++import { emitParameterPatterns } from './bindings.ts';
+ import * as ts from '../../typescript/index.ts';
+ import { nullableGdType, tsTypeNodeToGdType } from '../common/index.ts';
+ import { isRenamedAwayClassName } from '../common/gd-names.ts';
+@@ -370,6 +371,7 @@
+     }
+   }
+   if (node.body) {
++    emitParameterPatterns(t, node.parameters);
+     t.visitBlock(node.body);
+   } else {
+     t.emitter.writeLine('pass', pos.line, pos.col);
+@@ -436,6 +438,7 @@
+     t.addDiagnostic(node.asteriskToken, 'error', GENERATOR_ERROR);
+   }
+   if (node.body) {
++    emitParameterPatterns(t, node.parameters);
+     t.visitBlock(node.body);
+     emitFunctionEnd(t, node.body, writtenReturn(t, node), returnType);
+   } else {
+diff -ru ../../typescript-to-gdscript/src/converter/ts-to-gd/dictionary-keys.ts proto/src/converter/ts-to-gd/dictionary-keys.ts
+--- ../../typescript-to-gdscript/src/converter/ts-to-gd/dictionary-keys.ts	2026-12-23 21:57:37.048148900 +0200
++++ proto/src/converter/ts-to-gd/dictionary-keys.ts	2026-12-25 09:33:33.176956800 +0200
+@@ -231,6 +231,10 @@
+ 
+   if (engineValue !== null) {
+     if (!hasOwnProperties(target)) return;
++    if (process.env['DOT'] && !members(target).some((m) => m.getProperties().some((s) => {
++      const pt = checker.getTypeOfSymbolAtLocation(s, node);
++      return members(pt).length < (pt.isUnionType() ? pt.getTypes().length : 1) && ts.getDeclarations(s).some((d) => !isAmbient(d));
++    }))) return;
+     t.addDiagnostic(
+       node,
+       'type-error',
+diff -ru ../../typescript-to-gdscript/src/converter/ts-to-gd/expressions.ts proto/src/converter/ts-to-gd/expressions.ts
+--- ../../typescript-to-gdscript/src/converter/ts-to-gd/expressions.ts	2026-12-23 21:57:37.051148300 +0200
++++ proto/src/converter/ts-to-gd/expressions.ts	2026-12-25 09:31:26.082532500 +0200
+@@ -33,6 +33,7 @@
+   isDictionaryType,
+ } from './dictionary-keys.ts';
+ import { emitNumericLiteral } from './literals.ts';
++import { emitArraySpread, emitObjectSpread, emitSpreadCall, hasSpread } from './bindings.ts';
+ import {
+   atom,
+   Prec,
+@@ -85,7 +86,15 @@
+   if (ts.isIdentifier(node)) {
+     const text = node.text;
+     if (text === 'undefined') {
+-      t.addDiagnostic(node, 'error', '`undefined` is restricted; use `null`');
++      const p = node.parent;
++      if (ts.isCallExpression(p) || ts.isNewExpression(p)) {
++        t.addDiagnostic(node, 'error', 'An `undefined` argument: a default would apply in TypeScript');
++      } else if (ts.isBinaryExpression(p)) {
++        const other = t.ctx.checker.getTypeAtLocation(p.left === node ? p.right : p.left);
++        if ((other.isUnionType() ? other.getTypes() : [other]).some((x) => !!(x.flags & ts.TypeFlags.Null))) {
++          t.addDiagnostic(node, 'type-error', 'This may be `null` as well, which is the same value in GDScript');
++        }
++      }
+       return 'null';
+     }
+     if (text === 'null') return 'null';
+@@ -104,6 +113,11 @@
+   // GDScript, and TS `this` means the class itself there, so it
+   // resolves through the class name instead.
+   if (node.kind === ts.SyntaxKind.ThisKeyword) {
++    const owner = ts.findAncestor(node, (n): n is ts.Node => ts.isFunctionLike(n) && !ts.isArrowFunction(n));
++    if (owner && (ts.isFunctionExpression(owner) || ts.isObjectLiteralExpression(owner.parent))) {
++      t.addDiagnostic(node, 'error', '`this` is the object the function is called on here, which a GDScript lambda does not get: its `self` is the script');
++      return 'self';
++    }
+     if (!isStaticContext(node)) return 'self';
+     const ownName = getOwnClassName(node, t.currentClassName);
+     if (ownName === null) {
+@@ -186,6 +200,8 @@
+   // New expression -> ClassName.new()
+   if (ts.isNewExpression(node)) {
+     checkUndefinedArguments(t, node);
++    const spreadCall = emitSpreadCall(t, node);
++    if (spreadCall) return spreadCall;
+     const className = receiver(t.emitGdExpr(node.expression));
+     const args = node.arguments
+       ? joinList(
+@@ -221,12 +237,21 @@
+ 
+   // Array literal
+   if (ts.isArrayLiteralExpression(node)) {
++    if (hasSpread(node.elements)) return emitArraySpread(t, node.elements);
+     const elements = node.elements.map((e) => t.emitExpression(e));
+     return `[${joinList(t, node.elements, elements, node.end - 1)}]`;
+   }
+ 
+   // Object literal -> Dictionary
+   if (ts.isObjectLiteralExpression(node)) {
++    const entry = (p: ts.ObjectLiteralElementLike): string | null => {
++      if (ts.isPropertyAssignment(p)) return `${emitPropertyKey(t, p.name, node)}: ${t.emitExpression(p.initializer)}`;
++      if (ts.isShorthandPropertyAssignment(p)) return `"${(p.name as ts.Identifier).text}": ${t.emitExpression(p.name as ts.Identifier)}`;
++      if (ts.isMethodDeclaration(p)) return `${emitPropertyKey(t, p.name, node)}: ${emitLambda(t, p as any).text}`;
++      t.addDiagnostic(p, 'error', 'A dictionary has no accessors');
++      return null;
++    };
++    if (node.properties.some((p) => (p as ts.Node).kind === ts.SyntaxKind.SpreadAssignment)) return emitObjectSpread(t, node, entry);
+     const entries: string[] = [];
+     for (const p of node.properties) {
+       if (ts.isPropertyAssignment(p)) {
+@@ -237,6 +262,8 @@
+         const name = p.name as ts.Identifier;
+         const key = t.escapeGdString(name.text);
+         entries.push(`"${key}": ${t.emitExpression(name)}`);
++      } else if (ts.isMethodDeclaration(p)) {
++        entries.push(entry(p)!);
+       } else {
+         // Spread, method, accessor: dropping one ships a smaller Dictionary.
+         t.addDiagnostic(
+diff -ru ../../typescript-to-gdscript/src/converter/ts-to-gd/lambda.ts proto/src/converter/ts-to-gd/lambda.ts
+--- ../../typescript-to-gdscript/src/converter/ts-to-gd/lambda.ts	2026-12-23 21:57:37.057148400 +0200
++++ proto/src/converter/ts-to-gd/lambda.ts	2026-12-25 09:31:26.081531600 +0200
+@@ -4,6 +4,7 @@
+ import type { TransformerDelegate } from './transformer-types.ts';
+ import { opaque, type GdExpr } from './precedence.ts';
+ import { isVoidExpression } from './void-value.ts';
++import { emitParameterPatterns, hasPatterns } from './bindings.ts';
+ 
+ export const GENERATOR_ERROR =
+   'Generators are not supported in GDScript; return an array, or use a ' +
+@@ -48,9 +49,19 @@
+     lambda =
+       header +
+       t.emitter.reserveBlock(() => {
++        emitParameterPatterns(t, node.parameters);
+         t.visitBlock(body);
+         emitFunctionEnd(t, body, writtenReturn(t, node), returnType);
+       });
++  } else if (hasPatterns(node.parameters)) {
++    const body = node.body;
++    lambda =
++      header +
++      t.emitter.reserveBlock(() => {
++        emitParameterPatterns(t, node.parameters);
++        const pos = t.getLineAndCol(body);
++        t.emitter.writeLine(`${isVoidExpression(t, body) ? '' : 'return '}${t.emitExpression(body)}`, pos.line, pos.col);
++      });
+   } else if (isVoidExpression(t, node.body)) {
+     // The lambda ends with its one expression either way, and GDScript
+     // refuses to take the value of a call that returns nothing.
+diff -ru ../../typescript-to-gdscript/src/converter/ts-to-gd/local-names.ts proto/src/converter/ts-to-gd/local-names.ts
+--- ../../typescript-to-gdscript/src/converter/ts-to-gd/local-names.ts	2026-12-23 21:57:37.058148100 +0200
++++ proto/src/converter/ts-to-gd/local-names.ts	2026-12-25 09:31:26.082532500 +0200
+@@ -52,6 +52,14 @@
+   };
+ 
+   const declare = (d: ts.Node, name: ts.Node, scope: Scope, hides = false) => {
++    if (ts.isArrayBindingPattern(name) || ts.isObjectBindingPattern(name)) {
++      for (const e of name.elements as readonly any[]) {
++        if (!e.name) continue;
++        if (e.initializer) visit(e.initializer, scope);
++        declare(e, e.name, scope);
++      }
++      return;
++    }
+     if (!ts.isIdentifier(name)) return;
+     let text = name.text;
+     if (text === '_' || (!hides && scope.has(text))) {
+diff -ru ../../typescript-to-gdscript/src/converter/ts-to-gd/parameters.ts proto/src/converter/ts-to-gd/parameters.ts
+--- ../../typescript-to-gdscript/src/converter/ts-to-gd/parameters.ts	2026-12-23 21:57:37.063149300 +0200
++++ proto/src/converter/ts-to-gd/parameters.ts	2026-12-25 09:31:26.081531600 +0200
+@@ -84,11 +84,7 @@
+ ): string {
+   return params
+     .map((p, index) => {
+-      if (!ts.isIdentifier(p.name)) {
+-        t.addDiagnostic(p.name, 'error', DESTRUCTURING_ERROR);
+-        return `_arg${index}`;
+-      }
+-      const name = localName(t, p.name);
++      const name = ts.isIdentifier(p.name) ? localName(t, p.name) : `_arg${index}`;
+       const isRest = !!p.dotDotDotToken;
+ 
+       // Check for `undefined` in type annotations (type position, not value)
+diff -ru ../../typescript-to-gdscript/src/converter/ts-to-gd/property-access.ts proto/src/converter/ts-to-gd/property-access.ts
+--- ../../typescript-to-gdscript/src/converter/ts-to-gd/property-access.ts	2026-12-23 21:57:37.064148700 +0200
++++ proto/src/converter/ts-to-gd/property-access.ts	2026-12-25 09:33:33.175956000 +0200
+@@ -77,7 +77,10 @@
+     const isClassField =
+       ts.getDeclarations(symbol).some((d) => ts.isPropertyDeclaration(d)) ??
+       false;
+-    if (!isChainedAccess(node) && !isClassField && !isAssignmentTarget(node)) {
++    const required = !!process.env['DOT'] && !!symbol && !typeContainsUndefined(propType) &&
++      isPlainObjectType(objType, t.ctx.checker, t.ctx.registry) &&
++      ts.getDeclarations(symbol).some((d) => !ts.isIndexSignatureDeclaration(d) && !ts.isMappedTypeNode(d));
++    if (!required && !isChainedAccess(node) && !isClassField && !isAssignmentTarget(node)) {
+       return `${obj}.get("${prop}")`;
+     }
+   }
+diff -ru ../../typescript-to-gdscript/src/converter/ts-to-gd/statements.ts proto/src/converter/ts-to-gd/statements.ts
+--- ../../typescript-to-gdscript/src/converter/ts-to-gd/statements.ts	2026-12-23 21:57:37.066148800 +0200
++++ proto/src/converter/ts-to-gd/statements.ts	2026-12-25 09:31:26.081531600 +0200
+@@ -7,6 +7,8 @@
+ } from './inline-comments.ts';
+ import { emitDiscarded } from './assignment.ts';
+ import { isConstantDeclaration } from './constants.ts';
++import { emitDestructuring, emitPattern, temp } from './bindings.ts';
++import { isDictionaryType } from './dictionary-keys.ts';
+ import { isGdMatchCall, visitGdMatchStatement } from './gd-match.ts';
+ import { DESTRUCTURING_ERROR } from './parameters.ts';
+ import { localName } from './accessor-field.ts';
+@@ -17,6 +19,7 @@
+ import { isGdTypeName } from '../common/gd-names.ts';
+ import type { TransformerDelegate } from './transformer-types.ts';
+ import { isVoidExpression } from './void-value.ts';
++import { receiver } from './precedence.ts';
+ import { SWITCH_BREAK_ERROR, visitSwitchStatement } from './switch.ts';
+ import {
+   continueTarget,
+@@ -73,6 +76,15 @@
+     // An expression that emits nothing leaves no statement behind;
+     // `emitStatements` turns a body that ends up empty into `pass`, so
+     // there is nothing to hold the line open for.
++    const inner = withoutOuterWrappers(expr);
++    if (
++      ts.isBinaryExpression(inner) &&
++      inner.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
++      (ts.isArrayLiteralExpression(inner.left) || ts.isObjectLiteralExpression(inner.left))
++    ) {
++      emitDestructuring(t, inner.left, inner.right, false);
++      return;
++    }
+     const text = emitDiscarded(t, expr);
+     if (text !== '') t.emitter.writeLine(text, pos.line, pos.col);
+   }
+@@ -166,11 +178,20 @@
+   } else if (ts.isDebuggerStatement(node)) {
+     t.emitter.writeLine('breakpoint', pos.line, pos.col);
+   } else if (ts.isForInStatement(node)) {
+-    t.addDiagnostic(
+-      node,
+-      'error',
+-      '`for...in` is not supported; use `for...of` instead',
+-    );
++    const list = node.initializer;
++    const ok = isDictionaryType(t, t.ctx.checker.getTypeAtLocation(node.expression));
++    const isNumberKeyed = t.ctx.checker.getIndexInfoOfType(t.ctx.checker.getTypeAtLocation(node.expression), ts.IndexKind.Number);
++    if (!ok || isNumberKeyed) {
++      t.addDiagnostic(node, 'error', '`for...in` gives the keys as strings: only for a dictionary with string keys');
++    } else {
++      const declares = ts.isVariableDeclarationList(list);
++      const name = declares ? localName(t, list.declarations[0]!.name as ts.Identifier) : temp(t, 'key');
++      t.emitter.writeLine(`for ${name} in ${receiver(t.emitGdExpr(node.expression))}.keys():`, pos.line, pos.col);
++      t.emitter.indent();
++      if (!declares) t.emitter.writeLine(`${t.emitExpression(list as ts.Expression)} = ${name}`, pos.line, pos.col);
++      visitStatementBody(t, node.statement);
++      t.emitter.dedent();
++    }
+   } else {
+     t.addDiagnostic(
+       node,
+@@ -201,7 +222,9 @@
+       ts.isArrayBindingPattern(decl.name) ||
+       ts.isObjectBindingPattern(decl.name)
+     ) {
+-      t.addDiagnostic(decl, 'error', DESTRUCTURING_ERROR);
++      if (!decl.initializer) t.addDiagnostic(decl, 'error', DESTRUCTURING_ERROR);
++      else
++        emitDestructuring(t, decl.name, decl.initializer, true, decl.type ? t.ctx.checker.getTypeFromTypeNode(decl.type) : undefined);
+       continue;
+     }
+ 
+@@ -330,6 +353,29 @@
+   node: ts.ForOfStatement,
+ ): void {
+   const pos = t.getLineAndCol(node);
++  const init = node.initializer;
++  const isDeclared = ts.isVariableDeclarationList(init);
++  const pattern = isDeclared
++    ? ts.isIdentifier(init.declarations[0]!.name) ? null : init.declarations[0]!.name
++    : init;
++  if (pattern) {
++    const it = temp(t, 'each');
++    t.emitter.writeLine(`for ${it} in ${t.emitExpression(node.expression)}:`, pos.line, pos.col);
++    t.emitter.indent();
++    if (node.awaitModifier) t.emitter.writeLine(`${it} = await ${it}`, pos.line, pos.col);
++    if (!isDeclared && !ts.isArrayLiteralExpression(pattern) && !ts.isObjectLiteralExpression(pattern)) {
++      t.emitter.writeLine(`${t.emitExpression(pattern as ts.Expression)} = ${it}`, pos.line, pos.col);
++    } else {
++      const list = t.ctx.checker.getTypeAtLocation(node.expression);
++      const type = isDeclared
++        ? t.ctx.checker.getTypeAtLocation(pattern)
++        : t.ctx.checker.getIndexInfoOfType(list, ts.IndexKind.Number)!.valueType;
++      emitPattern(t, pattern, it, t.ctx.checker.getNonNullableType(type), isDeclared);
++    }
++    visitStatementBody(t, node.statement);
++    t.emitter.dedent();
++    return;
++  }
+   const varName = loopVariable(t, node.initializer);
+   const iterable = t.emitExpression(node.expression);
+   const type = loopVariableType(t, node);
+diff -ru ../../typescript-to-gdscript/src/converter/ts-to-gd/typed-collection.ts proto/src/converter/ts-to-gd/typed-collection.ts
+--- ../../typescript-to-gdscript/src/converter/ts-to-gd/typed-collection.ts	2026-12-23 21:57:37.069147800 +0200
++++ proto/src/converter/ts-to-gd/typed-collection.ts	2026-12-25 09:31:26.083533500 +0200
+@@ -62,7 +62,11 @@
+   const isTypedPlace = isSameType(place.gdType, wanted);
+ 
+   if (isLiteral) {
+-    if (isTypedPlace && place.typesLiteral) return text;
++    const spreads = (
++      ts.isArrayLiteralExpression(node) ? node.elements : ts.isObjectLiteralExpression(node) ? node.properties : []
++    ) as readonly ts.Node[];
++    const isSpread = spreads.some((e) => ts.isSpreadElement(e) || e.kind === ts.SyntaxKind.SpreadAssignment);
++    if (isTypedPlace && place.typesLiteral && !isSpread) return text;
+   } else if (!ts.isCallExpression(node) || !isFreshCollection(t, node)) {
+     if (isTypedPlace || place.isHandedOver) check(t, node, wanted);
+     return text;
+diff -ru ../../typescript-to-gdscript/src/converter/ts-to-gd/value-type.ts proto/src/converter/ts-to-gd/value-type.ts
+--- ../../typescript-to-gdscript/src/converter/ts-to-gd/value-type.ts	2026-12-23 21:57:37.070149300 +0200
++++ proto/src/converter/ts-to-gd/value-type.ts	2026-12-25 09:34:33.432551700 +0200
+@@ -156,10 +156,26 @@
+   return d ? guarded(d, () => typeOfDeclaration(t, d)) : null;
+ }
+ 
++/** The written type of one name of a destructuring pattern. */
++function typeOfBinding(t: TransformerDelegate, e: ts.BindingElement): Written | null {
++  const pattern = e.parent as ts.BindingPattern;
++  const owner = pattern.parent as ts.Declaration;
++  const from = ts.isBindingElement(owner)
++    ? typeOfBinding(t, owner)
++    : guarded(owner, () => typeOfDeclaration(t, owner));
++  if (!from || e.dotDotDotToken) return null;
++  if (ts.isArrayBindingPattern(pattern)) {
++    return elementOf(t, from, (pattern.elements as readonly ts.Node[]).indexOf(e));
++  }
++  const name = e.propertyName ?? e.name;
++  return ts.isIdentifier(name!) || ts.isStringLiteral(name!) ? memberOf(t, from, name!.text) : null;
++}
++
+ function typeOfDeclaration(
+   t: TransformerDelegate,
+   d: ts.Declaration,
+ ): Written | null {
++  if (ts.isBindingElement(d)) return typeOfBinding(t, d);
+   if (ts.isShorthandPropertyAssignment(d)) {
+     return typeOfExpression(t, d.name as ts.Identifier);
+   }
+@@ -264,6 +280,7 @@
+   t: TransformerDelegate,
+   { value, parent }: Destination,
+ ): Written | null {
++  if (ts.isBindingElement(parent) && parent.initializer === value) return typeOfBinding(t, parent);
+   if (
+     (ts.isVariableDeclaration(parent) ||
+       ts.isPropertyDeclaration(parent) ||
+--- ../../typescript-to-gdscript/typings/classes/String.d.ts	2026-12-23 17:07:58.796088900 +0200
++++ proto/typings/classes/String.d.ts	2026-12-25 09:32:16.535164300 +0200
+@@ -3,6 +3,7 @@
+ 
+ /** A built-in type for strings. */
+ declare interface String {
++  [Symbol.iterator](): IterableIterator<string>;
+   /** Returns `true` if the string begins with the given `text`. See also {@link ends_with}. */
+   begins_with(text: string): boolean;
+   /** Returns an array containing the bigrams (pairs of consecutive characters) of this string. */

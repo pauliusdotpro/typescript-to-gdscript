@@ -59,7 +59,7 @@ const doubled: int[] = this.scores.map((s) => s * 2);
 
 So write the type when you store such an array in a variable: with `const doubled = this.scores.map(...)`, the array is untyped in GDScript, and tstogd reports a type error where you pass `doubled` to a function that takes `int[]`: Godot would stop the script there.
 
-Methods that may find no element (`pop_back()`, `pop_front()`, `front()`, `back()`, `pick_random()`, `get()`) return `T | null`: on an empty array Godot gives `null`. Indexing with `items[0]` stays `T`, since out of range it stops the script instead. As in GDScript, `items[-1]` is the last element.
+Methods that may find no element (`pop_back()`, `pop_front()`, `front()`, `back()`, `pick_random()`, `get()`, and `reduce()` without a start value) return `T | null`: on an empty array Godot gives `null`. Indexing with `items[0]` stays `T`, since out of range it stops the script instead. As in GDScript, `items[-1]` is the last element.
 
 ## Loops and `range`
 
@@ -140,7 +140,40 @@ export class Shop extends Node {
 }
 ```
 
-Without the annotation on `next`, the converter reports the last line. To fill a typed dictionary from data without types, such as parsed JSON, use `this.prices.assign(data)`.
+Without the annotation on `next`, the converter reports the last line. To fill a typed dictionary from data without types, use `this.prices.assign(data)`.
+
+## Data from JSON
+
+Cast parsed JSON to the type it has:
+
+```ts
+type Save = { level: int; items: int[] };
+
+export class SaveFile extends RefCounted {
+  load(text: string): Save {
+    return JSON.parse_string(text) as Save;
+  }
+}
+```
+
+```gdscript
+class_name SaveFile
+extends RefCounted
+
+func load(text: String):
+	return _json_save(JSON.parse_string(text))
+
+# Parsed JSON as `Save`: JSON has only floats, and no typed arrays.
+static func _json_save(data):
+	if data is Dictionary:
+		if data.get("level") is float:
+			data["level"] = int(data["level"])
+		if data.get("items") is Array:
+			data["items"] = Array(data["items"], TYPE_INT, "", null)
+	return data
+```
+
+Godot's parser gives a float for every number, so without the cast `level` would be `3.0`, and `items.has(1)` would find nothing. The function gives the values the types that you wrote. It doesn't check them: a missing key is still missing.
 
 ## Keys that aren't strings
 

@@ -44,8 +44,10 @@ export class Enemy extends CharacterBody2D {
     switch (this.state) {
       case Enemy.State.PATROL:
         this.patrol();
+        break;
       case Enemy.State.CHASE:
         this.chase();
+        break;
       case Enemy.State.ATTACK:
         this.velocity = Vector2.ZERO;
         this.try_attack();

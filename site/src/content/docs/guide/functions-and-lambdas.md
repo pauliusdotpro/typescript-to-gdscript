@@ -85,7 +85,43 @@ func run_twice(action: Callable):
 
 TypeScript checks the arguments of each call against the function type. Inside an arrow function, `this` is the object the method runs on, and goes out as `self`.
 
-> **Note:** A lambda gets a copy of the local variables it uses, as in GDScript. `let count = 0; let add = () => { count += 1; };` looks fine to TypeScript, but after `add()` the outer `count` is still `0` in Godot. Keep shared state in a field (`this.count`) or inside an array or dictionary.
+## Variables shared with an arrow function
+
+An arrow function shares the variables around it. A GDScript lambda has copies of them, so a variable that changes after the lambda is made, or inside it, goes out as an array with one element:
+
+```ts
+export class Coins extends Node {
+  collected = gd.signal<[value: int]>();
+
+  count_coins(): int {
+    let total: int = 0;
+    this.collected.connect((value) => {
+      total += value;
+    });
+    this.collected.emit(5);
+    return total;
+  }
+}
+```
+
+```gdscript
+class_name Coins
+extends Node
+
+signal collected(value: int)
+
+func count_coins() -> int:
+	var total: Array[int] = [0]
+	self.collected.connect(func(value):
+		total[0] += value
+		)
+	self.collected.emit(5)
+	return total[0]
+```
+
+Variables that no lambda needs to share stay as they are. An arrow function may also call itself, `const fact = (n: int): int => n < 2 ? 1 : n * fact(n - 1)`: in the `.gd` it gets itself as an argument.
+
+> **Note:** In a class that extends `RefCounted` or `Resource`, a field such as `on_hit = () => this.hp` keeps its own object alive, so Godot never frees it. The converter warns about it. Write a method instead.
 
 ## Passing a method
 
@@ -134,7 +170,7 @@ this.timer_changed.connect(this.refresh.unbind(1));
 
 ## `map`, `filter` and friends
 
-Godot's array methods that take a function, such as `map`, `filter`, `any` and `sort_custom`, take an arrow function, which becomes a lambda; see [Arrays and dictionaries](/typescript-to-gdscript/guide/arrays-and-dictionaries/#arrays).
+Godot's array methods that take a function, such as `map`, `filter`, `any` and `sort_custom`, take an arrow function, which becomes a lambda; see [Arrays and dictionaries](/typescript-to-gdscript/guide/arrays-and-dictionaries/#arrays). They pass the element only, without an index. A function that adds to or removes from the array it is called for is an error, as Godot can crash then: use a loop over `list.duplicate()`.
 
 ## Details
 

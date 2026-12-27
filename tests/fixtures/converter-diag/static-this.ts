@@ -26,4 +26,6 @@ export namespace StaticThis {
     }
   }
 }
-export class StaticThis extends RefCounted {}
+export class StaticThis extends RefCounted {
+  made = StaticThis.B.make();
+}

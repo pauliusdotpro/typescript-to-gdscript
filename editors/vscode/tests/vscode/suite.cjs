@@ -34,7 +34,7 @@ exports.run = async () => {
   const document = await vscode.workspace.openTextDocument(uri('src/foo.ts'));
   const editor = await vscode.window.showTextDocument(document);
   await shown('src/foo.ts', 'converter errors', (all) =>
-    has(all, 'Nullish coalescing'),
+    has(all, 'always true'),
   );
   console.log(`first errors after ${Date.now() - start} ms`);
   await shown('src/foo.ts', "TypeScript's errors, without the noise", (all) => {
@@ -61,11 +61,7 @@ exports.run = async () => {
 
   const line = document.lineAt(6).range;
   await editor.edit((edit) => edit.replace(line, '  other = 1;'));
-  await shown(
-    'src/foo.ts',
-    'unsaved text',
-    (all) => !has(all, 'Nullish coalescing'),
-  );
+  await shown('src/foo.ts', 'unsaved text', (all) => !has(all, 'always true'));
   if (process.env.GODOT_PATH) {
     await shown('src/foo.ts', 'Godot errors', (all) =>
       all.some((d) => /^tstogd .*no_such_method/.test(d)),
@@ -73,12 +69,13 @@ exports.run = async () => {
   }
 
   await editor.edit((edit) =>
-    edit.replace(document.lineAt(6).range, '  other = this.wrong ?? 2;'),
+    edit.replace(
+      document.lineAt(6).range,
+      '  other = this.get_children() ? 2 : 0;',
+    ),
   );
   await vscode.commands.executeCommand('tstogd.restart');
-  await shown('src/foo.ts', 'a restart', (all) =>
-    has(all, 'Nullish coalescing'),
-  );
+  await shown('src/foo.ts', 'a restart', (all) => has(all, 'always true'));
   await vscode.workspace
     .getConfiguration('tstogd')
     .update('godotErrors', 'off', vscode.ConfigurationTarget.Global);
@@ -86,7 +83,7 @@ exports.run = async () => {
     'src/foo.ts',
     'Godot turned off in the settings',
     (all) =>
-      has(all, 'Nullish coalescing') &&
+      has(all, 'always true') &&
       !all.some((d) => /^tstogd .*no_such_method/.test(d)),
   );
   await vscode.commands.executeCommand(

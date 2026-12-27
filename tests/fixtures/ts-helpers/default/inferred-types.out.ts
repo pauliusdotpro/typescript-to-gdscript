@@ -38,7 +38,7 @@ export class TestInferredTypes extends Node2D {
     let loose: any = null;
     let scaled = loose * 0.5;
     print(scaled);
-    let bigger = max(whole, 3);
+    let bigger: int = max(whole, 3);
     print(whole, mixed, chained, called, shifted, half, ratio, place, label);
     print(shown, parent, made, node, values, bigger, this.settings, step);
   }

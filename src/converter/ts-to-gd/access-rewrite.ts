@@ -17,7 +17,12 @@
 
 import * as ts from '../../typescript/index.ts';
 import type { GodotClassRegistry } from '../../typings/godot-registry.ts';
+import { isAmbient } from '../common/gd-names.ts';
+import { isArrayLikeType } from './diagnostics.ts';
 import { effectiveNode } from './effective-parent.ts';
+import { mayBeMissing } from './missing-element.ts';
+import { typeContainsUndefined } from './parameters.ts';
+import type { TransformerDelegate } from './transformer-types.ts';
 
 /**
  * True when every non-nullish union constituent of `type` is a plain
@@ -78,10 +83,10 @@ function isPlainObjectConstituent(
 
   // Check both the alias name and the target symbol name, so a type
   // alias can't smuggle an excluded type past the name checks.
-  const names = [type.getAliasSymbol()?.name, type.getSymbol()?.name].filter(
-    (n): n is string => !!n,
-  );
-  for (const name of names) {
+  const symbols = [type.getAliasSymbol(), type.getSymbol()].filter((s) => !!s);
+  const names = symbols.map((s) => s.name);
+  for (const symbol of symbols) {
+    const { name } = symbol;
     // A type NAMED `Dictionary` keeps its existing (optionality-based)
     // semantics. The typings' own `Dictionary` never arrives under that name:
     // it resolves to `UntypedDictionary` (an interface, rewritten like any
@@ -92,8 +97,10 @@ function isPlainObjectConstituent(
     // Godot engine types are NOT plain objects even though our typings
     // declare many of them as interfaces (value types like Vector2 have
     // no `.get()` at runtime).
+    // A type of the user's own may have the name of one.
     if (
       registry &&
+      ts.getDeclarations(symbol).every(isAmbient) &&
       (registry.hasClass(name) ||
         registry.isConstructor(name) ||
         registry.isGlobalEnum(name))
@@ -130,6 +137,36 @@ function isPlainObjectConstituent(
 }
 
 /**
+ * True for a member of an `any` that may be missing, as the operator around it
+ * says: `data.hp ?? 1`, `data['hp'] ??= 1`, `data.next?.hp`. `get` works on
+ * dictionaries, arrays and objects.
+ */
+export function isLookedFor(node: ts.Expression, objType: ts.Type): boolean {
+  if (!(objType.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown))) {
+    return false;
+  }
+  const current = effectiveNode(node);
+  const { parent } = current;
+  if (ts.isBinaryExpression(parent) && parent.left === current) {
+    return LOOKS_FIRST.has(parent.operatorToken.kind);
+  }
+  return (
+    (ts.isPropertyAccessExpression(parent) ||
+      ts.isElementAccessExpression(parent) ||
+      ts.isCallExpression(parent)) &&
+    parent.expression === current &&
+    !!parent.questionDotToken
+  );
+}
+
+const LOOKS_FIRST = new Set<ts.SyntaxKind>([
+  ts.SyntaxKind.QuestionQuestionToken,
+  ts.SyntaxKind.QuestionQuestionEqualsToken,
+  ts.SyntaxKind.BarBarEqualsToken,
+  ts.SyntaxKind.AmpersandAmpersandEqualsToken,
+]);
+
+/**
  * True when `node` is followed by a `.`, a `[` or a call, so that it is a step
  * on the way to something else: `obj.prop.x`, `(obj['prop']!).x = 1`,
  * `(obj.prop as Vector2).y`. Such a step stays `obj.prop`: `get` hands out a
@@ -143,8 +180,23 @@ export function isChainedAccess(node: ts.Expression): boolean {
     (ts.isCallExpression(parent) ||
       ts.isPropertyAccessExpression(parent) ||
       ts.isElementAccessExpression(parent)) &&
-    parent.expression === current
+    parent.expression === current &&
+    // `a.b?.c` looks at `a.b` first, which may be missing.
+    !parent.questionDotToken
   );
+}
+
+let readTarget: ts.Node | null = null;
+
+/** Emit the target of an assignment as the value it has before. */
+export function asRead<T>(target: ts.Expression, emit: () => T): T {
+  const before = readTarget;
+  readTarget = target;
+  try {
+    return emit();
+  } finally {
+    readTarget = before;
+  }
 }
 
 /**
@@ -157,6 +209,7 @@ export function isChainedAccess(node: ts.Expression): boolean {
  * and Object.
  */
 export function isAssignmentTarget(node: ts.Expression): boolean {
+  if (node === readTarget) return false;
   const current = effectiveNode(node);
   const { parent } = current;
   if (!parent) return false;
@@ -178,4 +231,39 @@ export function isAssignmentTarget(node: ts.Expression): boolean {
     return true;
   }
   return false;
+}
+
+/**
+ * True for an `a[b]` that goes out as `a.get(b)`: a read on its own, when the
+ * object is a plain TS object (a Dictionary in GD), or when the element type
+ * includes `undefined` (legacy fallback for other object kinds).
+ */
+export function isReadWithGet(
+  t: TransformerDelegate,
+  node: ts.ElementAccessExpression,
+): boolean {
+  const { checker, registry } = t.ctx;
+  const type = checker.getTypeAtLocation(node.expression);
+  return (
+    (isPlainObjectType(type, checker, registry) ||
+      isLookedFor(node, type) ||
+      (typeContainsUndefined(checker.getTypeAtLocation(node)) &&
+        !isElementOfChain(t, node))) &&
+    !mayBeMissing(t, node) &&
+    !isChainedAccess(node) &&
+    !isAssignmentTarget(node)
+  );
+}
+
+/** `list?.[0]`, whose `undefined` stands for the missing list. */
+function isElementOfChain(
+  t: TransformerDelegate,
+  node: ts.ElementAccessExpression,
+): boolean {
+  const { checker } = t.ctx;
+  const type = checker.getTypeAtLocation(node.expression);
+  return (
+    !!(node.flags & ts.NodeFlags.OptionalChain) &&
+    isArrayLikeType(checker.getNonNullableType(type), checker)
+  );
 }

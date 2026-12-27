@@ -1,29 +1,18 @@
 /**
- * Script-class body emission for TS→GD conversion.
+ * Class body emission for TS→GD conversion, of the script class and of inner
+ * classes.
  *
- * `emitClassHeader` writes `class_name Foo` / `extends Base` / the
- * `const X = preload(...)` lines for imports, then flags any class
- * field/method whose name collides with an imported local or a
- * file-scope lift. Returns the resolved class name so the caller can
- * update `currentClassName` without a callback round-trip.
- *
- * `emitClassMembers` walks the class's body and emits signals,
- * enums, properties, methods, the constructor, accessor pairs, and
- * inline inner classes in declaration order — with the blank-line
- * policy that matches idiomatic GDScript (functions surrounded by
- * blanks, plain properties pack tight). Used for BOTH the script
- * class body AND inner-class bodies (via `opts.passIfEmpty`).
- *
- * Both functions operate on a `TransformerDelegate` plus explicit
- * context values (import map, lifted names, import consts) rather
- * than reaching into private transformer state — keeps the
- * dependency surface visible.
+ * `emitClassMembers` emits signals, enums, properties, methods, the
+ * constructor, accessor pairs, and inline inner classes in declaration order —
+ * with the blank-line policy that matches idiomatic GDScript (functions
+ * surrounded by blanks, plain properties pack tight).
  */
 
 import * as ts from '../../typescript/index.ts';
-import { gdHeritageText, renamedAwayBaseError } from '../common/gd-names.ts';
-import { isAnonymousClassName } from '../common/index.ts';
-import type { ImportEntry } from './imports.ts';
+import { hasDeclareModifier } from '../common/gd-names.ts';
+import { heritageOf } from './class-chain.ts';
+import { emitEndOfClass } from './default-lambdas.ts';
+import { emitMergedFields } from './merged-interface.ts';
 import type { TransformerDelegate } from './transformer-types.ts';
 import {
   isSignalProperty,
@@ -32,174 +21,19 @@ import {
   visitEnumDeclaration,
   visitPropertyDeclaration,
   visitAccessorPair,
-  visitConstructor,
   visitMethodDeclaration,
 } from './class-members.ts';
-import { emitAnnotations } from './annotations.ts';
+import {
+  emitGeneratedConstructor,
+  needsConstructor,
+  visitConstructor,
+} from './constructor.ts';
+import { reportEarlyFields } from './early-fields.ts';
 import {
   emitDeclarationComments,
   emitTrailingComments,
 } from './member-comments.ts';
 import { isStaticMember } from './own-class-ref.ts';
-
-/**
- * Context values `emitClassHeader` needs from the transformer.
- * Passed explicitly instead of reaching into private fields so the
- * dependency surface is visible at the call site.
- */
-export interface ClassHeaderCtx {
-  importMap: Map<string, ImportEntry>;
-  liftedNames: Set<string>;
-  importConsts: string[];
-}
-
-// ---- Class Header (extends + class_name + import consts) ----
-//
-// Emitted once, at the top of the GD output, regardless of where the
-// class declaration sits in the TS source. Returns the resolved
-// class name so the caller can update `_currentClassName` — used by
-// downstream type lookups (e.g. `Foo.X` qualifier resolution).
-
-export function emitClassHeader(
-  node: ts.ClassDeclaration,
-  t: TransformerDelegate,
-  ctx: ClassHeaderCtx,
-): string {
-  const pos = t.getLineAndCol(node);
-
-  // Class-level decorators (e.g. `@tool`, `@icon("res://x.svg")`) emit
-  // as GDScript class-level annotations BEFORE `extends` / `class_name`.
-  // Mirror of the GD→TS direction, where root-level annotations above
-  // the header are pulled into TS class-decorator position.
-  emitAnnotations([node], t);
-
-  // abstract class -> @abstract annotation before extends/class_name
-  const isAbstract = node.modifiers?.some(
-    (m) => m.kind === ts.SyntaxKind.AbstractKeyword,
-  );
-  if (isAbstract) {
-    t.emitter.writeLine('@abstract', pos.line, pos.col);
-  }
-
-  // `class_name` comes BEFORE `extends`, the order Godot's own
-  // GDScript style guide prescribes (`@tool`/`@icon` → `class_name` →
-  // `extends` → doc comment). Godot accepts either order.
-  //
-  // class_name emission rules under the naming convention:
-  //   - `_FilenameInUpperCamel`  → anonymous; do NOT emit `class_name`
-  //   - everything else          → emit `class_name <name>` verbatim
-  //
-  // `G_` is the one-way escape applied during GD→TS conversion as a
-  // fallback for the rare GD `class_name _Foo` that would otherwise
-  // collide with the anonymous-class convention on the TS side. It
-  // is NOT undone on TS→GD — once the user has `G_Foo` in their TS
-  // source, that becomes the canonical name everywhere (the emitted
-  // GD has `class_name G_Foo`). Treating it as a normal identifier
-  // keeps the round-trip predictable: whatever TS shows is what the
-  // user reads in the .gd file too.
-  const className = node.name?.getText() ?? '';
-  if (className && !isAnonymousClassName(className)) {
-    t.emitter.writeLine(`class_name ${className}`, pos.line, pos.col);
-  }
-
-  // extends — rewritten to `extends "res://…"` when the base type
-  // resolves to an imported anonymous class (which has no
-  // `class_name`, so a string-literal path is the only valid form).
-  // For non-anonymous and same-file extends, emit the bare identifier.
-  //
-  // When no `extends` clause is present, GDScript silently defaults to
-  // `RefCounted`. That works but is implicit — flag as a `type-error`
-  // so editors/lint surface a nudge toward explicit declaration
-  // without blocking GD output.
-  let hasExtends = false;
-  if (node.heritageClauses) {
-    for (const clause of node.heritageClauses) {
-      if (
-        clause.token === ts.SyntaxKind.ExtendsKeyword &&
-        clause.types.length > 0
-      ) {
-        hasExtends = true;
-        const baseType = clause.types[0]!;
-        const expr = ts.getHeritageBase(baseType) as ts.Expression;
-        // `extends preload("res://some.gd")` → `extends "res://some.gd"`.
-        // GDScript supports a string-literal extends form for extending
-        // a script by file path (used for anonymous scripts that don't
-        // declare `class_name`). The TS-side mirror is `preload(...)`.
-        let extendsClause: string;
-        if (
-          ts.isCallExpression(expr) &&
-          ts.isIdentifier(expr.expression) &&
-          expr.expression.text === 'preload' &&
-          expr.arguments.length >= 1 &&
-          ts.isStringLiteralLikeNode(expr.arguments[0]!)
-        ) {
-          const path = (expr.arguments[0] as ts.StringLiteralLikeNode).text;
-          extendsClause = `extends "${path}"`;
-        } else {
-          const renamedAway = renamedAwayBaseError(t.ctx.checker, expr);
-          if (renamedAway) t.addDiagnostic(expr, 'error', renamedAway);
-          const baseText = gdHeritageText(t.ctx.checker, expr);
-          const importedAnon = ctx.importMap.get(baseText);
-          extendsClause =
-            importedAnon && importedAnon.isAnonymous
-              ? `extends "${importedAnon.resPath}"`
-              : `extends ${baseText}`;
-        }
-        t.emitter.writeLine(extendsClause, pos.line, pos.col);
-      }
-    }
-  }
-  if (!hasExtends) {
-    t.addDiagnostic(
-      node.name ?? node,
-      'type-error',
-      'Class has no `extends` clause. GDScript defaults to `RefCounted` — ' +
-        'declare `extends RefCounted` explicitly.',
-    );
-  }
-
-  // `const X = preload("res://…")` lines for renamed and anonymous
-  // imports. Emitted between `class_name`/`extends` and the class
-  // body — the conventional spot for top-level `const` in GDScript.
-  if (ctx.importConsts.length > 0) {
-    t.emitter.writeEmptyLine();
-    for (const line of ctx.importConsts) {
-      t.emitter.writeLine(line, pos.line, pos.col);
-    }
-  }
-
-  // Hard-error any class field/method whose name collides with
-  // either an imported local (renamed/anonymous class import) OR a
-  // file-scope lift (`const`/`enum`/`class`/namespace export). All
-  // of these become same-scope members in the emitted GD class, so
-  // a name clash there isn't recoverable. Anchor the diagnostic at
-  // the offending field's source location so the IDE highlight is
-  // accurate.
-  for (const member of node.members) {
-    if (
-      (ts.isPropertyDeclaration(member) || ts.isMethodDeclaration(member)) &&
-      member.name &&
-      ts.isIdentifier(member.name)
-    ) {
-      const name = member.name.text;
-      if (ctx.importMap.has(name)) {
-        t.addDiagnostic(
-          member.name,
-          'error',
-          `Field/method name "${name}" conflicts with an imported class of the same name. Rename the field or the import alias.`,
-        );
-      } else if (ctx.liftedNames.has(name)) {
-        t.addDiagnostic(
-          member.name,
-          'error',
-          `Field/method name "${name}" conflicts with a file-scope declaration of that name. What the namespace of the class exports becomes a member of the same script. Rename one of them.`,
-        );
-      }
-    }
-  }
-
-  return className;
-}
 
 // ---- Class Members (signals, enums, properties, methods, ...) ----
 //
@@ -218,14 +52,6 @@ export interface EmitClassMembersOpts {
    * Default: `true`.
    */
   leadingBlank?: boolean;
-
-  /**
-   * Emit `pass` when the class body is empty. Required for inner
-   * classes (GDScript syntax error otherwise). Script classes can
-   * be empty — nothing follows `extends`/`class_name`, so no `pass`
-   * is needed. Default: `false`.
-   */
-  passIfEmpty?: boolean;
 
   /**
    * When emitting additional lifted members BEFORE the regular
@@ -261,16 +87,38 @@ function isOverloadSignature(
   );
 }
 
+/** `declare x: T` for a field that no parent has. */
+function reportDeclaredOnly(
+  t: TransformerDelegate,
+  cls: ts.ClassDeclaration,
+  member: ts.ClassElement,
+): void {
+  const heritage = heritageOf(cls);
+  const name = ts.getNameOfDeclaration(member)?.getText();
+  if (!name) return;
+  if (heritage) {
+    const base = t.ctx.checker.getTypeAtLocation(heritage);
+    if (base.getProperty(name)) return;
+  }
+  t.addDiagnostic(
+    member,
+    'error',
+    `\`declare\` only gives a field of a parent another type, and no parent of ` +
+      `this class has \`${name}\`. Leave \`declare\` out.`,
+  );
+}
+
 export function emitClassMembers(
   node: ts.ClassDeclaration,
   t: TransformerDelegate,
   opts?: EmitClassMembersOpts,
 ): void {
   const leadingBlank = opts?.leadingBlank ?? true;
-  const passIfEmpty = opts?.passIfEmpty ?? false;
   const hasPriorContent = opts?.hasPriorContent ?? false;
 
   if (leadingBlank) t.emitter.writeEmptyLine();
+  emitMergedFields(t, node);
+  reportEarlyFields(t, node);
 
   // Emit members preserving declaration order.
   // All members (signals, enums, properties, methods, inner classes, constructor)
@@ -290,6 +138,8 @@ export function emitClassMembers(
         overloads: readonly ts.Node[];
       }
     | { kind: 'innerClass'; node: ts.PropertyDeclaration }
+    /** For fields that are set after the parent's constructor. */
+    | { kind: 'generated'; node: ts.ClassLikeDeclaration }
     | {
         kind: 'accessor';
         name: string;
@@ -304,6 +154,11 @@ export function emitClassMembers(
   let overloads: ts.Node[] = [];
 
   for (const member of node.members) {
+    // `declare x: T` only tells TypeScript a type.
+    if (hasDeclareModifier(member)) {
+      reportDeclaredOnly(t, node, member);
+      continue;
+    }
     if (isOverloadSignature(member, node)) {
       overloads.push(member);
       continue;
@@ -382,11 +237,21 @@ export function emitClassMembers(
     }
   }
 
+  if (needsConstructor(t, node)) {
+    // Behind the fields, in front of the functions.
+    const last = orderedMembers
+      .map(
+        (e) =>
+          e.kind === 'property' &&
+          !(
+            e.node.initializer && t.isGdHelperCall(e.node.initializer, 'getset')
+          ),
+      )
+      .lastIndexOf(true);
+    orderedMembers.splice(last + 1, 0, { kind: 'generated', node });
+  }
+
   if (orderedMembers.length === 0) {
-    if (passIfEmpty) {
-      const pos = t.getLineAndCol(node);
-      t.emitter.writeLine('pass', pos.line, pos.col);
-    }
     return;
   }
 
@@ -407,6 +272,7 @@ export function emitClassMembers(
     const isFunc =
       entry.kind === 'method' ||
       entry.kind === 'constructor' ||
+      entry.kind === 'generated' ||
       entry.kind === 'accessor' ||
       isGdGetsetProp;
     // `hasPriorContent` threads through so when an inner class emits
@@ -427,7 +293,9 @@ export function emitClassMembers(
     if (entry.kind === 'method' || entry.kind === 'constructor') {
       for (const node of entry.overloads) emitDeclarationComments(t, node);
     }
-    emitDeclarationComments(t, entry.node, { first: i === 0 });
+    if (entry.kind !== 'generated') {
+      emitDeclarationComments(t, entry.node, { first: i === 0 });
+    }
     switch (entry.kind) {
       case 'signal':
         visitSignalDeclaration(entry.node, t);
@@ -445,13 +313,18 @@ export function emitClassMembers(
       case 'constructor':
         visitConstructor(entry.node, t);
         break;
+      case 'generated':
+        emitGeneratedConstructor(t, entry.node);
+        break;
       case 'accessor':
         visitAccessorPair(entry.name, entry.get, entry.set, t);
         break;
     }
     for (const node of entry.kind === 'accessor'
       ? [entry.get, entry.set]
-      : [entry.node]) {
+      : entry.kind === 'generated'
+        ? []
+        : [entry.node]) {
       if (node) emitTrailingComments(t, node, { ownLine: isFunc });
     }
     if ((isFunc || entry.kind === 'innerClass') && !isLast) {
@@ -461,6 +334,15 @@ export function emitClassMembers(
 
     lastWasFunc = isFunc;
   }
+
+  emitEndOfClass(
+    t,
+    node,
+    orderedMembers.map((e) => ({
+      node: e.node,
+      isVariable: e.kind === 'property' || e.kind === 'accessor',
+    })),
+  );
 
   // Emit trailing comments before the class closing brace
   const closeBrace = node.getLastToken();

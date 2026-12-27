@@ -7,9 +7,10 @@
  * Override: Global functions — adds generic type parameters to polymorphic functions.
  *
  * The overload for numbers comes first and is not generic: `T` would be the
- * type of the literal, and `let a = max(0, 5); a = 3` an error.
+ * type of the literal, and `let a = max(0, 5); a = 3` an error. What gives
+ * back the kind it was given returns a `number`: `max(1, 2)` is an int.
  */
-declare function abs(x: float): float;
+declare function abs(x: float): number;
 declare function abs<
   T extends Vector2 | Vector2i | Vector3 | Vector3i | Vector4 | Vector4i,
 >(x: T): T;
@@ -76,7 +77,7 @@ declare function bytes_to_var_with_objects(bytes: PackedByteArray): unknown;
  * See also {@link floor}, {@link round}, and {@link snapped}.
  * **Note:** For better type safety, use {@link ceilf}, {@link ceili}, {@link Vector2.ceil}, {@link Vector3.ceil}, or {@link Vector4.ceil}.
  */
-declare function ceil(x: float): float;
+declare function ceil(x: float): number;
 declare function ceil<
   T extends Vector2 | Vector2i | Vector3 | Vector3i | Vector4 | Vector4i,
 >(x: T): T;
@@ -95,7 +96,7 @@ declare function ceili(x: float): int;
  * **Note:** For better type safety, use {@link clampf}, {@link clampi}, {@link Vector2.clamp}, {@link Vector2i.clamp}, {@link Vector3.clamp}, {@link Vector3i.clamp}, {@link Vector4.clamp}, {@link Vector4i.clamp}, or {@link Color.clamp} (not currently supported by this method).
  * **Note:** When using this on vectors it will *not* perform component-wise clamping, and will pick `min` if `value < min` or `max` if `value > max`. To perform component-wise clamping use the methods listed above.
  */
-declare function clamp(value: float, min: float, max: float): float;
+declare function clamp(value: float, min: float, max: float): number;
 declare function clamp<
   T extends Vector2 | Vector2i | Vector3 | Vector3i | Vector4 | Vector4i,
 >(value: T, min: T, max: T): T;
@@ -148,7 +149,7 @@ declare function exp(x: float): float;
  * See also {@link ceil}, {@link round}, and {@link snapped}.
  * **Note:** For better type safety, use {@link floorf}, {@link floori}, {@link Vector2.floor}, {@link Vector3.floor}, or {@link Vector4.floor}.
  */
-declare function floor(x: float): float;
+declare function floor(x: float): number;
 declare function floor<
   T extends Vector2 | Vector2i | Vector3 | Vector3i | Vector4 | Vector4i,
 >(x: T): T;
@@ -263,7 +264,7 @@ declare function log(x: float): float;
  * Returns the maximum of the given numeric values. This function can take any number of arguments.
  * **Note:** When using this on vectors it will *not* perform component-wise maximum, and will pick the largest value when compared using `x < y`. To perform component-wise maximum, use {@link Vector2.max}, {@link Vector2i.max}, {@link Vector3.max}, {@link Vector3i.max}, {@link Vector4.max}, and {@link Vector4i.max}.
  */
-declare function max(...args: float[]): float;
+declare function max(...args: float[]): number;
 /** Returns the maximum of two [float] values. */
 declare function maxf(a: float, b: float): float;
 /** Returns the maximum of two [int] values. */
@@ -272,7 +273,7 @@ declare function maxi(a: int, b: int): int;
  * Returns the minimum of the given numeric values. This function can take any number of arguments.
  * **Note:** When using this on vectors it will *not* perform component-wise minimum, and will pick the smallest value when compared using `x < y`. To perform component-wise minimum, use {@link Vector2.min}, {@link Vector2i.min}, {@link Vector3.min}, {@link Vector3i.min}, {@link Vector4.min}, and {@link Vector4i.min}.
  */
-declare function min(...args: float[]): float;
+declare function min(...args: float[]): number;
 /** Returns the minimum of two [float] values. */
 declare function minf(a: float, b: float): float;
 /** Returns the minimum of two [int] values. */
@@ -389,7 +390,7 @@ declare function rotate_toward(from_: float, to: float, delta: float): float;
  * See also {@link floor}, {@link ceil}, and {@link snapped}.
  * **Note:** For better type safety, use {@link roundf}, {@link roundi}, {@link Vector2.round}, {@link Vector3.round}, or {@link Vector4.round}.
  */
-declare function round(x: float): float;
+declare function round(x: float): number;
 declare function round<
   T extends Vector2 | Vector2i | Vector3 | Vector3i | Vector4 | Vector4i,
 >(x: T): T;
@@ -412,7 +413,7 @@ declare function seed(base: int): void;
  * Supported types: [int], [float], {@link Vector2}, {@link Vector2i}, {@link Vector3}, {@link Vector3i}, {@link Vector4}, {@link Vector4i}.
  * **Note:** For better type safety, use {@link signf}, {@link signi}, {@link Vector2.sign}, {@link Vector2i.sign}, {@link Vector3.sign}, {@link Vector3i.sign}, {@link Vector4.sign}, or {@link Vector4i.sign}.
  */
-declare function sign(x: float): float;
+declare function sign(x: float): number;
 declare function sign<
   T extends Vector2 | Vector2i | Vector3 | Vector3i | Vector4 | Vector4i,
 >(x: T): T;
@@ -442,7 +443,7 @@ declare function smoothstep(from_: float, to: float, x: float): float;
  * See also {@link ceil}, {@link floor}, and {@link round}.
  * **Note:** For better type safety, use {@link snappedf}, {@link snappedi}, {@link Vector2.snapped}, {@link Vector2i.snapped}, {@link Vector3.snapped}, {@link Vector3i.snapped}, {@link Vector4.snapped}, or {@link Vector4i.snapped}.
  */
-declare function snapped(x: float, step: float): float;
+declare function snapped(x: float, step: float): number;
 declare function snapped<
   T extends Vector2 | Vector2i | Vector3 | Vector3i | Vector4 | Vector4i,
 >(x: T, step: T): T;
@@ -514,7 +515,7 @@ declare function weakref<T extends GodotObject>(obj: T): WeakRef<T>;
  * Wraps the {@link Variant} `value` between `min` and `max`. `min` is *inclusive* while `max` is *exclusive*. This can be used for creating loop-like behavior or infinite surfaces.
  * Variant types [int] and [float] are supported. If any of the arguments is [float], this function returns a [float], otherwise it returns an [int].
  */
-declare function wrap(value: float, min: float, max: float): float;
+declare function wrap(value: float, min: float, max: float): number;
 /**
  * Wraps the float `value` between `min` and `max`. `min` is *inclusive* while `max` is *exclusive*. This can be used for creating loop-like behavior or infinite surfaces.
  * **Note:** If `min` is `0`, this is equivalent to {@link fposmod}, so prefer using that instead. {@link wrapf} is more flexible than using the {@link fposmod} approach by giving the user control over the minimum value.

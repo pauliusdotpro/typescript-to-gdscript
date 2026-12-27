@@ -1,0 +1,12 @@
+[
+  { "message": "whether both are the very same array or dictionary", "severity": "type-error", "line": 4, "column": 11 },
+  { "message": "whether both are the very same array or dictionary", "severity": "type-error", "line": 4, "column": 20 },
+  { "message": "whether both are the very same array or dictionary", "severity": "type-error", "line": 4, "column": 29 },
+  { "message": "whether both are the very same array or dictionary", "severity": "type-error", "line": 5, "column": 11 },
+  { "message": "TypeScript compares the text of two arrays here", "severity": "type-error", "line": 5, "column": 20 },
+  { "message": "Every object has `constructor` in JavaScript", "severity": "error", "line": 11, "column": 11 },
+  { "message": "means nothing in Godot: an object inherits only from its class", "severity": "error", "line": 12, "column": 13 },
+  { "message": "Godot never calls `toString()` for the text of an object", "severity": "error", "line": 12, "column": 31 },
+  { "message": "Godot never calls `toString()` for the text of an object", "severity": "error", "line": 15, "column": 3 },
+  { "message": "This writes the function itself into the text", "severity": "type-error", "line": 17, "column": 15 }
+]

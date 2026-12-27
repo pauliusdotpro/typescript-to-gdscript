@@ -54,7 +54,15 @@ const GROUPS: { label: string; items: Entry[] }[] = [
   {
     label: 'Reference',
     items: [
+      {
+        slug: 'reference/typescript-support',
+        label: 'Supported TypeScript',
+      },
       { slug: 'reference/transform-rules', label: 'Conversion rules' },
+      {
+        slug: 'reference/javascript-names',
+        label: 'Names JavaScript has, too',
+      },
       { slug: 'reference/gd-helpers', label: '`gd` namespace' },
       { slug: 'reference/cli', label: 'CLI' },
       { slug: 'reference/configuration', label: 'Configuration' },

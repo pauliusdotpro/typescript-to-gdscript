@@ -109,7 +109,8 @@ const MAX_INT = 2n ** 63n - 1n;
  * A numeric literal, written as in the source: `100.0` stays a float and `100`
  * an int. Two forms GDScript lacks are respelled: an octal, and a whole number
  * its 64-bit int can't hold, which it cuts off and which goes out as the float
- * it is in TypeScript.
+ * it is in TypeScript. So is a fraction with more digits than Godot reads (18,
+ * zeros after the point included).
  */
 export function emitNumericLiteral(
   t: TransformerDelegate,
@@ -117,7 +118,10 @@ export function emitNumericLiteral(
 ): string {
   const raw = node.getText();
   const digits = raw.replaceAll('_', '');
-  if (!isIntLiteral(digits)) return raw;
+  if (!isIntLiteral(digits)) {
+    const mantissa = digits.replace(/e.*$/i, '').replace('.', '');
+    return mantissa.length > 17 ? floatText(Number(digits)) : raw;
+  }
   const value = BigInt(digits);
   if (value > MAX_INT) return `${value}.0`;
   return /^0o/i.test(digits) ? `${value}` : raw;
@@ -125,4 +129,11 @@ export function emitNumericLiteral(
 
 export function isIntLiteral(digits: string): boolean {
   return /^(?:\d+|0[xob][\da-f]+)$/i.test(digits);
+}
+
+/** The shortest text of a float, with what makes it one in GDScript. */
+function floatText(value: number): string {
+  const text = String(value);
+  if (text.length > 17) return value.toExponential();
+  return /[.e]/.test(text) ? text : `${text}.0`;
 }

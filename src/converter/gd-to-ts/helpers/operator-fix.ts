@@ -5,6 +5,8 @@
 
 import * as ts from '../../../typescript/index.ts';
 import { GD_OPS_BY_OPERATOR } from '../../common/gd-ops.ts';
+import type { GodotClassRegistry } from '../../../typings/godot-registry.ts';
+import { mayCompareContent, isEquality } from '../../ts-to-gd/equality.ts';
 import type { SourceFix } from '../ts-helpers.ts';
 
 /** TS error codes for operator type mismatches */
@@ -68,11 +70,41 @@ function findSignedObjects(
 }
 
 /**
+ * `a === b` of two arrays or dictionaries: GDScript compares what is in them,
+ * TypeScript asks whether they are the same one. Two values without a type may
+ * be some.
+ */
+function findContentComparisons(
+  sourceFile: ts.SourceFile,
+  checker: ts.TypeChecker,
+  registry: GodotClassRegistry | undefined,
+): Array<{ expr: ts.BinaryExpression; replacement: string }> {
+  const found: Array<{ expr: ts.BinaryExpression; replacement: string }> = [];
+  const visit = (node: ts.Node): void => {
+    node.forEachChild(visit);
+    if (!ts.isBinaryExpression(node)) return;
+    if (!isEquality(node.operatorToken.kind)) return;
+    if (!mayCompareContent({ ctx: { checker, registry } }, node)) return;
+    const isEqual = !ts.tokenToString(node.operatorToken.kind)?.startsWith('!');
+    const [left, right] = [node.left, node.right].map((e) =>
+      e.getText(sourceFile),
+    );
+    found.push({
+      expr: node,
+      replacement: `gd.ops.${isEqual ? 'eq' : 'ne'}(${left}, ${right})`,
+    });
+  };
+  visit(sourceFile);
+  return found;
+}
+
+/**
  * Collect operator-related TS errors and produce source fixes.
  */
 export function collectOperatorFixes(
   program: ts.Program,
   filePaths: Set<string>,
+  registry?: GodotClassRegistry,
 ): Map<string, SourceFix[]> {
   const fixesByFile = new Map<string, SourceFix[]>();
   const checker = ts.getTypeChecker(program);
@@ -99,10 +131,10 @@ export function collectOperatorFixes(
 
     // TypeScript lets any value have a sign and calls the result a number, so
     // no diagnostic points at `-velocity`; its consequences show up elsewhere.
-    for (const { expr, replacement } of findSignedObjects(
-      sourceFile,
-      checker,
-    )) {
+    for (const { expr, replacement } of [
+      ...findSignedObjects(sourceFile, checker),
+      ...findContentComparisons(sourceFile, checker, registry),
+    ]) {
       const start = expr.getStart(sourceFile);
       const end = expr.getEnd();
       if (overlapsExisting(start, end)) continue;

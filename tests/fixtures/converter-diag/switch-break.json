@@ -1,26 +1,7 @@
 [
-  {
-    "message": "`break` has no GDScript equivalent inside a `match` branch",
-    "severity": "error",
-    "line": 7,
-    "column": 9
-  },
-  {
-    "message": "`break` has no GDScript equivalent inside a `match` branch",
-    "severity": "error",
-    "line": 20,
-    "column": 11
-  },
-  {
-    "message": "`break` has no GDScript equivalent inside a `match` branch",
-    "severity": "error",
-    "line": 34,
-    "column": 11
-  },
-  {
-    "message": "`break` has no GDScript equivalent inside a `match` branch",
-    "severity": "error",
-    "line": 47,
-    "column": 13
-  }
+  { "message": "This `break` skips the rest of the case", "severity": "error", "line": 6, "column": 9 },
+  { "message": "This case runs into the next one in TypeScript", "severity": "warning", "line": 17, "column": 7 },
+  { "message": "This case runs into the next one in TypeScript", "severity": "warning", "line": 19, "column": 7 },
+  { "message": "This case runs into the next one in TypeScript", "severity": "warning", "line": 21, "column": 7 },
+  { "message": "A new array or object is never equal to anything", "severity": "error", "line": 69, "column": 12 }
 ]

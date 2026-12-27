@@ -621,8 +621,8 @@ describe('TS→GD imports — plain modules', () => {
     expect(normalize(result.code)).toBe(
       normalize(
         'class_name Main\nextends Node\n\n' +
-          'const Soldier = preload("res://unit.gd")\n' +
           'const _Modes = preload("res://modes.gd")\n' +
+          'const Soldier = preload("res://unit.gd")\n' +
           'const _Anon = preload("res://anon.gd")\n\n' +
           'var a: _Modes.Mode = _Modes.Mode.A\n' +
           'var b: _Modes.Mode = _Modes.Mode.B\n' +

@@ -47,36 +47,6 @@ function isSimpleMatchStatement(bodyNode: SyntaxNode): boolean {
   return true;
 }
 
-/**
- * True when emitted TypeScript holds a statement: any line that is
- * neither blank nor a comment.
- *
- * Asking the emitted text rather than the GDScript AST is what keeps
- * this correct for every branch body. Several things produce text
- * without producing a statement — a `pass`, a comment, an annotation,
- * and a rejected construct that leaves only an `ERROR` marker — and
- * enumerating them against the AST is a list that silently goes stale
- * the moment another one appears. That is the same rule
- * `GDScriptEmitter.hasCodeSince` applies in the other direction.
- */
-function hasTsStatement(emitted: string): boolean {
-  // A `/* … */` spans lines and only its first one starts with `/*`,
-  // so the per-line check alone reads every line after that as a
-  // statement — and a branch holding nothing but a multi-line comment
-  // then loses the `{}` that keeps it off the case below it. Removing
-  // the whole span first leaves the line scan with only `//` to know.
-  //
-  // The strip can reach too far: a `/*` inside a string literal opens
-  // a span that ends at the next `*/`. That direction is the safe one
-  // — removing text can only turn a statement into none, which costs
-  // a redundant `{}` block, where missing one merges two branches.
-  const withoutBlockComments = emitted.replace(/\/\*[\s\S]*?\*\//g, '');
-  return withoutBlockComments.split('\n').some((line) => {
-    const text = line.trim();
-    return text !== '' && !text.startsWith('//');
-  });
-}
-
 function emitSimpleMatchAsSwitch(
   node: SyntaxNode,
   ctx: GdToTsContext,
@@ -99,6 +69,9 @@ function emitSimpleMatchAsSwitch(
     // never ran, and rewriting the order would hide what the source
     // actually said. Putting `default` last is the TS→GD direction's
     // job, and `visitSwitchStatement` does it there.
+    const sections = bodyNode.namedChildren.filter(
+      (n) => n.type === SyntaxType.PatternSection,
+    );
     for (const section of bodyNode.namedChildren) {
       if (section.type !== SyntaxType.PatternSection) {
         // A comment or annotation between two branches leads the next one.
@@ -118,24 +91,41 @@ function emitSimpleMatchAsSwitch(
         }
       }
 
-      // No `break`: a `match` branch never falls through, so the TS
-      // dialect writes cases without one. That makes a `case` with no
-      // statement under it stack onto the next one — which would both
-      // move the comment and give the branch a body it never had — so
-      // a branch whose body emits no statement gets an empty block to
-      // stand on.
+      // A `match` branch never runs into the next one. Without a statement
+      // under it, a `case` would even share the body below.
       const bodyStr = emitSectionBody(section, ctx, depth + 2);
-      if (hasTsStatement(bodyStr)) {
-        result += `${bodyStr}\n`;
-      } else {
-        const inner = bodyStr ? `${bodyStr}\n` : '';
-        result += `${iBody}{\n${inner}${iBody}}\n`;
+      if (bodyStr) result += `${bodyStr}\n`;
+      const isLast = section === sections.at(-1);
+      if (!isLast && !leavesBranch(section.childForFieldName('body'))) {
+        result += `${iBody}break;\n`;
       }
     }
   }
 
   result += `${indent}}`;
   return result;
+}
+
+/** True when the body never reaches its end. */
+function leavesBranch(body: SyntaxNode | null): boolean {
+  const last = body?.namedChildren
+    .filter((n) => n.type !== SyntaxType.Comment)
+    .at(-1);
+  if (!last) return false;
+  if (
+    last.type === SyntaxType.ReturnStatement ||
+    last.type === SyntaxType.ContinueStatement
+  ) {
+    return true;
+  }
+  if (last.type !== SyntaxType.IfStatement) return false;
+  const others = last.childrenForFieldName('alternative');
+  return (
+    others.some((n) => n?.type === SyntaxType.ElseClause) &&
+    [last, ...others].every((n) =>
+      leavesBranch(n?.childForFieldName('body') ?? null),
+    )
+  );
 }
 
 function emitBetweenSections(

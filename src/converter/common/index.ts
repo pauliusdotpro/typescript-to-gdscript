@@ -1,4 +1,5 @@
 import * as ts from '../../typescript/index.ts';
+import { numberName } from './number-type.ts';
 
 import type { GodotClassRegistry } from '../../typings/godot-registry.ts';
 import type { ResolvedExternalPackage } from '../../external-packages/index.ts';
@@ -194,22 +195,6 @@ export interface TransformResult {
 }
 
 /**
- * Checks if a TypeScript type is the `int` alias.
- */
-export function isIntType(type: ts.Type, _checker: ts.TypeChecker): boolean {
-  const symbol = type.getSymbol() ?? type.getAliasSymbol();
-  return symbol?.name === 'int';
-}
-
-/**
- * Checks if a TypeScript type is the `float` alias.
- */
-export function isFloatType(type: ts.Type, _checker: ts.TypeChecker): boolean {
-  const symbol = type.getSymbol() ?? type.getAliasSymbol();
-  return symbol?.name === 'float';
-}
-
-/**
  * Converts a TypeScript type to its GDScript type annotation string.
  * Returns null if the type should be omitted.
  *
@@ -224,12 +209,8 @@ export function tsTypeToGdType(
   type: ts.Type,
   checker: ts.TypeChecker,
 ): string | null {
-  // Check for int/float aliases
-  if (isIntType(type, checker)) return 'int';
-  if (isFloatType(type, checker)) return 'float';
-
-  // number -> float
-  if (type.flags & ts.TypeFlags.Number) return 'float';
+  const number = numberName(type);
+  if (number) return number === 'int' ? 'int' : 'float';
 
   // string
   if (type.flags & ts.TypeFlags.String) return 'String';
@@ -298,6 +279,8 @@ export function tsTypeNodeToGdType(
     if (className && name.startsWith(className + '.')) {
       name = name.slice(className.length + 1);
     }
+    // Its script has no name of its own to be typed with.
+    if (name === className && isAnonymousClassName(name)) return null;
     if (name === 'int' || name === 'float') return name;
     if (name === 'TSOnly') return null;
     if (name === 'Signal') return 'Signal';

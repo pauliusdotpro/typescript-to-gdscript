@@ -39,7 +39,7 @@ export class MyClass extends Node {
     // Non-optional prop → also .get() (plain objects are Dictionaries in GD)
     let b = d.b;
 
-    // Assignment target — stays dot access (valid for Dictionary and Object)
+    // `d.a = v` may add the key, which has to be a string. Another write stays a dot
     d.a = 5;
     d.b += 1;
     d.b++;

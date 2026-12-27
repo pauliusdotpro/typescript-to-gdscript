@@ -10,9 +10,9 @@ func test_arithmetic():
 	var sum = a + b
 	var diff = a - b
 	var prod = a * b
-	var quot = a / b
+	var quot = float(a) / b
 	var remainder = a % b
-	var power = a ** b
+	var power = float(a) ** b
 
 func test_comparison():
 	var x: int = 5

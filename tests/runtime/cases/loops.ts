@@ -48,7 +48,6 @@ return r;`,
 let r: int = 0;
 for (let i = 0, j = 5; i < j; i++, j--) r++;
 return r;`,
-    reported: 'converter',
   },
   fo_two_same_var: {
     run: `
@@ -191,7 +190,6 @@ return i;`,
 let a: int[] = [1, 2, 3]; let x: int | null = null; let n: int = 0;
 while ((x = a.pop_back()) !== null) n += x;
 return n;`,
-    reported: 'converter',
   },
   lo_uninit_in_loop: {
     run: `

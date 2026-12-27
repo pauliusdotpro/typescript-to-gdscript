@@ -15,7 +15,7 @@ func ternaries(a: bool, b: bool) -> void:
 	print(state, bare, chain, condition, (1 if b else 2) if a else 3)
 
 func powers(x: int, y: int) -> void:
-	print(x ** (y ** 2), (x ** y) ** 2, -(x ** 2), (-x) ** 2, x ** -y)
+	print(float(x) ** (y ** 2), (float(x) ** y) ** 2, -(x ** 2), (-x) ** 2, float(x) ** -y)
 	print(x * y ** 2, (x * y) ** 2, -x * y)
 
 func comparisons(a: bool, b: bool, x: int, y: int, d: Dictionary[String, int]) -> void:

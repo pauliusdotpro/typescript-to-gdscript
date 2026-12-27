@@ -29,20 +29,22 @@ export class MyClass extends Node {
     }
   }
 
-  // The shape `gd-to-ts` emits for a GDScript branch that has no
-  // statement: an explicit empty block keeps the case off the one
-  // below it, where a body-less `case` would stack onto it.
+  // A GDScript branch that has no statement: the `break` keeps the case off
+  // the one below it, where a body-less `case` would stack onto it.
   blocked_empty_case(value: int) {
     switch (value) {
       case 1: {
+        break;
       }
       case 2: {
         // only a comment
+        break;
       }
       case 3: {
         // a note above the statement
         print('three');
         // and one below it
+        break;
       }
       // An annotation attaches to the statement after it, so a branch
       // holding only one is still unfilled and needs `pass`.
@@ -72,9 +74,11 @@ export class MyClass extends Node {
       // about the first branch
       case 1:
         print('one');
+        break;
       /* about the branch below */
       case 2:
         print('two');
+        break;
       /*
        * and one over
        * two lines
@@ -109,10 +113,7 @@ export class MyClass extends Node {
     }
   }
 
-  // The discriminant goes with the dropped `switch`, side effects and
-  // all — `bump()` is never called in the GDScript, and nothing is
-  // reported. Accepted for now: an empty `switch` is dead code, and a
-  // branchless `match` does not parse.
+  // A branchless `match` does not parse, but the call has to run.
   empty_switch_call(value: int) {
     switch (this.bump(value)) {
     }

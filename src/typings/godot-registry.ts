@@ -41,6 +41,20 @@ export interface GodotClassInfo {
   signals: GodotSignalInfo[];
   constants: string[];
   enums: GodotEnumInfo[];
+  /** Methods a script overrides for the engine to call: `_ready` */
+  virtualMethods?: string[];
+  /** Methods that only read the object: `Vector2.normalized`, `Array.size` */
+  constMethods?: string[];
+  /** Static ones and getters: Godot doesn't call them `const`, but they read */
+  quietMethods?: string[];
+  /** Methods with a `Callable` parameter */
+  callbackMethods?: string[];
+  /**
+   * Where the engine wants or gives a `StringName` that the typings call a
+   * `string`, and Godot doesn't convert: the signature of a virtual method, and
+   * an array of them. By method, with the places of its parameters.
+   */
+  nameMethods?: Record<string, { returns?: true; parameters?: number[] }>;
   /**
    * List of variant types that can be converted to this class via `gd.as(value, ClassName)`.
    * Computed from single-parameter "from" constructors.
@@ -226,6 +240,21 @@ export class GodotClassRegistry {
     );
   }
 
+  /** Whether it is a method of `Array` that runs a function it is given. */
+  runsCallback(method: string): boolean {
+    return !!this.data.classes['Array']?.callbackMethods?.includes(method);
+  }
+
+  /** True for a method that changes nothing in any object. */
+  onlyReads(className: string, method: string): boolean {
+    return (
+      !!this.isConstMethod(className, method) ||
+      this.getInheritanceChain(className).some((cn) =>
+        this.data.classes[cn]?.quietMethods?.includes(method),
+      )
+    );
+  }
+
   /** Check if a class exists in the registry */
   hasClass(className: string): boolean {
     return className in this.data.classes;
@@ -249,6 +278,41 @@ export class GodotClassRegistry {
       if (sig) return sig.parameters;
     }
     return null;
+  }
+
+  /** The methods of a class and its bases that the engine calls (`_ready`). */
+  getVirtualMethods(className: string): Set<string> {
+    return new Set(
+      this.getInheritanceChain(className).flatMap(
+        (cn) => this.data.classes[cn]?.virtualMethods ?? [],
+      ),
+    );
+  }
+
+  /**
+   * True for a method that leaves its object as it is, so a call is only worth
+   * its result; undefined when no such class has the method.
+   */
+  isConstMethod(className: string, method: string): boolean | undefined {
+    for (const cn of this.getInheritanceChain(className)) {
+      const cls = this.data.classes[cn];
+      if (cls?.methods.includes(method)) {
+        return cls.constMethods?.includes(method) ?? false;
+      }
+    }
+    return undefined;
+  }
+
+  /** Where `method` has a `StringName` that the typings call a `string`. */
+  getNamePlaces(
+    className: string,
+    method: string,
+  ): { returns?: true; parameters?: number[] } | undefined {
+    for (const cn of this.getInheritanceChain(className)) {
+      const places = this.data.classes[cn]?.nameMethods?.[method];
+      if (places) return places;
+    }
+    return undefined;
   }
 
   /** Get registry data (for serialization) */

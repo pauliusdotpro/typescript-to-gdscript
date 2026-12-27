@@ -123,8 +123,31 @@ export function emitClassVariable(
   const fieldType = isTyped
     ? typeAnnotation
     : (untypedValueType(valueNode, ctx) ?? typeAnnotation);
-  const init = valueNode ? ` = ${emitExpr(valueNode, ctx)}` : '';
+  const value = valueNode
+    ? emitExpr(valueNode, ctx)
+    : isStatic && isTyped
+      ? emptyValue(typeNode.text, ctx)
+      : null;
+  const init = value !== null ? ` = ${value}` : '';
   return `${decorators}  ${staticPrefix}${name}${fieldType}${init};`;
+}
+
+/**
+ * What a typed `static var` without a value starts at, written out: TypeScript
+ * leaves such a field `undefined`, without an error, and has no `!` for it.
+ */
+function emptyValue(gdType: string, ctx: GdToTsContext): string | null {
+  const name = gdType.replace(/\[.*$/, '').trim();
+  const literals: Record<string, string> = {
+    int: '0',
+    float: '0',
+    bool: 'false',
+    String: "''",
+    Array: '[]',
+    Dictionary: '{}',
+  };
+  if (literals[name] !== undefined) return literals[name];
+  return ctx.registry?.isConstructor(name) ? `${name}()` : null;
 }
 
 /**

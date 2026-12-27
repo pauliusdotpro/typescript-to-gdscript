@@ -117,7 +117,8 @@ export class Player extends CharacterBody2D {
     switch (this.state) {
       case Player.State.IDLE:
       case Player.State.DEAD:
-        this.move_and_slide(); // no break
+        this.move_and_slide();
+        break; // dropped
       default:
         print(`hp ${this.hp}`); // → "hp " + str(self.hp)
     }
@@ -144,7 +145,7 @@ export class Player extends CharacterBody2D {
 - A file without `export class` may export top-level functions, `const`, `let`, enums and types: static members of an unnamed script. Import them by name or with `import * as M`. Nothing else at its top level (no classes, no statements).
 - Use `this.` for instance members. Object constants and static methods also work through an instance (`node.PROCESS_MODE_INHERIT`). Access value-type constants through the type (`Vector2.AXIS_X`).
 - Use the declared enum for properties and method arguments. Godot 4.8 ASTC compression takes `Image.COMPRESS_PROFILE_*`.
-- `super.method()` as in GDScript. `super(...)` in a constructor only when one of your own base classes has a constructor: it is never run implicitly, and Godot rejects it directly under an engine class.
+- `super.method()` as in GDScript. `super(...)` in a constructor as in TS: required when a class of yours above has a constructor, left out of the `.gd` under an engine class.
 - `abstract class` / `abstract m(): void` → `@abstract`.
 - Overriding a property or accessor, or an `abstract` one, is an error. Override the function behind it: `v: int = gd.getset({ get: this.get_v, set: null })` calls the child's `get_v()`.
 - Doc comment `/** */` → `##`.
@@ -153,9 +154,9 @@ export class Player extends CharacterBody2D {
 
 ## Types
 
-- `int`, `float`, `bool`, `string` (lowercase; `String(x)` or `str(x)` is the cast). `number` = `float`. Always annotate ints as `int`.
+- `int`, `float`, `bool`, `string` (lowercase; `String(x)` is the cast). `number` = `float`. Always annotate ints as `int`.
 - `T[]` → `Array[T]`, `T[][]` → `Array[Array]`. Godot takes only arrays created with the element type. A literal, `range()` or `map()` gets it from the written type of its place, nested ones too; an unannotated `const a = [1]` / `list.map(...)` has none and is an error in a typed place: annotate it (`const a: int[] = ...`).
-- `Dictionary<K, V>` → `Dictionary[K, V]` when GDScript has a name for both types, and only takes a dictionary created with them: `let d = { a: 1 }; this.scores = d` is an error, write `let d: Dictionary<string, int> = { a: 1 }`. So is a `Record`. JSON data (arrays too): `this.scores.assign(data.scores)`.
+- `Dictionary<K, V>` → `Dictionary[K, V]` when GDScript has a name for both types, and only takes a dictionary created with them: `let d = { a: 1 }; this.scores = d` is an error, write `let d: Dictionary<string, int> = { a: 1 }`. So is a `Record`. Parsed JSON: cast it, `JSON.parse_string(text) as Save`: that makes its numbers ints and its arrays typed as `Save` says (no checks). Without a type every number is a float.
 - Function type → `Callable`. Interfaces, unions, `any`, aliases of objects: checked in TS, untyped in GD.
 - Only `null`, never `undefined`. Optional parameter: `x: Node | null = null`, not `x?: Node`. A value type `| null` (`int | null`) becomes untyped. `x?: T` is typed like `T | null` (`x?: int` → untyped `var x`); drop the `?` for a typed field. Every `undefined` is `null` in GDScript; narrow with `!= null`. An argument may not be `undefined`: narrow it, or pass `gd.orNull(x)` (`T | null`).
 - Engine properties and returns that are objects are often `T | null`: narrow with `!== null`, or `!` when certain.
@@ -166,11 +167,12 @@ export class Player extends CharacterBody2D {
 ## Values
 
 - Value types are called, no `new`: `Vector2(1, 2)`, `Color.RED`, `Array()`, `Dictionary<Vector2i, Node>()`, `PackedByteArray([1])`. Objects use `new`.
-- Operators on non-numbers: `gd.ops.add|sub|mul|div|rem|plus|minus(...)`, also for joining arrays (`gd.ops.add(a, b)`) and compound assignment (`this.position = gd.ops.add(this.position, v)`). Annotate `Vector2i` × variable (`const v: Vector2i = gd.ops.mul(cell, n)`). `===` works on all types, by content (`is_same(a, b)` for identity).
-- `{ a: 1 }` and anything typed by an object type is a `Dictionary`: reads become `.get("a")` (`null` if missing), writes stay `o.a = 1`. Class instances keep dot access. Declare dictionary shapes with `type X = {…}`, not `interface`: an interface value does not fit a plain `Dictionary`. A plain `Dictionary` reads `unknown`. A typed `Dictionary<K, V>` reads `V | undefined` (`d[k]`, `d.k`): narrow with `!= null`, or `d[k]!`; as an argument use `d.get(k)` (`V | null`). `Record<string, V>` / `{ hp: V }` read `V`.
-- Number keys follow the type: `Dictionary<int, V>` / `Record<number, V>` → `{1: v}`, `Record<string, V>` → `{"1": v}`. An `int` variable as key of a string-keyed dictionary is an error: `d[str(i)]`. An untyped `Dictionary` keeps `1` and `'1'` apart. A `Vector2` or array doesn't fit an object type like `{ x: float }`.
+- Operators on non-numbers: `gd.ops.add|sub|mul|div|rem|plus|minus(...)`, also for joining arrays (`gd.ops.add(a, b)`) and compound assignment (`this.position = gd.ops.add(this.position, v)`). Annotate `Vector2i` × variable (`const v: Vector2i = gd.ops.mul(cell, n)`). `===` works on all types except arrays and dictionaries: `gd.ops.eq(a, b)` for content, `is_same(a, b)` for identity.
+- `{ a: 1 }` and anything typed by an object type is a `Dictionary`: reads become `.get("a")` (`null` if missing), writes are `o.a = 1`. Class instances keep dot access. Declare dictionary shapes with `type X = {…}`, not `interface`: an interface value does not fit a plain `Dictionary`. A plain `Dictionary` reads `unknown`. A typed `Dictionary<K, V>` reads `V | undefined` (`d[k]`, `d.k`): narrow with `!= null`, or `d[k]!`; as an argument use `d.get(k)` (`V | null`). `Record<string, V>` / `{ hp: V }` read `V`.
+- Number keys follow the type: `Dictionary<int, V>` / `Record<number, V>` → `{1: v}`, `Record<string, V>` → `{"1": v}`. A number variable becomes text in a string-keyed one. An untyped `Dictionary` keeps `1` and `'1'` apart. A `Vector2` or array doesn't fit an object type like `{ x: float }`.
 - Other non-string keys: `gd.dict<Vector2i, string>([[Vector2i.UP, 'n']])` (keys: names, literals, members only), then `.get()` / `.set()`.
-- Strings: `'x' + str(n)` or a template (`'x' + 1` type-checks, Godot rejects it). Formatting: `s.format([...])`; there is no `%`.
+- `?.`, `??`, `??=`, `||=`, `&&=`, `||` / `&&` as a value, `a = b = c`, `x++` as a value, comma, `typeof`, `delete d.x` work as in TS, left to right.
+- Strings: `'x' + n` and templates convert as in JS: `3`, `null`. So does `String(x)`; `str(x)` is Godot's (`3.0`, `<null>`). Class text: `_to_string()`, not `toString()`. Formatting: `s.format([...])`; there is no `%`.
 - `StringName('a')` = `&"a"`, `NodePath('a')` = `^"a"`. A plain string is accepted as `StringName`; `get_node` takes a string, a `NodePath` property needs `NodePath(...)`.
 
 ## Nodes and resources
@@ -184,36 +186,38 @@ export class Player extends CharacterBody2D {
 
 ## Functions, coroutines
 
-- `func` in a class → method; `(x: int) => ...` → lambda. Nested `function` is not supported. `this.method` is a `Callable`; calling a stored function adds `.call()` itself. `bind` appends arguments at the end. A callback must declare every argument it is called with (`(_x) => ...`, not `() => ...`), or drop the last `n`: `f.unbind(n)`. Only a caller that reads `get_argument_count()` may take shorter ones: type them `gd.AnyArity<(a: A, b: B) => R>`, call as a `Callable`.
-- Uses `await` → `async`. Return type `Promise<T>` → `-> T`. Await a coroutine or call it as a bare statement; storing, passing, returning it unawaited is an error, and so are `.then`, `new Promise`, `Promise.all`.
+- `func` in a class → method; `(x: int) => ...` → lambda. Nested `function` is not supported. `this.method` is a `Callable`; calling a stored function adds `.call()` itself. `bind` appends arguments at the end. A callback must declare every argument it is called with (`(_x) => ...`, not `() => ...`), or drop the last `n`: `f.unbind(n)`. `map` / `filter` / `reduce` pass no index, and must not resize their array. `this` in a `function` is an error → arrow function. A method value keeps its object; `call` / `bind` take no `this`. In a `RefCounted` / `Resource`, a field `cb = () => this.x` is never freed → method. Only a caller that reads `get_argument_count()` may take shorter ones: type them `gd.AnyArity<(a: A, b: B) => R>`, call as a `Callable`.
+- Uses `await` → `async`. Return type `Promise<T>` → `-> T`. Await a coroutine or call it as a bare statement; storing, passing, returning it unawaited is an error (`list.map(async ...)` too → loop with `await`), and so are `.then`, `new Promise`, `Promise.all`.
 - `await signal` gives `null`, the single argument, or an array of them.
 
 ## Errors → write instead
 
-- `a ?? b`, `a || b` as a value → `a != null ? a : b`; as a boolean → `bool(a || b)`. `a?.b` → null check.
 - Destructuring (parameters too), `...spread` in calls / literals → separate statements, `gd.ops.add`, `dict.merged()`. Rest parameters are fine.
 - `for...in` → `for (let k of dict.keys())`. Iterating a dictionary or a string directly is a type error.
-- `x in array` → `array.has(x)` (`key in dict` is fine). `delete d.x` → `d.erase('x')`.
-- `do...while` → `while (true)` + `break`. `try` / `throw` → return values, `push_error`, `assert`. `typeof x` → `gd.typeof(x)`. Regex literal → Godot `RegEx`.
-- `x++` as a value, `a = b = c`, `() => (this.n = 1)`, comma, `>>>`, `&&=`, `||=`, `??=`, `void`, labels, `var` → plain statements.
-- `break` ending a `case` → delete it, cases never fall through. Stacked empty cases share a body. Early exit from a case → restructure with `if`.
+- `x in array` → `array.has(x)` (`key in dict` is fine).
+- `do...while` → `while (true)` + `break`. `try` / `throw` → return values, `push_error`, `assert`. Regex literal → Godot `RegEx`.
+- `if (list)`, `!vector`, `dict ? a : b` with a type that is never `null` → `!list.is_empty()`, `v !== Vector2.ZERO`. With `| null` they ask for `null`.
+- `x === null` where `x` may be `undefined` (`x?: T`, `d[k]`) → `x == null`.
+- Labels → flag or early `return`. `var` → `let`.
+- A `case` body needs `break`, `return` or `continue` at its end; it never runs into the next one. Stacked empty cases share a body. A `break` in the middle is fine unless several ways lead to what follows it. `case [1]:` → `gd.match`.
 - String enum → int enum or string constants. `constructor(public x)` → field + assignment. Methods / accessors in an object literal → `{ m: () => 1 }`.
-- `this` in a static member of a class with subclasses (`new this()`) → the class name. `case this.x` with a local `x` → rename the local. `using` → `const`. `.catch` → return an error value.
+- `this` in a static member of a class with subclasses (`new this()`), `Child.count = 1` for a static of the parent → the name of the class that declares it. A static field needs a value (`static n: int = 0`). Top-level `await` that waits → an `async` function. `gd.match` on `this.x` with a local `x` → rename the local. `using` → `const`. `.catch` → return an error value.
 - `static {}` → `static _static_init()`. Generators → array, signal or coroutine. Overload signatures are types, only the implementation goes out. `#private`, decorators of your own: don't use. `private` / `protected` / `readonly` are fine (TS-only).
-- `this.hp` in a lambda inside the accessor of `hp` → copy it into a local first. Reading `this.hp` in its setter runs the getter, writing it in the getter runs the setter: an error unless that one only returns / stores it → separate field. Static members: don't name one like a member of Godot's `Script` (`duplicate`, `reload`, `source_code`), nor a module function like a global (`clamp`).
+- Changes to a copy (`this.get_pos().x = 5`) → change a local and assign it back. `line.points.append(v)` works as a statement, but copies the array twice: in a loop, use a local. `v.normalized();` changes nothing → `v = v.normalized()`. `s.length` → `s.length()`.
+- `list.find(callback)` → `list.find_custom(callback)` (index) or `filter`. `map((x, i) => ...)` → loop over `range(list.size())`. `list.sort(f)` → `sort_custom((a, b) => a < b)`; `sort`, `reverse`, `fill` return nothing. `s.split()` → `s.split('')`. `s.substr(-2)` → `s.right(2)`. `s.match` takes `*` and `?` only → `RegEx`.
+- `assert(this.load())` → call it on a line of its own: a released game has no `assert`.
+- `this.hp` in a lambda inside the accessor of `hp` → copy it into a local first. Reading `this.hp` in its setter runs the getter, writing it in the getter runs the setter: an error unless that one only returns / stores it → separate field. Static members: don't name one like a member of Godot's `Script` (`duplicate`, `reload`, `source_code`), nor a module function like a global (`clamp`) or a type (`Vector2i`).
 
 ## Silent traps (nothing reports these)
 
-- `int / int` truncates. Make one side float: `a / 2.0`, `float(a) / b`. `[0.5, 1]` without a written type holds the int `1`; a written `float` always holds floats. `%` is int-only; use `fmod`.
-- `switch` is type-strict on numbers: a `number` / `float` subject never matches `case 1:`. Switch on `int`, an enum or a string.
-- A call that changes what the same line reads: `this.n + this.bump()` adds the new `n`, `a[i()] = v()` calls `v` first. Put the call on its own line.
-- `2 ** -1` on ints is `0`; shifts are 64-bit.
-- Lambdas copy captured locals: assigning an outer `let` inside one is lost. Use a field, array or dictionary.
-- Value types copy on assignment: `let p = this.position; p.x = 1` doesn't move the node; assign it back. Arrays and dictionaries are shared.
-- Truthiness is GDScript's: empty array / dictionary / string, `0`, zero vector and freed object are falsy.
-- `s.length` without `()` is a `Callable`, not a number. Same for any method.
+- `a / b` keeps the fraction, as in TypeScript, except straight into an `int` (`const n: int = a / b`, `int(a / b)`, an index): there it is int division, and `a / b * 100` cuts off first. A fraction into an `int` (`hp -= 12.5`) is a warning: write `int(x)` or `roundi(x)`. `gd.ops.div(a, b)` is GDScript's `/`.
+- Shifts are 64-bit.
+- Value types copy on assignment: after `let p = this.position; p.x = 1` write `this.position = p`. Arrays and dictionaries are shared.
+- Freed objects are `null`. An `any` in a condition follows GDScript: empty array / dictionary and zero vector are falsy. `NaN` is truthy.
+- `x === 0.7` on a part of a vector or color is false (32 bits): `is_equal_approx`. Reported for literals only.
+- Shared names mean Godot's method: `s.replace(a, b)` replaces every match, `list[-1]` is the last element, `sort()` sorts by value, `sort_custom` isn't stable, `JSON.stringify(x)` sorts keys.
+- Arrays and objects in text are Godot's: `[1, 2]`.
 - A function in an untyped variable or a `Callable` must take exactly the arguments it gets: one too many fails at runtime.
-- A missing `super()` skips your parent's constructor.
 
 ## Escape hatches (last resort)
 

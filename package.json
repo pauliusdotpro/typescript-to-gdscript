@@ -44,6 +44,8 @@
     "release:patch": "bun pm version patch --message \"chore(release): v%s\" && bun run release",
     "release:minor": "bun pm version minor --message \"chore(release): v%s\" && bun run release",
     "release:major": "bun pm version major --message \"chore(release): v%s\" && bun run release",
+    "support": "bun tests/conformance/write-report.ts",
+    "test:conformance": "bun test --parallel tests/conformance",
     "test:tstogd": "bun test tests/converter/ts-to-gd.test.ts",
     "test:gdtots": "bun test tests/converter/gd-to-ts.test.ts",
     "test:diag": "bun test tests/converter/converter-diag.test.ts",

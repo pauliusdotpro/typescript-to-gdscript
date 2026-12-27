@@ -17,6 +17,8 @@ import {
   isAmbient,
   resolvedDeclarations,
 } from '../common/gd-names.ts';
+import { isWithoutValue } from './accessor-field.ts';
+import { isHiddenInBox, isKnownMember } from './known-member.ts';
 import { isCallableValueCall } from './callable-call.ts';
 import {
   dictionaryArguments,
@@ -25,15 +27,15 @@ import {
   withoutParameter,
   type Written,
 } from './declared-type.ts';
-import { inferredFloat } from './float-slot.ts';
+import { inferredFloat } from './number-variable.ts';
+import { overrideType } from './string-names.ts';
+import { overrideHint } from './override-signature.ts';
+import { dictionaryPlace, getsetProperty } from './literal-place.ts';
 import type { TransformerDelegate } from './transformer-types.ts';
 import { provenDictionaryType } from './typed-dictionary.ts';
 import {
-  calledDeclaration,
   declarationsOf,
-  dictionaryPlace,
   destinationOf,
-  getsetProperty,
   parameterOf,
   typeOfExpression,
 } from './value-type.ts';
@@ -95,6 +97,22 @@ function isTsOnly(node: ts.TypeNode): boolean {
   return ts.isTypeReferenceNode(node) && node.typeName.getText() === 'TSOnly';
 }
 
+/**
+ * `cb!: () => void` has nothing in it at first, and a `Callable` in GDScript is
+ * never `null`, so it goes out without the hint. Whoever writes `Callable`
+ * means Godot's empty one.
+ */
+export function unsetFunction(
+  d: ts.PropertyDeclaration | ts.VariableDeclaration,
+  gdType: string | null,
+): string | null {
+  return gdType === 'Callable' &&
+    !d.initializer &&
+    !/^(Callable|Function)$/.test(d.type?.getText() ?? '')
+    ? null
+    : gdType;
+}
+
 /** The type hint a declaration goes out with, null for none. */
 export function emittedType(
   t: TransformerDelegate,
@@ -111,7 +129,12 @@ export function emittedType(
     if (property) return emittedType(t, property);
     const isNull = d.initializer?.kind === ts.SyntaxKind.NullKeyword;
     const type = gdTypeOf(t, d.type, !!d.questionToken || isNull);
-    return provenDictionaryType(t, d, type) ?? inferredFloat(t, d);
+    return overrideHint(
+      t,
+      d,
+      overrideType(t, d.parent, d, provenDictionaryType(t, d, type)) ??
+        inferredFloat(t, d),
+    );
   }
   if (ts.isPropertyDeclaration(d) || ts.isVariableDeclaration(d)) {
     const init = d.initializer;
@@ -120,14 +143,16 @@ export function emittedType(
         ? ((init as ts.CallExpression).typeArguments?.[0] ?? d.type)
         : d.type;
     const optional = ts.isPropertyDeclaration(d) && ts.isOptionalProperty(d);
-    return (
-      provenDictionaryType(t, d, gdTypeOf(t, type, optional)) ??
-      inferredFloat(t, d)
-    );
+    const gdType = unsetFunction(d, gdTypeOf(t, type, optional));
+    return provenDictionaryType(t, d, gdType) ?? inferredFloat(t, d);
   }
   // A member of a converted script in the generated typings. In the user's own
   // object types a property is a dictionary key.
-  if (ts.isPropertySignatureDeclaration(d) && isAmbient(d)) {
+  if (
+    ts.isPropertySignatureDeclaration(d) &&
+    isAmbient(d) &&
+    !ts.isTypeLiteralNode(d.parent)
+  ) {
     return gdTypeOf(t, d.type, ts.isOptionalProperty(d));
   }
   return null;
@@ -143,9 +168,10 @@ function accessorType(
     (m): m is ts.AccessorDeclaration =>
       ts.isAccessorDeclaration(m) && m.name.getText() === name,
   );
+  const setter = pair.find(ts.isSetAccessorDeclaration);
+  if (setter && isWithoutValue(t, setter)) return null;
   const type =
-    pair.find(ts.isGetAccessorDeclaration)?.type ??
-    pair.find(ts.isSetAccessorDeclaration)?.parameters[0]?.type;
+    pair.find(ts.isGetAccessorDeclaration)?.type ?? setter?.parameters[0]?.type;
   return gdTypeOf(t, type);
 }
 
@@ -178,11 +204,11 @@ function placeIn(
   parent: ts.Node,
   value: ts.Expression,
 ): GdPlace {
-  if (
-    ts.isVariableDeclaration(parent) ||
-    ts.isPropertyDeclaration(parent) ||
-    ts.isParameterDeclaration(parent)
-  ) {
+  if (ts.isVariableDeclaration(parent)) {
+    const gdType = emittedType(t, parent);
+    return { gdType, typesLiteral: !isHiddenInBox(t, parent.name, gdType) };
+  }
+  if (ts.isPropertyDeclaration(parent) || ts.isParameterDeclaration(parent)) {
     return { gdType: emittedType(t, parent), typesLiteral: true };
   }
   if (ts.isReturnStatement(parent) || ts.isArrowFunction(parent)) {
@@ -256,7 +282,7 @@ function targetPlace(t: TransformerDelegate, target: ts.Expression): GdPlace {
   if (isEngine(t, d)) return ENGINE;
   const gdType = emittedType(t, d);
   if (!ts.isPropertyAccessExpression(target)) {
-    return { gdType, typesLiteral: true };
+    return { gdType, typesLiteral: !isHiddenInBox(t, target, gdType) };
   }
   // `d.key = v` writes to a dictionary.
   if (gdType === null) {
@@ -268,7 +294,10 @@ function targetPlace(t: TransformerDelegate, target: ts.Expression): GdPlace {
 }
 
 /** A `Vector2` or a packed array, which convert what is stored in them. */
-function isEngineValue(t: TransformerDelegate, node: ts.Expression): boolean {
+export function isEngineValue(
+  t: TransformerDelegate,
+  node: ts.Expression,
+): boolean {
   const { checker, registry } = t.ctx;
   const symbol = checker
     .getNonNullableType(checker.getTypeAtLocation(node))
@@ -341,7 +370,7 @@ function isPassedOn(
  * declaration of an addon is ambient as well, but stands for GDScript.
  */
 export function isEngine(t: TransformerDelegate, d: ts.Declaration): boolean {
-  if (!isAmbient(d)) return false;
+  if (!isAmbient(d) || isInOwnShape(d)) return false;
   const owner = ts.findAncestor(
     d,
     (n) => ts.isClassDeclaration(n) || ts.isInterfaceDeclaration(n),
@@ -352,110 +381,11 @@ export function isEngine(t: TransformerDelegate, d: ts.Declaration): boolean {
   );
 }
 
-// ─── What Godot knows while parsing ──────────────────────────
-
-/**
- * True when Godot can tell, while parsing, which member `access` names. For a
- * call it also reads the class off what an untyped variable starts with, for an
- * assignment it doesn't.
- */
-function isKnownMember(
-  t: TransformerDelegate,
-  access: ts.PropertyAccessExpression,
-  forCall: boolean,
-): boolean {
-  const owner = knownType(t, access.expression, forCall);
-  return !!owner?.getProperty(access.name.text);
-}
-
-function knownType(
-  t: TransformerDelegate,
-  node: ts.Expression,
-  forCall: boolean,
-): ts.Type | null {
-  const { checker } = t.ctx;
-  // A cast is erased, so Godot doesn't hear of it.
-  while (
-    ts.isParenthesizedExpression(node) ||
-    ts.isNonNullExpression(node) ||
-    ts.isAsExpression(node) ||
-    ts.isSatisfiesExpression(node)
-  ) {
-    node = node.expression;
-  }
-  const own = () => checker.getNonNullableType(checker.getTypeAtLocation(node));
-  if (
-    node.kind === ts.SyntaxKind.ThisKeyword ||
-    node.kind === ts.SyntaxKind.SuperKeyword ||
-    ts.isNewExpression(node)
-  ) {
-    return own();
-  }
-  if (ts.isCallExpression(node)) {
-    const callee = node.expression;
-    if (
-      ts.isPropertyAccessExpression(callee) &&
-      !isKnownMember(t, callee, true)
-    ) {
-      return null;
-    }
-    const type = calledDeclaration(t, node)?.type;
-    return hintedType(t, gdTypeOf(t, type), type);
-  }
-  if (ts.isElementAccessExpression(node)) {
-    const owner = typeOfExpression(t, node.expression);
-    const element = contentType(owner && collectionType(t, owner));
-    if (!element || /^(Array|Dictionary)$/.test(element)) return null;
-    return isHinted(t, node.expression, forCall) ? own() : null;
-  }
-  if (!ts.isIdentifier(node) && !ts.isPropertyAccessExpression(node)) {
-    return null;
-  }
-  if (
-    ts.isPropertyAccessExpression(node) &&
-    !isKnownMember(t, node, forCall) &&
-    !declarationsOf(t, node.expression).some(ts.isModuleDeclaration)
-  ) {
-    return null;
-  }
-  const [d] = declarationsOf(t, node);
-  if (!d) return null;
-  if (ts.isClassDeclaration(d) || ts.isSourceFile(d)) return own();
-  // An autoload or an engine singleton.
-  if (ts.isVariableDeclaration(d) && isAmbient(d)) return own();
-  const hint = emittedType(t, d);
-  if (hint) return hintedType(t, hint, (d as ts.VariableDeclaration).type);
-  return forCall &&
-    ts.isVariableDeclaration(d) &&
-    ts.isVariableDeclarationList(d.parent) &&
-    !!(d.parent.flags & ts.NodeFlags.Const) &&
-    d.initializer
-    ? knownType(t, d.initializer, forCall)
-    : null;
-}
-
-function hintedType(
-  t: TransformerDelegate,
-  hint: string | null,
-  type: ts.TypeNode | undefined,
-): ts.Type | null {
-  if (!hint || !type) return null;
-  const { checker } = t.ctx;
-  return checker.getNonNullableType(checker.getTypeFromTypeNode(type));
-}
-
-/** True for an array or dictionary whose element type Godot knows. */
-function isHinted(
-  t: TransformerDelegate,
-  node: ts.Expression,
-  forCall: boolean,
-): boolean {
-  while (ts.isParenthesizedExpression(node) || ts.isNonNullExpression(node)) {
-    node = node.expression;
-  }
-  if (ts.isPropertyAccessExpression(node) && !isKnownMember(t, node, forCall)) {
-    return false;
-  }
-  const [d] = declarationsOf(t, node);
-  return !!d && isTypedCollection(emittedType(t, d));
+/** In an object type of the user's, `declare const o: { hp: int }`. */
+function isInOwnShape(d: ts.Declaration): boolean {
+  const shape = ts.findAncestor(d, ts.isTypeLiteralNode);
+  if (!shape) return false;
+  const holder = ts.findAncestor(shape, ts.isVariableDeclaration);
+  // The helpers of `gd` are declared as one.
+  return holder?.name.getText() !== 'gd';
 }

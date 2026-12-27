@@ -136,7 +136,7 @@ class FunctionTest extends Node {
     let arr: Array<int> = [];
     let filtered: Array<int> = arr.filter((x: int) => x > 0);
     let mapped: Array<int> = arr.map((x: int) => x * 2);
-    let reduced: int = arr.reduce((acc: int, x: int) => acc + x);
+    let reduced: int | null = arr.reduce((acc: int, x: int) => acc + x);
     arr.sort_custom((a: int, b: int) => a < b);
 
     // map can change element type

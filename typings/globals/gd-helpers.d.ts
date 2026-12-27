@@ -6,14 +6,19 @@
 /** Type that gets removed during transformation — for TS-only type info */
 type TSOnly<T> = T;
 
-/** Alias for number representing an integer in GDScript */
-type int = number;
+// Optional keys nobody sets, so that the checker keeps the two apart while any
+// number still fits both.
+declare const __int: unique symbol;
+declare const __float: unique symbol;
+
+/** A whole number: GDScript's `int` */
+type int = number & { readonly [__int]?: never };
 /** GDScript `int()` cast function — truncates to integer */
 declare function int(from?: int | float | String | boolean): int;
 
 
-/** Alias for number representing a float in GDScript */
-type float = number;
+/** A number with a fraction: GDScript's `float`, which a plain `number` is, too */
+type float = number & { readonly [__float]?: never };
 /** GDScript `float()` cast function — converts to float */
 declare function float(from?: int | float | String | boolean): float;
 
@@ -94,19 +99,23 @@ type OpRight<S extends symbol, L> = _ExtractRight<OpEntries<S, L>>;
 type _ExtractRet<U, R> = U extends { right: infer RightT; ret: infer Ret }
   ? R extends RightT ? Ret : never
   : never;
-type OpResult<S extends symbol, L, R> = _ExtractRet<OpEntries<S, L>, R>;
+type OpResult<S extends symbol, L, R> = _ExtractRet<_OpEntriesFor<S, L, R>, R>;
+/** Without what only an int gives, for a `float`: `Vector2i * f` is a `Vector2`. */
+type _OpEntriesFor<S extends symbol, L, R> = typeof __float extends keyof R
+  ? Exclude<OpEntries<S, L>, { num: 'int' }>
+  : OpEntries<S, L>;
 
 /**
  * The result an operator has when nothing asks for a certain one. Only
  * differs from `OpResult` where Godot tells an int from a float
- * (`Vector2i * 2` is a `Vector2i`, `Vector2i * 2.5` a `Vector2`), which are
- * both `number` here: such an entry carries `num`. A literal decides it, a
+ * (`Vector2i * 2` is a `Vector2i`, `Vector2i * 2.5` a `Vector2`): such an
+ * entry carries `num`. A literal, an `int` and a `float` decide it, a plain
  * `number` could be either and leaves the union. `2.0` counts as an int,
  * since TypeScript does not keep the `.0`; a written type overrules that
  * (`const v: Vector2 = gd.ops.mul(cell, 2.0)`), see `Ret` in `gd.ops`.
  */
 type OpDefault<S extends symbol, L, R> = _ExtractDefaultRet<
-  OpEntries<S, L>,
+  _OpEntriesFor<S, L, R>,
   R,
   _NumKind<R extends number ? R : L>
 >;
@@ -116,7 +125,8 @@ type _ExtractDefaultRet<U, R, Kind> = U extends { right: infer RightT; ret: infe
     : never
   : never;
 type _NumKind<N> = N extends number
-  ? number extends N
+  ? typeof __float extends keyof N ? 'float' : typeof __int extends keyof N ? 'int'
+  : number extends N
     ? 'int' | 'float'
     : `${N}` extends `${string}.${string}` | `${string}e-${string}`
       ? 'float'
@@ -126,6 +136,9 @@ type _NumKind<N> = N extends number
 /** Extract unary operator return type */
 type _ExtractUnaryRet<U> = U extends { ret: infer Ret } ? Ret : never;
 type UnaryOpResult<S extends symbol, L> = _ExtractUnaryRet<OpEntries<S, L>>;
+
+/** Refuses a `T` that is a Godot object: `===` compares those. */
+type _Comparable<T> = typeof __ops_eq extends keyof T ? unknown : _NotGodotObject;
 
 declare namespace gd {
   /**
@@ -268,12 +281,7 @@ declare const gd: {
   ): U['prototype'];
   /**
    * Cast to a scalar. The result is the scalar type rather than a
-   * narrowing of the source: `int` and `float` are both aliases of
-   * `number` in these typings, so the cast cannot be expressed as a
-   * narrowing the way a class type can. For the same reason
-   * `gd.as(x, float)` binds to the `int` overload on the TS side —
-   * harmless, since both return `number`; the emitted GDScript names
-   * the type the source wrote.
+   * narrowing of the source: Godot converts the value.
    */
   as(value: unknown, type: typeof int): int;
   as(value: unknown, type: typeof float): float;
@@ -348,8 +356,8 @@ declare const gd: {
 
   /**
    * `Ret` is taken from where the result goes, within what the operator can
-   * return: `const v: Vector2i = gd.ops.mul(cell, n)`, where `n: int` is a
-   * plain `number` to TypeScript.
+   * return: `const v: Vector2i = gd.ops.mul(cell, n)`, where `n` is a plain
+   * `number`.
    */
   readonly ops: {
     /** Transforms to `[] + []` in GDScript */
@@ -406,6 +414,11 @@ declare const gd: {
       a: L,
       b: R,
     ): Ret;
+    /**
+     * GDScript's own `a / b` for numbers, which drops the fraction of two ints.
+     * A plain `a / b` keeps it, as in TypeScript.
+     */
+    div(a: number, b: number): number;
     /** Transforms to `a % b` in GDScript (remainder/modulo) */
     rem<
       const L extends Record<typeof __ops_rem, any>,
@@ -432,6 +445,11 @@ declare const gd: {
       a: L,
       b: R,
     ): OpResult<typeof __ops_eq, L, R>;
+    /** Transforms to `a == b` in GDScript, for two of a type: arrays, dictionaries, plain objects */
+    eq<T extends object>(
+      a: (T & _Comparable<T>) | null,
+      b: NoInfer<T> | null,
+    ): boolean;
     /** Transforms to `a != b` in GDScript. Any value compares with an `unknown` one. */
     ne<A, B>(
       a: A,
@@ -445,6 +463,11 @@ declare const gd: {
       a: L,
       b: R,
     ): OpResult<typeof __ops_ne, L, R>;
+    /** Transforms to `a != b` in GDScript, for two of a type: arrays, dictionaries, plain objects */
+    ne<T extends object>(
+      a: (T & _Comparable<T>) | null,
+      b: NoInfer<T> | null,
+    ): boolean;
     /** Transforms to `a > b` in GDScript */
     gt<
       L extends Record<typeof __ops_gt, any>,

@@ -40,6 +40,7 @@ export {
   type TupleTypeReference,
   type Type,
   type TypeReference,
+  type IntersectionType,
   type UnionType,
 } from 'typescript/sync';
 export { createVariableStatement } from 'typescript/ast/factory';

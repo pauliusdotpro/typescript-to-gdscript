@@ -32,6 +32,21 @@ const BARE_ANNOTATION = /^@[A-Za-z_]\w*\s*(\(.*\))?$/;
  */
 const BLOCK_MARKER = /\0block:(\d+)\0/;
 
+/** A line break between tokens; a comment or a string that may hold one. */
+const LINE_BREAK = /#[^\n]*|"(?:[^"\\]|\\[\s\S])*"|\n/g;
+
+/** A line to write in front of the next one, or a step in or out. */
+export type PreludeItem =
+  | {
+      text: string;
+      line: number;
+      col: number;
+      /** The indent level its text was made for. */
+      level?: number;
+    }
+  | { indent: 1 | -1 };
+export type Prelude = PreludeItem[];
+
 export class GDScriptEmitter {
   private output: string[] = [];
   private currentLine = 1;
@@ -42,6 +57,7 @@ export class GDScriptEmitter {
   private sourceFile: string;
   private blocks = new Map<number, () => void>();
   private nextBlockId = 1;
+  private prelude: Prelude = [];
 
   constructor(
     sourceFile: string,
@@ -105,18 +121,9 @@ export class GDScriptEmitter {
     return `\0block:${id}\0`;
   }
 
-  /**
-   * Give up the blocks reserved in a text that is not going to be written,
-   * because something around it was reported and replaced.
-   */
-  discardBlocks(text: string): void {
-    for (const [, id] of text.matchAll(new RegExp(BLOCK_MARKER, 'g'))) {
-      this.blocks.delete(Number(id));
-    }
-  }
-
   /** Write text followed by a newline, with mapping at column 0 (line start). */
   writeLine(text: string, originalLine: number, originalColumn: number): void {
+    this.flushPrelude();
     const indent = this.indentStr.repeat(this.indentLevel);
     if (!text.includes('\0')) {
       this.write(indent + text, originalLine, originalColumn);
@@ -162,6 +169,49 @@ export class GDScriptEmitter {
     this.output.pop();
     this.currentLine--;
     this.write(text + '\n');
+  }
+
+  // ---- What an expression needs done first (`prelude.ts`) ----
+
+  precede(item: PreludeItem): void {
+    this.prelude.push(
+      'text' in item ? { level: this.indentLevel, ...item } : item,
+    );
+  }
+
+  /** Run `emit`, and take what it wants in front instead of leaving it. */
+  capture<T>(emit: () => T): [T, Prelude] {
+    const outer = this.prelude;
+    const own: Prelude = [];
+    this.prelude = own;
+    try {
+      return [emit(), own];
+    } finally {
+      this.prelude = outer;
+    }
+  }
+
+  /** Write what the expressions emitted so far need done first. */
+  flushPrelude(): void {
+    while (this.prelude.length > 0) {
+      const items = this.prelude;
+      this.prelude = [];
+      for (const item of items) {
+        if ('indent' in item) {
+          this.indentLevel += item.indent;
+          continue;
+        }
+        const { text, line, col, level = this.indentLevel } = item;
+        // The lines of a dictionary are indented already.
+        const more = this.indentStr.repeat(
+          Math.max(0, this.indentLevel - level),
+        );
+        const indented = text.replaceAll(LINE_BREAK, (found) =>
+          found === '\n' ? `\n${more}` : found,
+        );
+        this.writeLine(indented, line, col);
+      }
+    }
   }
 
   /** Write an empty line */
@@ -223,6 +273,9 @@ export class GDScriptEmitter {
    * that writes a `.gd` missing a function body.
    */
   assertBlocksDrained(): void {
+    if (this.prelude.length > 0) {
+      throw new Error('Statements an expression needs were never written');
+    }
     if (this.blocks.size === 0) return;
     const ids = [...this.blocks.keys()].join(', ');
     throw new Error(

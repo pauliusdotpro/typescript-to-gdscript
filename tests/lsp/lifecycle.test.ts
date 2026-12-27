@@ -129,7 +129,7 @@ it('goes on with another compiler when that one dies', async () => {
     `export class A extends Node {\n  t: String = '';\n  a = ${value};\n}\n`;
   editor.open('src/a.ts', source('1'));
   await editor.shown('src/a.ts', (all) => all.length === 0);
-  for (const value of ['this.t ?? 1', '2']) {
+  for (const value of ['1 in [this.t]', '2']) {
     const below = await processesBelow(editor.server.pid!);
     const [pid] = [...below].find(([, name]) => /tsc/i.test(name))!;
     process.kill(pid, 'SIGKILL');
@@ -152,7 +152,7 @@ it('ends a compiler that gives no answer, and goes on with another', async () =>
   const below = await processesBelow(editor.server.pid!);
   const [pid] = [...below].find(([, name]) => /tsc/i.test(name))!;
   suspend(pid);
-  editor.change('src/a.ts', source('this.t ?? 1'));
+  editor.change('src/a.ts', source('1 in [this.t]'));
   await editor.shown('src/a.ts', (all) => all.length === 1);
   await untilEnded(pid);
   expect(editor.logs('showMessage')).toBe('');

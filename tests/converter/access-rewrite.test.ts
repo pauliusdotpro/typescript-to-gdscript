@@ -17,7 +17,8 @@ import type { GodotClassRegistry } from '../../src/typings/godot-registry.ts';
  */
 
 const SOURCE = `
-interface Vector2 { x: number }
+declare interface Vector2 { x: number }
+type Sprite2D = { x: number };
 interface Cfg { a?: number }
 interface Dictionary { get(k: string): unknown }
 type DictAlias = Dictionary;
@@ -26,6 +27,7 @@ class Klass { p: number = 1 }
 let anon = { k: 1 };
 let lit: { v?: number } = {};
 let vec: Vector2 = { x: 1 };
+let own: Sprite2D = { x: 1 };
 let cfg: Cfg = { a: 1 };
 let dict: Dictionary = null as any;
 let aliased: DictAlias = null as any;
@@ -38,7 +40,7 @@ let anyVal: any = 1;
 
 /** Stub registry: knows Vector2 as a constructor (value type). */
 const stubRegistry = {
-  hasClass: (n: string) => n === 'Node',
+  hasClass: (n: string) => n === 'Node' || n === 'Sprite2D',
   isConstructor: (n: string) => n === 'Vector2',
   isGlobalEnum: () => false,
 } as unknown as GodotClassRegistry;
@@ -98,6 +100,10 @@ describe('isPlainObjectType — with registry', () => {
 
   it('rejects Godot registry types even when declared as interfaces', () => {
     expect(isPlainObjectType(typeOf('vec'), checker, stubRegistry)).toBe(false);
+  });
+
+  it('accepts a type of the user with the name of an engine class', () => {
+    expect(isPlainObjectType(typeOf('own'), checker, stubRegistry)).toBe(true);
   });
 
   it('rejects Dictionary — directly and through a type alias', () => {

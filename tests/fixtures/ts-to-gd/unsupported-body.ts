@@ -28,23 +28,18 @@ export class UnsupportedBody extends Node {
 
   // A rejected `break` marks the branch it was written in, not the
   // line above the `match` — the marker goes where the emitter is, so
-  // reporting has to happen while the branch is being emitted.
+  // reporting has to happen while the branch is being emitted. This one
+  // can't go: the last line would have to run after two of three ways.
   switch_break_marker(value: int) {
     switch (value) {
       case 1:
         print('one');
-        break;
-      case 2:
-        break;
+        if (value > 0) {
+          if (value > 1) break;
+          print('two');
+        }
+        print('after');
     }
-  }
-
-  // A rejected OPERATOR leaves `null` where its value would go: the
-  // operator itself would fail the whole `--emit-on-error` file in Godot.
-  rejected_operators(k: int): void {
-    let unsigned = k >>> 1;
-    let before = k++;
-    print(unsigned, before);
   }
 
   // Erased down to nothing, so the block still needs `pass`.

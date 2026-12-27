@@ -16,7 +16,8 @@ It brings its own TypeScript, so it doesn't matter which version the editor uses
 - **Conversion errors** — unsupported TS features; `.gd` is NOT emitted:
   - `var` keyword (use `let` or `const`)
   - `undefined` keyword as a value (use `null`)
-  - Optional chaining (`?.`), nullish coalescing (`??`, `??=`)
+  - An array, dictionary or value type that is never `null` as a condition
+  - `=== null` on a value that may be `undefined`
   - Spread operator (`...`), destructuring
   - `yield`, `for...in`
   - Multiple classes per file
@@ -24,7 +25,6 @@ It brings its own TypeScript, so it doesn't matter which version the editor uses
 - **Type errors** — `.gd` is still emitted, but the editor shows them as errors:
   - `undefined` in function parameter type annotations
   - Argument that may be `undefined`
-  - `||`/`&&` used as a non-boolean value
   - A callback that takes fewer arguments than it is called with
   - A value that doesn't fit its place in GDScript: a dictionary without types in a typed one, a number key in a dictionary with string keys
   - `x in y` where `y` is a value-type primitive (Vector2, Color, Transform2D, etc.), an array (`Array<T>`, `T[]`, a tuple, `Packed*Array`), a number, or a boolean — only a dictionary keeps `in`'s meaning; on an array use `.has(value)`
@@ -68,7 +68,7 @@ These come from the `export namespace Foo { ... }` + `export class Foo` merge th
 - `TS2377` — "Constructors for derived classes must contain a 'super' call"
 - `TS17009` — "'super' must be called before accessing 'this'"
 
-These two exist because a JavaScript object doesn't exist until the base constructor has run. Nothing here runs as JavaScript, and GDScript's `_init` has no such rule — `self` is live throughout, and the parent `_init` runs only if you call it. So **`super()` is optional in a constructor**; write it when you mean to run the parent's `_init`, leave it out when you don't. See [`super` calls](/typescript-to-gdscript/reference/transform-rules/#super-calls).
+Most constructors here have an engine class above them, where there is nothing to call. tstogd reports a missing `super()` itself where it makes a difference. See [`super` calls](/typescript-to-gdscript/reference/transform-rules/#super-calls).
 
 - `TS2322` / `TS2345` about a missing key named like a dictionary method, as in `{ id: 'x' }` for `{ id: string; size?: int }`.
 

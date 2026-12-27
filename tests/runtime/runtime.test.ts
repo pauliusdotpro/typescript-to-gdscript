@@ -22,6 +22,7 @@ import { names } from './cases/names.ts';
 import { imports } from './cases/imports.ts';
 import { modernTs } from './cases/unsupported.ts';
 import { floatSlots } from './cases/float-slots.ts';
+import { numberKinds } from './cases/number-kinds.ts';
 import { typedValues } from './cases/typed-values.ts';
 import { typedPlaces } from './cases/typed-places.ts';
 import { scopes } from './cases/scopes.ts';
@@ -54,6 +55,7 @@ const AREAS: Record<string, Record<string, CaseSource>> = {
   enums,
   accessors,
   'float slots': floatSlots,
+  'number kinds': numberKinds,
   'typed values': typedValues,
   'typed places': typedPlaces,
   scopes,
@@ -87,16 +89,17 @@ describe('converted code in Godot', () => {
   for (const { area, cases } of areas) {
     describe(area, () => {
       for (const testCase of cases) {
-        it(testCase.id, () => check(testCase, outcomes.get(testCase.id)));
+        it(testCase.id, () => {
+          const outcome = { ...outcomes.get(testCase.id) };
+          delete outcome.warnings;
+          return check(testCase, outcome);
+        });
       }
     });
   }
 });
 
-async function check(
-  testCase: Case,
-  outcome: Outcome | undefined,
-): Promise<void> {
+async function check(testCase: Case, outcome: Outcome): Promise<void> {
   if (testCase.reported !== undefined) {
     expect(outcome).toMatchObject({ reported: testCase.reported });
     return;

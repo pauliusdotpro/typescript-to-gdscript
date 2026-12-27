@@ -17,14 +17,13 @@ import {
   gdTypeOf,
   isTypedCollection,
 } from './emitted-type.ts';
+import { convertedCast } from './json-cast.ts';
+import { dictionaryPlace } from './literal-place.ts';
+import { assignmentsTo } from './stored-values.ts';
 import type { TransformerDelegate } from './transformer-types.ts';
+import { written } from './declared-type.ts';
 import { isDictionaryLiteral, withoutWrappers } from './typed-dictionary.ts';
-import {
-  calledDeclaration,
-  declarationsOf,
-  dictionaryPlace,
-  placeType,
-} from './value-type.ts';
+import { calledDeclaration, declarationsOf, placeType } from './value-type.ts';
 
 /** `Array[int]`, `''` for a value that certainly has none, null: not known. */
 export type RuntimeType = string | null;
@@ -73,6 +72,8 @@ export function runtimeType(
   value: ts.Expression,
   by: Proof,
 ): RuntimeType {
+  const cast = convertedCast(t, value);
+  if (cast) return collectionType(t, written(cast)) ?? '';
   const node = withoutWrappers(value);
   if (ts.isArrayLiteralExpression(node)) {
     const type = placeType(t, node);
@@ -88,7 +89,6 @@ export function runtimeType(
       runtimeType(t, node.whenFalse, by),
     ]);
   }
-  if (by === 'values' && isJsonValue(t, node)) return '';
   if (ts.isCallExpression(node)) return resultType(t, node, by);
   if (!ts.isIdentifier(node) && !ts.isPropertyAccessExpression(node)) {
     return null;
@@ -147,47 +147,6 @@ function heldType(t: TransformerDelegate, d: Holder, by: Proof): RuntimeType {
   return values && common(values.map((v) => runtimeType(t, v, by)));
 }
 
-interface Assignment {
-  target: ts.Identifier | ts.StringLiteral;
-  value: ts.Expression;
-}
-
-/** All `x = value` and `a.x = value` of the project, by the name `x`. */
-const assignments = new WeakMap<ts.Program, Map<string, Assignment[]>>();
-
-function assignmentsTo(t: TransformerDelegate, name: string): Assignment[] {
-  const { program } = t.ctx;
-  let byName = assignments.get(program);
-  if (!byName) {
-    const found = new Map<string, Assignment[]>();
-    const visit = (node: ts.Node): void => {
-      if (
-        ts.isBinaryExpression(node) &&
-        node.operatorToken.kind === ts.SyntaxKind.EqualsToken
-      ) {
-        const left = withoutWrappers(node.left);
-        const target = ts.isPropertyAccessExpression(left)
-          ? left.name
-          : ts.isElementAccessExpression(left)
-            ? left.argumentExpression
-            : left;
-        if (ts.isIdentifier(target) || ts.isStringLiteral(target)) {
-          const list = found.get(target.text);
-          const assignment = { target, value: node.right };
-          if (list) list.push(assignment);
-          else found.set(target.text, [assignment]);
-        }
-      }
-      node.forEachChild(visit);
-    };
-    for (const file of ts.getCodeFiles(program)) {
-      if (!file.isDeclarationFile) visit(file);
-    }
-    assignments.set(program, (byName = found));
-  }
-  return byName.get(name) ?? [];
-}
-
 /**
  * What the project assigns to a variable or property, null for a value that
  * can't be told.
@@ -200,18 +159,13 @@ function assignedValues(
   const { checker } = t.ctx;
   const symbol = checker.getSymbolAtLocation(d.name);
   const values: (ts.Expression | null)[] = [];
-  for (const { target, value } of assignmentsTo(t, name)) {
-    // A local is only assigned in its own file.
-    if (
-      ts.isVariableDeclaration(d) &&
-      target.getSourceFile() !== d.getSourceFile()
-    ) {
-      continue;
-    }
-    const assigned = checker.getSymbolAtLocation(target);
+  const assigned = assignmentsTo(t.ctx.program, d, name);
+  checker.prefetchSymbols(assigned.map(({ target }) => target));
+  for (const { target, value } of assigned) {
+    const own = checker.getSymbolAtLocation(target);
     // An access TypeScript can't resolve may be this one.
-    if (!assigned || !symbol) values.push(null);
-    else if (assigned === symbol) values.push(value);
+    if (!own || !symbol) values.push(null);
+    else if (own === symbol) values.push(value);
   }
   return values;
 }
@@ -365,10 +319,15 @@ export function madeType(
 
 /** The values a function returns, null when one is not known. */
 export function returnedValues(
-  fn: ts.MethodDeclaration | ts.FunctionDeclaration,
+  fn:
+    | ts.MethodDeclaration
+    | ts.FunctionDeclaration
+    | ts.ArrowFunction
+    | ts.FunctionExpression,
 ): ts.Expression[] | null {
   // An overload signature, or a method a subclass has to write.
-  if (!fn.body || fn.asteriskToken) return null;
+  if (!fn.body || (!ts.isArrowFunction(fn) && fn.asteriskToken)) return null;
+  if (!ts.isBlock(fn.body)) return [fn.body];
   const returned: (ts.Expression | undefined)[] = [];
   const visit = (node: ts.Node): void => {
     if (ts.isFunctionLike(node) || ts.isClassLikeDeclaration(node)) return;
@@ -378,88 +337,6 @@ export function returnedValues(
   fn.body.forEachChild(visit);
   const values = returned.filter((v) => v !== undefined);
   return values.length > 0 && values.length === returned.length ? values : null;
-}
-
-// ─── JSON ────────────────────────────────────────────────────
-
-/**
- * True for a value read out of parsed JSON: Godot's parser never gives an array
- * or a dictionary element types, whatever the result is cast to.
- */
-function isJsonValue(t: TransformerDelegate, value: ts.Expression): boolean {
-  const node = withoutWrappers(value);
-  if (ts.isConditionalExpression(node)) {
-    const parts = [node.whenTrue, node.whenFalse].filter(
-      (v) => withoutWrappers(v).kind !== ts.SyntaxKind.NullKeyword,
-    );
-    return parts.length > 0 && parts.every((v) => isJsonValue(t, v));
-  }
-  if (ts.isElementAccessExpression(node)) {
-    return isJsonValue(t, node.expression);
-  }
-  if (ts.isCallExpression(node)) {
-    if (declarationsOf(t, node.expression).some(isJsonMember)) return true;
-    const callee = node.expression;
-    if (
-      ts.isPropertyAccessExpression(callee) &&
-      callee.name.text === 'get' &&
-      isDictionaryMethod(t, node)
-    ) {
-      return isJsonValue(t, callee.expression);
-    }
-    const fn = calledDeclaration(t, node);
-    if (
-      !fn ||
-      isAmbient(fn) ||
-      (!ts.isMethodDeclaration(fn) && !ts.isFunctionDeclaration(fn)) ||
-      isTypedCollection(gdTypeOf(t, fn.type))
-    ) {
-      return false;
-    }
-    return once(t, 'values', fn.body ?? fn, false, () => {
-      const values = (returnedValues(fn) ?? []).filter(
-        (v) => withoutWrappers(v).kind !== ts.SyntaxKind.NullKeyword,
-      );
-      return values.length > 0 && values.every((v) => isJsonValue(t, v));
-    });
-  }
-  if (!ts.isIdentifier(node) && !ts.isPropertyAccessExpression(node)) {
-    return false;
-  }
-  const [d] = declarationsOf(t, node);
-  if (d && isJsonMember(d)) return true;
-  if (
-    ts.isPropertyAccessExpression(node) &&
-    (!d || ts.isPropertySignatureDeclaration(d)) &&
-    isJsonValue(t, node.expression)
-  ) {
-    // Something else may have been stored there since.
-    return (
-      !d ||
-      assignedValues(t, d as ts.PropertySignatureDeclaration, node.name.text)
-        .length === 0
-    );
-  }
-  if (!d || isAmbient(d)) return false;
-  if (ts.isVariableDeclaration(d) || ts.isPropertyDeclaration(d)) {
-    if (isTypedCollection(emittedType(t, d))) return false;
-    return once(t, 'values', d.name, false, () => {
-      const values = heldValues(t, d);
-      return !!values && values.every((v) => isJsonValue(t, v));
-    });
-  }
-  return false;
-}
-
-/** `JSON.parse_string()`, and the `data` of a `JSON` object. */
-function isJsonMember(d: ts.Declaration): boolean {
-  const name = ts.getNameOfDeclaration(d)?.getText();
-  return (
-    isAmbient(d) &&
-    (name === 'parse_string' || name === 'data' || name === 'get_data') &&
-    ts.isClassDeclaration(d.parent) &&
-    d.parent.name?.text === 'JSON'
-  );
 }
 
 /** True for a namespace constant, a GDScript `const`. */

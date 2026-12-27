@@ -17,6 +17,12 @@ import { emitBody, emitStatementExpression } from './statements.ts';
 import { emitExpr } from './expressions.ts';
 import { isReferenceType } from '../common/index.ts';
 import { escapeTsBindingName } from './identifiers.ts';
+import {
+  copyName,
+  lambdaCopies,
+  parameterNames,
+  tsLocalName,
+} from './lambda-copies.ts';
 import { firstSyntaxChild, typeSourceText } from './syntax-children.ts';
 
 /**
@@ -354,9 +360,14 @@ export function emitLambda(node: SyntaxNode, ctx: GdToTsContext): string {
   const returnTypeNode = node.childForFieldName('return_type');
   const bodyNode = node.childForFieldName('body');
 
+  const { firstLines, names, given } = writeCopies(node, ctx);
+
   // Register lambda params in scope for type inference (e.g. operator overload detection)
   const savedLocalVars = new Set(ctx.localVars);
   const savedLocalVarTypes = new Map(ctx.localVarTypes);
+  const savedCopies = ctx.localCopies;
+  ctx.localCopies = new Map([...savedCopies, ...names]);
+  for (const name of parameterNames(node)) ctx.localCopies.delete(name);
   collectParamNames(paramsNode, ctx);
 
   // `await` inside a lambda body makes it an async arrow function; wrap the
@@ -368,36 +379,84 @@ export function emitLambda(node: SyntaxNode, ctx: GdToTsContext): string {
   const returnType = returnTypeNode
     ? emitReturnType(returnTypeNode, ctx, isAsync)
     : '';
-
-  let result: string;
-
-  // Check if body is a single return expression
-  if (bodyNode && bodyNode.namedChildren.length === 1) {
-    const stmt = bodyNode.namedChildren[0]!;
-    const returned =
-      stmt.type === SyntaxType.ReturnStatement
-        ? firstSyntaxChild(stmt)
-        : undefined;
-    if (returned) {
-      result = `${asyncPrefix}(${params})${returnType} => ${emitExpr(returned, ctx)}`;
-    } else if (
-      stmt.type === SyntaxType.ExpressionStatement &&
-      stmt.namedChildren.length > 0
-    ) {
-      const expr = stmt.namedChildren[0]!;
-      result = `${asyncPrefix}(${params})${returnType} => { ${emitStatementExpression(expr, ctx)}; }`;
-    } else {
-      const body = bodyNode ? emitBody(bodyNode, ctx, 2) : '';
-      result = `${asyncPrefix}(${params})${returnType} => {\n${body}\n  }`;
-    }
-  } else {
-    // Multi-statement lambda
-    const body = bodyNode ? emitBody(bodyNode, ctx, 2) : '';
-    result = `${asyncPrefix}(${params})${returnType} => {\n${body}\n  }`;
-  }
+  const header = `${asyncPrefix}(${params})${returnType} =>`;
+  const result = `${header} ${emitLambdaBody(bodyNode, firstLines, ctx)}`;
 
   // Restore scope
   ctx.localVars = savedLocalVars;
   ctx.localVarTypes = savedLocalVarTypes;
-  return result;
+  ctx.localCopies = savedCopies;
+  if (given.length === 0) return result;
+  const [copies, values] = [given.map(([c]) => c), given.map(([, v]) => v)];
+  return `((${copies.join(', ')}) => ${result})(${values.join(', ')})`;
+}
+
+function emitLambdaBody(
+  bodyNode: SyntaxNode | null,
+  firstLines: readonly string[],
+  ctx: GdToTsContext,
+): string {
+  const [stmt, ...rest] = bodyNode?.namedChildren ?? [];
+  const returned =
+    stmt?.type === SyntaxType.ReturnStatement
+      ? firstSyntaxChild(stmt)
+      : undefined;
+  const value =
+    stmt?.type === SyntaxType.ExpressionStatement
+      ? stmt.namedChildren[0]
+      : undefined;
+  // A body of one expression has no line of its own for what goes before it.
+  if (rest.length === 0 && (returned || value)) {
+    const outerLines = ctx.linesBefore;
+    ctx.linesBefore = [];
+    const text = returned
+      ? emitExpr(returned, ctx)
+      : emitStatementExpression(value!, ctx);
+    const lines = [...firstLines, ...ctx.linesBefore];
+    ctx.linesBefore = outerLines;
+    if (lines.length === 0) return returned ? text : `{ ${text}; }`;
+    const all = [...lines, `${returned ? 'return ' : ''}${text};`];
+    return `{\n${all.map((line) => `    ${line}`).join('\n')}\n  }`;
+  }
+  const body = bodyNode ? emitBody(bodyNode, ctx, 2) : '';
+  const lines = firstLines.map((line) => `    ${line}\n`).join('');
+  return `{\n${lines}${body}\n  }`;
+}
+
+/**
+ * Write out the copies a lambda has of the locals around it, where sharing the
+ * variable would give another result.
+ */
+function writeCopies(
+  node: SyntaxNode,
+  ctx: GdToTsContext,
+): {
+  /** Go first in the lambda: the copies that it changes. */
+  firstLines: string[];
+  /** The names of the copies in the lambda. */
+  names: Map<string, string>;
+  /** Copies that have no line to go on, with their values. */
+  given: [string, string][];
+} {
+  const firstLines: string[] = [];
+  const names = new Map<string, string>();
+  const given: [string, string][] = [];
+  for (const { name, changesLater, changesInside } of lambdaCopies(node, ctx)) {
+    let value = tsLocalName(ctx, name);
+    if (changesLater) {
+      const copy = copyName(ctx, name);
+      if (ctx.linesBefore) ctx.linesBefore.push(`const ${copy} = ${value};`);
+      else given.push([copy, value]);
+      value = copy;
+    }
+    if (changesInside) {
+      const copy = copyName(ctx, name);
+      const gdType = ctx.localVarTypes.get(name);
+      const type = gdType && widenInType(gdType, tsTypeOf(gdType, ctx), ctx);
+      firstLines.push(`let ${copy}${type ? `: ${type}` : ''} = ${value};`);
+      value = copy;
+    }
+    names.set(name, value);
+  }
+  return { firstLines, names, given };
 }

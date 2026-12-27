@@ -26,10 +26,13 @@ import {
 } from '../common/gd-names.ts';
 import { tsTypeNodeToGdType } from '../common/index.ts';
 import type { ImportEntry } from './imports.ts';
+import { emitClosed } from './prelude.ts';
 import type { TransformerDelegate } from './transformer-types.ts';
 import { emitClassMembers } from './class-body.ts';
+import { emitFileScopeEnum } from './file-enum.ts';
 import { emitAnnotations } from './annotations.ts';
 import { reportScriptMemberName } from './script-member-name.ts';
+import { isVariableConstant } from './namespace-constants.ts';
 import { provenDictionaryType } from './typed-dictionary.ts';
 import { emitCommentsAbove, emitNamespaceComments } from './inline-comments.ts';
 import {
@@ -108,116 +111,13 @@ export function emitFileScopeVariable(
     if (leadingBlank) t.emitter.writeEmptyLine();
     const isFirst = decl === node.declarationList.declarations[0];
     emitDeclarationComments(t, isFirst ? node : decl);
-    let line = `const ${name}`;
+    const keyword = isVariableConstant(t.ctx, decl) ? 'static var' : 'const';
+    let line = `${keyword} ${name}`;
     if (gdType) line += `: ${gdType}`;
-    line += ` = ${t.emitExpression(decl.initializer)}`;
+    line += ` = ${emitClosed(t, decl.initializer)}`;
     t.emitter.writeLine(line, pos.line, pos.col);
   }
   emitTrailingComments(t, node);
-}
-
-// ---- File-scope native `enum` lifting ----
-//
-// `enum X { A, B, C }` at file scope becomes `enum X { A, B, C }`
-// inside the script class body. Auto-incrementing values are
-// preserved. Explicit numeric initializers map directly. String
-// initializers are an error — GDScript enums are integer-only.
-//
-// We deliberately don't try to evaluate non-literal initializers
-// (e.g. `A = OTHER_CONST + 1`); GDScript itself accepts certain
-// const expressions in enum initializers and Godot's validator
-// catches anything it can't evaluate. Per the design, the converter
-// emits what the user wrote and lets Godot enforce semantic rules.
-
-export function emitFileScopeEnum(
-  node: ts.EnumDeclaration,
-  t: TransformerDelegate,
-  opts?: { leadingBlank?: boolean },
-): void {
-  const leadingBlank = opts?.leadingBlank ?? true;
-  const pos = t.getLineAndCol(node);
-  const name = node.name.text;
-
-  const members: { text: string; node: ts.EnumMember }[] = [];
-  const add = (text: string, member: ts.EnumMember) =>
-    members.push({ text, node: member });
-  for (const member of node.members) {
-    const memberName = member.name.getText();
-    const init = member.initializer;
-    if (!init) {
-      add(memberName, member);
-      continue;
-    }
-    if (ts.isStringLiteral(init) || ts.isNoSubstitutionTemplateLiteral(init)) {
-      t.addDiagnostic(
-        init,
-        'error',
-        `Enum member "${memberName}" has a string value. GDScript enums only support integer values — remove the initializer or use a numeric one.`,
-      );
-      // Drop the bad initializer; emit just the name so we still
-      // produce parseable GD.
-      add(memberName, member);
-      continue;
-    }
-    // Pass through whatever the user wrote (numeric literal,
-    // negation, identifier reference to another const). Godot
-    // will reject unevaluable forms during validation.
-    add(`${memberName} = ${init.getText()}`, member);
-  }
-
-  // Same blank-line policy as file-scope const — one blank before
-  // each top-level emission keeps mixed source readable. Suppressed
-  // inside a class body (`leadingBlank: false`).
-  if (leadingBlank) t.emitter.writeEmptyLine();
-  emitDeclarationComments(t, node);
-  const closeBrace = node.getLastToken(t.ctx.sourceFile)!;
-  if (hasComment(t, node.members.pos, closeBrace.getStart())) {
-    // One value per line, so that each comment stays with its value.
-    t.emitter.writeLine(`enum ${name} {`, pos.line, pos.col);
-    t.emitter.indent();
-    members.forEach((member, i) => {
-      const at = t.getLineAndCol(member.node);
-      emitDeclarationComments(t, member.node, {
-        first: i === 0,
-      });
-      t.emitter.writeLine(`${member.text},`, at.line, at.col);
-      emitTrailingComments(t, member.node);
-      const next = node.members[i + 1]?.pos ?? node.members.end;
-      if (next > member.node.end) {
-        emitTrailingComments(t, member.node, { end: next });
-      }
-    });
-    t.emitLeadingComments(closeBrace);
-    t.emitter.dedent();
-    t.emitter.writeLine('}', pos.line, pos.col);
-  } else {
-    const values = members.map((m) => m.text).join(', ');
-    t.emitter.writeLine(`enum ${name} { ${values} }`, pos.line, pos.col);
-  }
-  emitTrailingComments(t, node);
-}
-
-/** True when there is a comment between two positions of the source. */
-function hasComment(
-  t: TransformerDelegate,
-  start: number,
-  end: number,
-): boolean {
-  const scanner = ts.createScanner(/* skipTrivia */ false);
-  scanner.setText(t.ctx.sourceFile.text, start, end - start);
-  for (
-    let token = scanner.scan();
-    token !== ts.SyntaxKind.EndOfFile;
-    token = scanner.scan()
-  ) {
-    if (
-      token === ts.SyntaxKind.SingleLineCommentTrivia ||
-      token === ts.SyntaxKind.MultiLineCommentTrivia
-    ) {
-      return true;
-    }
-  }
-  return false;
 }
 
 // ---- File-scope class lifting (→ GDScript inner class) ----
@@ -319,6 +219,7 @@ export function emitFileScopeClass(
   }
   t.emitter.writeLine(`class ${name}${extendsClause}:`, pos.line, pos.col);
   t.emitter.indent();
+  const mark = t.emitter.mark();
 
   // Paired namespace's lifted content comes FIRST (consts, enums,
   // nested inner classes). Emitted at the CURRENT indent (inside this
@@ -333,32 +234,23 @@ export function emitFileScopeClass(
         ts.isEnumDeclaration(s) ||
         ts.isClassDeclaration(s),
     );
+  t.generated.open();
   if (pairedStatements && pairedStatements.length > 0) {
     emitNamespaceBody(pairedStatements, t, importMap, true);
   }
 
-  // Class's own members — shared walker from `class-body.ts`. Inner
-  // class context:
-  //   - no leading blank (members pack tight after `class Foo:`)
-  //   - `pass` if totally empty (GDScript requires a body)
-  //   - `hasPriorContent` forwarded so the first member's spacing
-  //     logic sees the paired-namespace content as a predecessor.
-  const hasAnyClassMember = node.members.some(
-    (m) =>
-      ts.isPropertyDeclaration(m) ||
-      ts.isMethodDeclaration(m) ||
-      ts.isConstructorDeclaration(m) ||
-      ts.isGetAccessorDeclaration(m) ||
-      ts.isSetAccessorDeclaration(m),
-  );
+  // Class's own members — shared walker from `class-body.ts`. No leading
+  // blank, members pack tight after `class Foo:`; `hasPriorContent` lets the
+  // spacing of the first one see the namespace's content above it.
   emitClassMembers(node, t, {
     leadingBlank: false,
-    // Only emit `pass` when NEITHER the namespace NOR the class body
-    // contributed anything — otherwise the `pass` would duplicate with
-    // actual content.
-    passIfEmpty: !hasNamespaceContent && !hasAnyClassMember,
     hasPriorContent: hasNamespaceContent,
   });
+  t.generated.close(t);
+  // GDScript requires a body, and a member can put nothing into it.
+  if (!t.emitter.hasCodeSince(mark)) {
+    t.emitter.writeLine('pass', pos.line, pos.col);
+  }
 
   t.emitter.dedent();
 }

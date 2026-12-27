@@ -1,28 +1,41 @@
 import * as ts from '../../typescript/index.ts';
 import { emitTemplateExpression } from './template.ts';
-import {
-  typeContainsUndefined,
-  checkUndefinedArguments,
-} from './parameters.ts';
-import {
-  isAssignmentTarget,
-  isChainedAccess,
-  isPlainObjectType,
-} from './access-rewrite.ts';
+import { checkUndefinedArguments } from './parameters.ts';
+import { isReadWithGet } from './access-rewrite.ts';
 import { getOwnClassName, isStaticContext } from './own-class-ref.ts';
+import { emitVariableConstant } from './namespace-constants.ts';
+import { ownClassValue } from './self-constant.ts';
 import type { TransformerDelegate } from './transformer-types.ts';
+import { checkClassIndex } from './class-index.ts';
 import { emitOwnField, isMemberAccess, localName } from './accessor-field.ts';
 import { emitImportedMember } from './module-imports.ts';
 import { gdClassSpelling, resolvedDeclarations } from '../common/gd-names.ts';
 import { godotClassName } from '../../typings/type-mapping.ts';
 import { joinList } from './inline-comments.ts';
+import { elementFunction, mayBeMissing } from './missing-element.ts';
+import { emitJsonCast } from './json-cast.ts';
 import { emitLambda } from './lambda.ts';
 import { checkCallbackArity } from './callback-arity.ts';
 import { checkNativeEnumAccess } from './native-enum-access.ts';
-import { VOID_OPERATOR_ERROR } from './void-value.ts';
 import { withCollectionType } from './typed-collection.ts';
-import { floatLiteral, needsFloatCast } from './float-slot.ts';
-import { emitIncrement, emitPrefixUnary } from './operator-tokens.ts';
+import { neededCast, placedLiteral } from './float-slot.ts';
+import { checkFraction } from './number-checks.ts';
+import {
+  emitPrefixUnary,
+  isAssignmentOperator,
+  withoutOuterWrappers,
+} from './operator-tokens.ts';
+import { emitAssignment } from './assignment.ts';
+import { discard } from './discard.ts';
+import { isStep } from './place-names.ts';
+import { withOperands } from './operands.ts';
+import { emitOptionalChain, openLink } from './optional-chain.ts';
+import { emitChoice } from './prelude.ts';
+import { emitTypeofValue } from './object-operators.ts';
+import { emitCondition } from './truthiness.ts';
+import { checkAwait } from './promises.ts';
+import { emitBoxedUse } from './capture-boxes.ts';
+import { emitRecursiveUse } from './recursion.ts';
 import { emitBinaryExpression } from './binary-expression.ts';
 import { emitCallExpression } from './calls.ts';
 import { emitPropertyAccess } from './property-access.ts';
@@ -33,14 +46,7 @@ import {
   isDictionaryType,
 } from './dictionary-keys.ts';
 import { emitNumericLiteral } from './literals.ts';
-import {
-  atom,
-  Prec,
-  prefix,
-  receiver,
-  ternary,
-  type GdExpr,
-} from './precedence.ts';
+import { atom, Prec, prefix, receiver, type GdExpr } from './precedence.ts';
 
 // ---- Main Expression Emitter ----
 
@@ -60,13 +66,39 @@ export function emitGdExpr(
   t: TransformerDelegate,
   node: ts.Expression,
 ): GdExpr {
+  const done = t.emitted.get(node);
+  if (done) return done;
+  const link = openLink(t, node);
+  if (link) return emitOptionalChain(t, node, link);
+  return withOperands(t, node, () => emitTyped(t, node));
+}
+
+/** With the types that a cast says of parsed JSON. */
+function emitTyped(t: TransformerDelegate, node: ts.Expression): GdExpr {
+  const json = emitJsonCast(t, node, (value) =>
+    value === node ? emitWhole(t, node) : t.emitGdExpr(value),
+  );
+  return json === null ? emitWhole(t, node) : atom(json);
+}
+
+function emitWhole(t: TransformerDelegate, node: ts.Expression): GdExpr {
   checkCallbackArity(t, node);
   checkDictionaryValue(t, node);
+  checkFraction(t, node);
   const result = emitNode(t, node);
   const expr = typeof result === 'string' ? atom(result) : result;
-  if (needsFloatCast(t, node)) return atom(`float(${expr.text})`);
+  const cast = neededCast(t, node);
+  if (cast) return atom(`${cast}(${expr.text})`);
   const typed = withCollectionType(t, node, expr.text);
   return typed === expr.text ? expr : atom(typed);
+}
+
+/** An assignment, `x++` or `a, b`, which goes in front of the statement. */
+function isDoneBefore(node: ts.Expression): boolean {
+  const inner = withoutOuterWrappers(node);
+  if (!ts.isBinaryExpression(inner)) return isStep(inner);
+  const { kind } = inner.operatorToken;
+  return isAssignmentOperator(kind) || kind === ts.SyntaxKind.CommaToken;
 }
 
 /** Plain text is an {@link atom}; anything looser says how loose it is. */
@@ -93,10 +125,16 @@ function emitNode(
     if (text === 'false') return 'false';
     const imported = emitImportedMember(t.ctx, t.moduleNames, node);
     if (imported !== null) return imported;
+    const variable = emitVariableConstant(t, node);
+    if (variable !== null) return variable;
+    const own = ownClassValue(t, node);
+    if (own !== null) return own;
     // `GodotObject` is GDScript's `Object`. Only a name the typings
     // actually renamed is worth asking the checker about.
     return godotClassName(text) === text
-      ? localName(t, node)
+      ? (emitRecursiveUse(t, node) ??
+          emitBoxedUse(t, node) ??
+          localName(t, node))
       : gdClassSpelling(text, resolvedDeclarations(t.ctx.checker, node));
   }
 
@@ -105,20 +143,11 @@ function emitNode(
   // resolves through the class name instead.
   if (node.kind === ts.SyntaxKind.ThisKeyword) {
     if (!isStaticContext(node)) return 'self';
-    const ownName = getOwnClassName(node, t.currentClassName);
-    if (ownName === null) {
-      t.addDiagnostic(
-        node,
-        'error',
-        '`this` as a value inside a `static` member of an anonymous ' +
-          'class has no GDScript equivalent — `self` does not exist in a ' +
-          '`static func`, and the `_Name` convention emits no ' +
-          '`class_name` to name the class instead. Rename the class so it ' +
-          'emits a `class_name`.',
-      );
-      return 'self';
-    }
-    return ownName;
+    return (
+      getOwnClassName(node, t.currentClassName) ??
+      ownClassValue(t, node) ??
+      'self'
+    );
   }
 
   // null keyword
@@ -128,7 +157,7 @@ function emitNode(
 
   // Numeric literals -- preserve original source text to keep 100.0 vs 100
   if (ts.isNumericLiteral(node)) {
-    return floatLiteral(t, node, emitNumericLiteral(t, node));
+    return placedLiteral(t, node, emitNumericLiteral(t, node));
   }
 
   // String literals -- properly escape
@@ -146,18 +175,8 @@ function emitNode(
     return emitPropertyAccess(t, node);
   }
 
-  // Element access: a[b] — convert standalone reads to .get() when the
-  // object is a plain TS object (a Dictionary in GD), or when the element
-  // type includes undefined (legacy fallback for other object kinds).
   if (ts.isElementAccessExpression(node)) {
-    // Optional chaining (?.[) -> not supported, like ?. on a property or call
-    if (node.questionDotToken) {
-      t.addDiagnostic(
-        node,
-        'error',
-        'Optional chaining (`?.`) is not supported in GDScript',
-      );
-    }
+    checkClassIndex(t, node);
     const ownField = isMemberAccess(node) ? emitOwnField(t, node) : null;
     if (ownField !== null) return ownField;
     const elemType = t.ctx.checker.getTypeAtLocation(node);
@@ -165,17 +184,15 @@ function emitNode(
     checkNativeEnumAccess(t, node, elemType, objType);
     const object = receiver(t.emitGdExpr(node.expression));
     const key = isDictionaryType(t, objType)
-      ? emitDictionaryKey(t, node.argumentExpression, objType).text
+      ? emitDictionaryKey(t, node.argumentExpression, objType, node.expression)
+          .text
       : t.emitExpression(node.argumentExpression);
-    if (
-      isPlainObjectType(objType, t.ctx.checker, t.ctx.registry) ||
-      typeContainsUndefined(elemType)
-    ) {
-      if (!isChainedAccess(node) && !isAssignmentTarget(node)) {
-        return `${object}.get(${key})`;
-      }
+    if (mayBeMissing(t, node)) {
+      return `${elementFunction(t, node)}(${t.emitExpression(node.expression)}, ${key})`;
     }
-    return `${object}[${key}]`;
+    return isReadWithGet(t, node)
+      ? `${object}.get(${key})`
+      : `${object}[${key}]`;
   }
 
   // Call expression
@@ -205,8 +222,7 @@ function emitNode(
 
   // `++` / `--`, either side
   if (ts.isPrefixUnaryExpression(node) || ts.isPostfixUnaryExpression(node)) {
-    const increment = emitIncrement(t, node);
-    if (increment !== null) return increment;
+    if (isStep(node)) return emitAssignment(t, node, true);
   }
 
   // Prefix unary
@@ -216,7 +232,11 @@ function emitNode(
 
   // Parenthesized
   if (ts.isParenthesizedExpression(node)) {
-    return `(${t.emitExpression(node.expression)})`;
+    const inner = t.emitGdExpr(node.expression);
+    // Of `(x = f())` only `x` is left.
+    return inner.isKept || isDoneBefore(node.expression)
+      ? inner
+      : `(${inner.text})`;
   }
 
   // Array literal
@@ -256,15 +276,18 @@ function emitNode(
 
   // Conditional (ternary) -> GDScript ternary
   if (ts.isConditionalExpression(node)) {
-    return ternary(
-      t.emitGdExpr(node.condition),
-      t.emitGdExpr(node.whenTrue),
-      t.emitGdExpr(node.whenFalse),
+    return emitChoice(
+      t,
+      node,
+      emitCondition(t, node.condition),
+      () => t.emitGdExpr(node.whenTrue),
+      () => t.emitGdExpr(node.whenFalse),
     );
   }
 
   // Await
   if (ts.isAwaitExpression(node)) {
+    checkAwait(t, node);
     return prefix(Prec.Await, 'await ', t.emitGdExpr(node.expression));
   }
 
@@ -310,8 +333,13 @@ function emitNode(
 
   // `void expr` -> not supported
   if (ts.isVoidExpression(node)) {
-    t.addDiagnostic(node, 'error', VOID_OPERATOR_ERROR);
-    return t.emitExpression(node.expression);
+    discard(t, node.expression);
+    return 'null';
+  }
+  if (ts.isTypeOfExpression(node)) return emitTypeofValue(t, node);
+  if (ts.isDeleteExpression(node)) {
+    discard(t, node);
+    return 'true';
   }
 
   // Fallback -- unsupported expression

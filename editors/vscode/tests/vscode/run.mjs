@@ -72,7 +72,7 @@ try {
     'export class Foo extends Node {',
     '  item: { id: String; size?: int } = { id: "a" };',
     '  wrong: int = "text";',
-    '  other = this.wrong ?? 1;',
+    '  other = this.get_children() ? 1 : 0;',
     '  constructor() { this.wrong = 1; }',
     '  run() { this.no_such_method(); }',
     '}',

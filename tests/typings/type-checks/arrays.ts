@@ -35,7 +35,7 @@ class ArrayTest extends Node {
     // map/filter/reduce use typed function signatures
     let mapped: Array<string> = arr.map((x: string) => x);
     let filtered: Array<string> = arr.filter((x: string) => x === 'yes');
-    let reduced: string = arr.reduce((acc: string, x: string) => acc + x);
+    let reduced: string | null = arr.reduce((acc: string, x: string) => acc + x);
 
     // map with different return type
     let bools: Array<boolean> = arr.map((x: string) => x === 'yes');

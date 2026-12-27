@@ -13,6 +13,7 @@
 import { createHash, type Hash } from 'crypto';
 import * as ts from '../typescript/index.ts';
 import type { ConvertOptions } from '../converter/ts-to-gd/index.ts';
+import { programFacts } from '../converter/ts-to-gd/program-facts.ts';
 
 /** The conversion settings that end up in the output. */
 export type ConversionSettings = Pick<
@@ -125,5 +126,7 @@ export function typeEnvironment(
     .map((file) => `${file.fileName}\0${shapeHash(file)}`)
     .sort();
   for (const file of files) field(hash, file);
+  // These follow the bodies that `shapeHash` leaves out.
+  for (const fact of programFacts(program)) field(hash, fact);
   return hash.digest('hex').slice(0, 16);
 }

@@ -7,7 +7,7 @@ import * as ts from '../../typescript/index.ts';
 import { isAmbient, resolvedDeclarations } from '../common/gd-names.ts';
 import {
   callArguments,
-  dictionaryArguments,
+  callbackArguments,
   elementOf,
   functionOf,
   matchParameters,
@@ -19,9 +19,13 @@ import {
   type Written,
 } from './declared-type.ts';
 import { takesDictionaryKey } from './dictionary-keys.ts';
-import { effectiveNode } from './effective-parent.ts';
+import { effectiveNode, isPassedOn } from './effective-parent.ts';
 import { isOrNullCall } from './gd-cast.ts';
+import { elementPlace, propertyPlace } from './literal-place.ts';
+import { isNumber } from './number-kind.ts';
+import { reducerOf } from './number-variable.ts';
 import type { TransformerDelegate } from './transformer-types.ts';
+import { storesRight } from './operator-tokens.ts';
 
 const visiting = new Set<ts.Node>();
 
@@ -97,10 +101,30 @@ export function typeOfExpression(
       typeOfExpression(t, expr.whenTrue) ?? typeOfExpression(t, expr.whenFalse)
     );
   }
-  return null;
+  return ts.isBinaryExpression(expr) ? typeOfHandedOut(t, expr) : null;
 }
 
-function effectiveKey(key: ts.Expression): ts.Expression {
+/** The type of an operand that is the value of the whole: `a ?? b`, `a = b`. */
+function typeOfHandedOut(
+  t: TransformerDelegate,
+  { left, right, operatorToken }: ts.BinaryExpression,
+): Written | null {
+  switch (operatorToken.kind) {
+    case ts.SyntaxKind.QuestionQuestionToken:
+    case ts.SyntaxKind.BarBarToken:
+    case ts.SyntaxKind.QuestionQuestionEqualsToken:
+    case ts.SyntaxKind.BarBarEqualsToken:
+    case ts.SyntaxKind.EqualsToken:
+      return typeOfExpression(t, left) ?? typeOfExpression(t, right);
+    case ts.SyntaxKind.AmpersandAmpersandToken:
+    case ts.SyntaxKind.CommaToken:
+      return typeOfExpression(t, right);
+    default:
+      return null;
+  }
+}
+
+export function effectiveKey(key: ts.Expression): ts.Expression {
   while (ts.isParenthesizedExpression(key) || ts.isNonNullExpression(key)) {
     key = key.expression;
   }
@@ -108,7 +132,7 @@ function effectiveKey(key: ts.Expression): ts.Expression {
 }
 
 /** What stands under `key` in an array, a dictionary or an object. */
-function entryOf(
+export function entryOf(
   t: TransformerDelegate,
   owner: Written,
   key: ts.Expression,
@@ -118,7 +142,7 @@ function entryOf(
   return elementOf(t, owner, index) ?? valueOf(t, owner);
 }
 
-function typeOfCall(
+export function typeOfCall(
   t: TransformerDelegate,
   call: ts.CallExpression,
 ): Written | null {
@@ -143,6 +167,8 @@ function typeOfCall(
   ) {
     return null;
   }
+  // What the lambda gives back may be of another kind than the start.
+  if (reducerOf(t, call) && isNumber(t, call)) return null;
   const args = callArguments(t, call, declaration, (e) =>
     typeOfExpression(t, e),
   );
@@ -230,10 +256,10 @@ export function destinationOf(node: ts.Expression): Destination | null {
     }
     const { parent } = outer;
     if (!parent) return null;
-    if (!ts.isConditionalExpression(parent) || parent.condition === outer) {
+    if (!isPassedOn(parent, outer)) {
       return { value: outer, parent, inConditional, cast };
     }
-    value = parent;
+    value = parent as ts.Expression;
     inConditional = true;
   }
 }
@@ -280,7 +306,7 @@ function typeOfPlace(
   if (
     ts.isBinaryExpression(parent) &&
     parent.right === value &&
-    parent.operatorToken.kind === ts.SyntaxKind.EqualsToken
+    storesRight(parent.operatorToken.kind)
   ) {
     return typeOfExpression(t, parent.left);
   }
@@ -379,10 +405,13 @@ function argumentType(
     );
     // `const p: P[] = xs.map((x) => …)`: the place says what `U` is.
     const place = ts.isCallExpression(call) ? declaredPlace(t, call) : null;
-    const args =
-      place && declaration.type
-        ? new Map([...matchParameters(t, declaration.type, place), ...given])
-        : given;
+    const args = new Map([
+      ...(place && declaration.type
+        ? matchParameters(t, declaration.type, place)
+        : []),
+      ...callbackArguments(t, call, declaration),
+      ...given,
+    ]);
     const type = parameterType(t, parameters, args, index);
     const param = parameters[index];
     if (type || !param || param.type || !param.initializer) return type;
@@ -392,104 +421,4 @@ function argumentType(
 
 function isInCycle(node: ts.Node): boolean {
   return visiting.has(node);
-}
-
-function elementPlace(
-  t: TransformerDelegate,
-  array: ts.ArrayLiteralExpression,
-  value: ts.Expression,
-): Written | null {
-  const index = ts.indexInList(array.elements, value);
-  const pair = pairOfDict(t, array);
-  if (pair) {
-    const type = dictionaryPlace(t, pair);
-    const args = type && dictionaryArguments(t, type);
-    return args ? args[index as 0 | 1] : null;
-  }
-  const type = placeType(t, array);
-  return type ? elementOf(t, type, index) : callbackElement(t, array);
-}
-
-/** The `gd.dict([...])` that `array` is a `[key, value]` pair of. */
-function pairOfDict(
-  t: TransformerDelegate,
-  array: ts.ArrayLiteralExpression,
-): ts.CallExpression | null {
-  const list = array.parent;
-  const call = list.parent;
-  return ts.isArrayLiteralExpression(list) &&
-    ts.isCallExpression(call) &&
-    call.arguments[0] === list &&
-    t.isGdHelperCall(call, 'dict')
-    ? call
-    : null;
-}
-
-/** `gd.dict<K, V>(…)` says its type itself. */
-export function dictionaryPlace(
-  t: TransformerDelegate,
-  node: ts.Expression,
-): Written | null {
-  return (
-    placeType(t, node) ??
-    (ts.isCallExpression(node) && node.typeArguments?.length === 2
-      ? typeOfCall(t, node)
-      : null)
-  );
-}
-
-/** `[a, b].map(this.take)`: the elements go to the parameter of `take`. */
-function callbackElement(
-  t: TransformerDelegate,
-  array: ts.ArrayLiteralExpression,
-): Written | null {
-  const access = effectiveNode(array).parent;
-  if (!access || !ts.isPropertyAccessExpression(access)) return null;
-  const call = access.parent;
-  const callback = ts.isCallExpression(call) ? call.arguments[0] : undefined;
-  if (!callback) return null;
-  const signature = ts.getCallSignatures(
-    t.ctx.checker.getTypeAtLocation(callback),
-  )[0];
-  const param = ts.getSignatureDeclaration(signature)?.parameters[0];
-  return param &&
-    ts.isParameterDeclaration(param) &&
-    param.type &&
-    !isAmbient(param)
-    ? written(param.type)
-    : null;
-}
-
-function propertyPlace(
-  t: TransformerDelegate,
-  literal: ts.Node,
-  name: ts.PropertyName,
-): Written | null {
-  if (!ts.isObjectLiteralExpression(literal)) return null;
-  const getset = getsetProperty(t, literal);
-  if (getset) {
-    const type =
-      (literal.parent as ts.CallExpression).typeArguments?.[0] ?? getset.type;
-    return type && name.getText() === 'value' ? written(type) : null;
-  }
-  const type = placeType(t, literal);
-  if (!type) return null;
-  if (ts.isComputedPropertyName(name)) {
-    return entryOf(t, type, effectiveKey(name.expression));
-  }
-  return memberOf(t, type, name.text);
-}
-
-/** The property a `gd.getset({...})` literal belongs to. */
-export function getsetProperty(
-  t: TransformerDelegate,
-  literal: ts.Node | undefined,
-): ts.PropertyDeclaration | null {
-  const call = literal?.parent;
-  return call &&
-    ts.isCallExpression(call) &&
-    t.isGdHelperCall(call, 'getset') &&
-    ts.isPropertyDeclaration(call.parent)
-    ? call.parent
-    : null;
 }

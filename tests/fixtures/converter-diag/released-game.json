@@ -1,0 +1,8 @@
+[
+  {"message":"Godot leaves `assert` out of a released game, so `this.load_all()` does not run there","severity":"warning","line":19,"column":5},
+  {"message":"Godot leaves `assert` out of a released game, so `this.hit.connect(() => {})` does not run","severity":"warning","line":20,"column":5},
+  {"message":"Godot leaves `assert` out of a released game, so `rng.randi()` does not run there","severity":"warning","line":21,"column":5},
+  {"message":"`v.x` has 32 bits, too few for 0.7, so this is always false","severity":"warning","line":28,"column":11},
+  {"message":"`c.r` has 32 bits, too few for 0.1, so this is always true","severity":"warning","line":28,"column":24},
+  {"message":"`a` was freed above, and using it here ends a released game","severity":"error","line":41,"column":5}
+]

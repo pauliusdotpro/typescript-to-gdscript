@@ -2,6 +2,7 @@ import * as ts from '../../typescript/index.ts';
 import { tsTypeNodeToGdType } from '../common/index.ts';
 import { resolvedDeclarations } from '../common/gd-names.ts';
 import { binaryOperator, isAssignmentOperator } from './operator-tokens.ts';
+import { convertsToText } from './text.ts';
 import type { TransformerDelegate } from './transformer-types.ts';
 
 /** The types a GDScript constant made of literals can be declared as. */
@@ -69,6 +70,7 @@ function isConstantExpression(
       !isAssignmentOperator(op) &&
       op !== ts.SyntaxKind.InKeyword &&
       op !== ts.SyntaxKind.InstanceOfKeyword &&
+      !convertsToText(t, node) &&
       recurse(node.left) &&
       recurse(node.right)
     );

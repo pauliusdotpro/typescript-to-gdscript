@@ -172,9 +172,9 @@ try {
     await askLanguageServer(
       cli,
       join(project, 'src', 'player.ts'),
-      'export class Player extends Node2D {\n  speed = this.name ?? 1;\n}\n',
+      'export class Player extends Node2D {\n  speed = this.get_children() ? 1 : 2;\n}\n',
     ),
-    'Nullish coalescing',
+    'always true',
   );
 
   // Through the native GDScript parser and back.

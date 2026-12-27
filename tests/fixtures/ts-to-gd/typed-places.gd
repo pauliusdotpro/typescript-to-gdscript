@@ -25,11 +25,11 @@ func half(value: float = 1.5):
 	return value / 2
 
 func average(...values: Array) -> float:
-	return values[0] / values.size()
+	return float(values[0]) / values.size()
 
 func places(scores: Dictionary[String, int], on_done: Callable):
 	var wave = {
-		"count": self.count,
+		"count": int(self.count),
 		"interval": float(self.count),
 		"ids": Array([], TYPE_INT, "", null),
 	}
@@ -69,4 +69,4 @@ func scopes(scores: Dictionary[String, int]):
 	for name: String in scores.keys():
 		print(name)
 	var zero: int = 0
-	return sum / zero if zero != 0 else sum
+	return float(sum) / zero if zero != 0 else sum

@@ -148,7 +148,6 @@ return f;`,
 let d: Record<string, int> = { a: 1 };
 delete d['a'];
 return d;`,
-    reported: 'converter',
   },
   co_in: {
     run: `
@@ -194,10 +193,16 @@ return a[-1];`,
   co_vec_copy: {
     run: `
 let v = Vector2(1, 2); let w = v; w.x = 9;
-return v.x;`,
+return [v.x, w.x];`,
     js: false,
-    expect: 1,
+    expect: [1, 9],
     doc: 'caveats: value types are copied',
+  },
+  co_vec_copy_unread: {
+    run: `
+let v = Vector2(1, 2); let w = v; w.x = 9;
+return v.x;`,
+    reported: 'converter',
   },
   co_vec_in_array: {
     run: `

@@ -5,14 +5,44 @@
  * twice in a function and an inner `x` may hide an outer one. GDScript has one
  * scope for a function: "There is already a variable named "i" declared in this
  * scope". Only a parameter of a lambda may repeat an outer name. A C-style `for`
- * and a bare `{ }` also leave their variables in the block around them. And `_`
- * is a pattern there, no name. The declaration that would clash goes out as `i2`,
- * and so does every reference to it.
+ * and a bare `{ }` also leave their variables in the block around them, where
+ * they hide a variable of the file or a static member of that name. And `_` is a
+ * pattern there, no name, `match` and `func` start a statement, `Vector2.size()`
+ * is about the type. The declaration that would clash goes out as `i2`, and so
+ * does every reference to it.
  */
 
 import * as ts from '../../typescript/index.ts';
 import { resolvedDeclarations } from '../common/gd-names.ts';
+import { wordsOf } from './fresh-names.ts';
+import {
+  getEnclosingClass,
+  getOwnClassName,
+  isShadowedByLocal,
+  isStaticContext,
+} from './own-class-ref.ts';
 import type { TransformerDelegate } from './transformer-types.ts';
+
+/** Words of GDScript that TypeScript takes for names. */
+const KEYWORDS: ReadonlySet<string> = new Set([
+  'and',
+  'as',
+  'assert',
+  'breakpoint',
+  'class_name',
+  'elif',
+  'func',
+  'is',
+  'match',
+  'namespace',
+  'not',
+  'or',
+  'pass',
+  'preload',
+  'self',
+  'signal',
+  'trait',
+]);
 
 /** The names visible at a point of a function, the blocks around it included. */
 class Scope {
@@ -30,6 +60,7 @@ class Scope {
 
 interface Renames {
   readonly names: ReadonlySet<string>;
+  readonly newNames: ReadonlySet<string>;
   readonly byDeclaration: ReadonlyMap<ts.Node, string>;
 }
 
@@ -45,17 +76,20 @@ function renamesOf(t: TransformerDelegate, file: ts.SourceFile): Renames {
   const byDeclaration = new Map<ts.Node, string>();
   const names = new Set<string>();
   // A new name must not be one that the file uses for something else.
-  const used = new Set<string>();
-  const collect = (node: ts.Node): void => {
-    if (ts.isIdentifier(node)) used.add(node.text);
-    node.forEachChild(collect);
-  };
+  const used = wordsOf(file);
+
+  let hidden: ReadonlySet<string> = new Set();
 
   const declare = (d: ts.Node, name: ts.Node, scope: Scope, hides = false) => {
     if (!ts.isIdentifier(name)) return;
     let text = name.text;
-    if (text === '_' || (!hides && scope.has(text))) {
-      if (used.size === 0) collect(file);
+    if (
+      text === '_' ||
+      KEYWORDS.has(text) ||
+      hidden.has(text) ||
+      t.ctx.registry?.isConstructor(text) ||
+      (!hides && scope.has(text))
+    ) {
       const base = text === '_' ? '_unused' : text;
       let alias = text === '_' ? base : `${base}2`;
       for (let i = 2; used.has(alias) || scope.has(alias); i++) {
@@ -73,7 +107,9 @@ function renamesOf(t: TransformerDelegate, file: ts.SourceFile): Renames {
     scope: Scope,
   ) => {
     for (const p of fn.parameters) {
-      if (ts.isParameterDeclaration(p)) declare(p, p.name, scope, true);
+      if (!ts.isParameterDeclaration(p)) continue;
+      if (p.initializer) visit(p.initializer, scope);
+      declare(p, p.name, scope, true);
     }
   };
 
@@ -95,6 +131,13 @@ function renamesOf(t: TransformerDelegate, file: ts.SourceFile): Renames {
       const isBare =
         ts.isBlock(node.parent) || ts.isCaseOrDefaultClause(node.parent);
       statements(node.statements, isBare ? scope : new Scope(scope));
+    } else if (ts.isForStatement(node)) {
+      if (node.initializer) visit(node.initializer, scope);
+      if (node.condition) visit(node.condition, scope);
+      // The step goes to the end of the body, and sees what is in there.
+      const inner = new Scope(scope);
+      body(node.statement, inner);
+      if (node.incrementor) visit(node.incrementor, inner);
     } else if (ts.isForOfStatement(node)) {
       visit(node.expression, scope);
       const inner = new Scope(scope);
@@ -151,14 +194,88 @@ function renamesOf(t: TransformerDelegate, file: ts.SourceFile): Renames {
 
   // Outside of functions a name is a member, which is no local.
   const findFunctions = (node: ts.Node): void => {
-    if (ts.isFunctionLike(node)) visit(node, new Scope());
-    else node.forEachChild(findFunctions);
+    if (ts.isFunctionLike(node)) {
+      hidden = hiddenNames(t, node);
+      visit(node, new Scope());
+    } else node.forEachChild(findFunctions);
   };
   findFunctions(file);
 
-  const renames = { names, byDeclaration };
+  const newNames = new Set(byDeclaration.values());
+  const renames = { names, newNames, byDeclaration };
   renamesByFile.set(file, renames);
   return renames;
+}
+
+/**
+ * Names of locals in `fn` that also stand for something outside of it, which
+ * GDScript would not find behind the local.
+ */
+function hiddenNames(t: TransformerDelegate, fn: ts.Node): Set<string> {
+  const declared = new Set<string>();
+  // A `var` is there in the whole function.
+  const everywhere = new Set<string>();
+  const blockScoped = ts.NodeFlags.Let | ts.NodeFlags.Const;
+  const find = (node: ts.Node): void => {
+    if (
+      (ts.isVariableDeclaration(node) || ts.isParameterDeclaration(node)) &&
+      ts.isIdentifier(node.name)
+    ) {
+      declared.add(node.name.text);
+      if (
+        ts.isVariableDeclaration(node) &&
+        !(node.parent.flags & blockScoped)
+      ) {
+        everywhere.add(node.name.text);
+      }
+    }
+    node.forEachChild(find);
+  };
+  find(fn);
+  const hidden = new Set<string>();
+  if (declared.size === 0) return hidden;
+  const look = (node: ts.Node): void => {
+    if (ts.isTypeNode(node)) return;
+    if (ts.isPropertyAccessExpression(node)) {
+      const { name, expression } = node;
+      // The one spelling left for `this.count` is `count`.
+      if (declared.has(name.text) && isBareMember(t, expression)) {
+        hidden.add(name.text);
+      }
+      look(expression);
+      return;
+    }
+    if (
+      ts.isIdentifier(node) &&
+      declared.has(node.text) &&
+      !everywhere.has(node.text) &&
+      (node.parent as { name?: ts.Node }).name !== node &&
+      !isShadowedByLocal(node, node.text)
+    ) {
+      hidden.add(node.text);
+    }
+    node.forEachChild(look);
+  };
+  look(fn);
+  return hidden;
+}
+
+/** `this` or the class name in a static member of a class without a name. */
+function isBareMember(t: TransformerDelegate, owner: ts.Expression): boolean {
+  const isOwn =
+    owner.kind === ts.SyntaxKind.ThisKeyword ||
+    (ts.isIdentifier(owner) &&
+      owner.text === getEnclosingClass(owner)?.name?.text);
+  return (
+    isOwn &&
+    isStaticContext(owner) &&
+    getOwnClassName(owner, t.currentClassName) === null
+  );
+}
+
+/** The names that locals got here, for whoever needs one more. */
+export function newNamesOfLocals(t: TransformerDelegate): ReadonlySet<string> {
+  return renamesOf(t, t.ctx.sourceFile).newNames;
 }
 
 /** The new name of a local, for its declaration or a reference, or null. */

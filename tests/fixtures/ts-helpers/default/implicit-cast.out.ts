@@ -17,7 +17,7 @@ export class TestImplicitCast extends Node {
     let body: Node2D = any_node as Node2D;
     let found: Sprite2D | null = this.get_node_or_null("Missing") as Sprite2D | null;
     let up: Node | null = this.get_parent();
-    this.take(any_node as Node2D, data["amount"] as number);
+    this.take(any_node as Node2D, data["amount"] as int);
     let wrong: int = "text";
     print(hp, name_text, body, found, up, wrong);
   }

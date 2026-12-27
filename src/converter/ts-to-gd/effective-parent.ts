@@ -39,3 +39,21 @@ export function effectiveNode(node: ts.Node): ts.Node {
 export function effectiveParent(node: ts.Node): ts.Node | undefined {
   return effectiveNode(node).parent;
 }
+
+/** `a ? HERE : HERE`, `HERE ?? HERE`, `a && HERE`, `(a, HERE)`. */
+export function isPassedOn(parent: ts.Node, value: ts.Node): boolean {
+  if (ts.isConditionalExpression(parent)) return parent.condition !== value;
+  if (!ts.isBinaryExpression(parent)) return false;
+  const kind = parent.operatorToken.kind;
+  if (
+    kind === ts.SyntaxKind.QuestionQuestionToken ||
+    kind === ts.SyntaxKind.BarBarToken
+  ) {
+    return true;
+  }
+  return (
+    (kind === ts.SyntaxKind.AmpersandAmpersandToken ||
+      kind === ts.SyntaxKind.CommaToken) &&
+    parent.right === value
+  );
+}

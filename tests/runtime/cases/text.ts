@@ -58,15 +58,11 @@ return \`\${n * 2 + 1}|\${n > 2 && n < 5}|\${n}\${n}\`;`,
     run: `
 let n: float = 3;
 return \`\${n}\`;`,
-    expect: '3.0',
-    doc: 'transform-rules: strings and template literals',
   },
   st_tpl_null: {
     run: `
 let n: RefCounted | null = null;
 return \`\${n}\`;`,
-    expect: '<null>',
-    doc: 'transform-rules: strings and template literals',
   },
   st_tpl_shadow_str: {
     run: `
@@ -93,7 +89,7 @@ let t = (s: any, n: int) => n;
 return t\`a\${1}\`;`,
     reported: 'converter',
   },
-  st_concat_num: { run: "return 'x' + 1;", reported: 'godot' },
+  st_concat_num: { run: "return 'x' + 1;" },
   st_concat_assign: {
     run: `
 let s = 'a'; s += 'b'; s += \`\${1}\`;
@@ -114,7 +110,7 @@ return s;`,
     run: `
 let s = '';
 return s.length ? 'truthy' : 'falsy';`,
-    reported: 'typescript',
+    reported: 'converter',
   },
 };
 

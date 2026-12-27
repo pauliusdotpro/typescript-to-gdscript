@@ -6,7 +6,10 @@ import { join } from 'path';
  * they pin what the `--emit-on-error` output looks like. Every other
  * fixture must convert without an error or a warning.
  */
-export const FIXTURES_EXPECTING_DIAGNOSTICS = new Set(['unsupported-body']);
+export const FIXTURES_EXPECTING_DIAGNOSTICS = new Set([
+  'unsupported-body',
+  'field-order',
+]);
 
 /**
  * Normalize generated GDScript for comparison:

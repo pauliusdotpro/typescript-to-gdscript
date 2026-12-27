@@ -1,300 +1,35 @@
 /**
- * Ints and floats, which TypeScript doesn't tell apart.
+ * Whole numbers in places the source calls a float, and the other way round.
  *
- * A GDScript variable holds the kind of number it was given, and `1 / 2` is 0
- * where `1.0 / 2` is 0.5. A type hint converts the value, so `speed: float`
- * takes a `200`. Where a place has no hint although the source calls it a
- * `float` (a property of an object type, a tuple, a rest parameter, a signal's
- * argument), a whole number goes out as one: `{ interval: 1 }` as
- * `{"interval": 1.0}`. And a variable without a type that starts with a float
- * gets the hint.
+ * A type hint converts the value, so `speed: float` takes a `200` and `hp: int`
+ * a `2.0`. Where a place has no hint although the source calls it a `float` or
+ * an `int` (a property of an object type, a tuple, a rest parameter, a signal's
+ * argument), the number goes out as one: `{ interval: 1 }` as
+ * `{"interval": 1.0}`, `{ level: n * 0.5 }` as `{"level": int(n * 0.5)}`.
  */
 
 import * as ts from '../../typescript/index.ts';
-import { isAmbient, resolvedDeclarations } from '../common/gd-names.ts';
-import { resolveWritten, type Written } from './declared-type.ts';
 import { effectiveNode } from './effective-parent.ts';
-import { emittedType, gdPlaceOf, isEngine } from './emitted-type.ts';
-import { emitNumericLiteral, isIntLiteral } from './literals.ts';
-import { withoutOuterWrappers } from './operator-tokens.ts';
-import { returnedValues } from './runtime-type.ts';
+import { gdPlaceOf } from './emitted-type.ts';
+import { isIntLiteral } from './literals.ts';
+import { calledKind } from './called-kind.ts';
+import {
+  isNumber,
+  kindOfHint,
+  mayBeNull,
+  numberKind,
+  writtenKind,
+  type NumberKind,
+} from './number-kind.ts';
+import { goesIntoInt } from './number-place.ts';
+import { storesRight, withoutOuterWrappers } from './operator-tokens.ts';
+import { provenKind } from './proven-kind.ts';
 import type { TransformerDelegate } from './transformer-types.ts';
 import {
-  calledDeclaration,
   declarationsOf,
   declaredPlace,
   typeOfExpression,
 } from './value-type.ts';
-
-type NumberKind = 'int' | 'float';
-
-/** The kind of number a written type stands for; `number` is a float. */
-function writtenKind(t: TransformerDelegate, type: Written): NumberKind | null {
-  const { node, args } = resolveWritten(t, type);
-  if (node.kind === ts.SyntaxKind.NumberKeyword) return 'float';
-  if (ts.isUnionTypeNode(node)) {
-    const kinds = new Set(
-      node.types.map((part) => writtenKind(t, { node: part, args })),
-    );
-    kinds.delete(null);
-    return kinds.size === 1 ? [...kinds][0]! : null;
-  }
-  if (!ts.isTypeReferenceNode(node)) return null;
-  const name = node.typeName.getText();
-  const declarations = resolvedDeclarations(t.ctx.checker, node.typeName);
-  if ((name === 'int' || name === 'float') && declarations.every(isAmbient)) {
-    return name;
-  }
-  const isEnum = declarations.some(
-    (d) => ts.isEnumDeclaration(d) || ts.isEnumMember(d),
-  );
-  const type_ = t.ctx.checker.getTypeFromTypeNode(node);
-  return isEnum && type_.flags & ts.TypeFlags.NumberLike ? 'int' : null;
-}
-
-function isNumber(t: TransformerDelegate, node: ts.Expression): boolean {
-  const { checker } = t.ctx;
-  const type = checker.getNonNullableType(checker.getTypeAtLocation(node));
-  const members = type.isUnionType() ? type.getTypes() : [type];
-  return members.every((m) => !!(m.flags & ts.TypeFlags.NumberLike));
-}
-
-function mayBeNull(t: TransformerDelegate, node: ts.Expression): boolean {
-  const type = t.ctx.checker.getTypeAtLocation(node);
-  const nullish = ts.TypeFlags.Null | ts.TypeFlags.Undefined;
-  return (type.isUnionType() ? type.getTypes() : [type]).some(
-    (m) => !!(m.flags & nullish),
-  );
-}
-
-const ARITHMETIC = new Set<ts.SyntaxKind>([
-  ts.SyntaxKind.PlusToken,
-  ts.SyntaxKind.MinusToken,
-  ts.SyntaxKind.AsteriskToken,
-  ts.SyntaxKind.SlashToken,
-  ts.SyntaxKind.PercentToken,
-  ts.SyntaxKind.AsteriskAsteriskToken,
-]);
-
-const BITWISE = new Set<ts.SyntaxKind>([
-  ts.SyntaxKind.AmpersandToken,
-  ts.SyntaxKind.BarToken,
-  ts.SyntaxKind.CaretToken,
-  ts.SyntaxKind.LessThanLessThanToken,
-  ts.SyntaxKind.GreaterThanGreaterThanToken,
-]);
-
-/**
- * What GDScript computes for `expr`, when that is certain. A float counts by
- * the hint its declaration goes out with, see {@link declaredInt}.
- */
-function computedKind(
-  t: TransformerDelegate,
-  expr: ts.Expression,
-): NumberKind | null {
-  const node = withoutOuterWrappers(expr);
-  if (ts.isNumericLiteral(node)) {
-    const text = emitNumericLiteral(t, node).replaceAll('_', '');
-    return isIntLiteral(text) ? 'int' : 'float';
-  }
-  if (ts.isPrefixUnaryExpression(node)) {
-    switch (node.operator) {
-      case ts.SyntaxKind.MinusToken:
-      case ts.SyntaxKind.PlusToken:
-        return isNumber(t, node.operand) ? operandKind(t, node.operand) : null;
-      case ts.SyntaxKind.TildeToken:
-        return 'int';
-      default:
-        return null;
-    }
-  }
-  if (ts.isBinaryExpression(node)) {
-    const op = node.operatorToken.kind;
-    if (BITWISE.has(op)) return 'int';
-    if (!ARITHMETIC.has(op)) return null;
-    if (!isNumber(t, node.left) || !isNumber(t, node.right)) return null;
-    const left = operandKind(t, node.left);
-    const right = operandKind(t, node.right);
-    if (left === 'float' || right === 'float') return 'float';
-    return left && right;
-  }
-  if (ts.isConditionalExpression(node)) {
-    const kind = computedKind(t, node.whenTrue);
-    return kind === computedKind(t, node.whenFalse) ? kind : null;
-  }
-  if (ts.isCallExpression(node)) {
-    return callKind(t, node) ?? declaredInt(t, node);
-  }
-  if (ts.isIdentifier(node) || ts.isPropertyAccessExpression(node)) {
-    return hintedKind(t, node) ?? declaredInt(t, node);
-  }
-  return ts.isElementAccessExpression(node) ? declaredInt(t, node) : null;
-}
-
-/** The kind the source calls a value, an element or a property say. */
-function declaredKind(
-  t: TransformerDelegate,
-  node: ts.Expression,
-): NumberKind | null {
-  if (!isNumber(t, node)) return null;
-  const type = typeOfExpression(t, node);
-  return type && writtenKind(t, type);
-}
-
-/**
- * `int` for a value the source calls one, without a hint that makes it so. A
- * cast of what is a float already changes nothing. The other way round is no
- * use: a value that is only called a float may be `null`, which a hint refuses.
- */
-function declaredInt(
-  t: TransformerDelegate,
-  node: ts.Expression,
-): 'int' | null {
-  return declaredKind(t, node) === 'int' ? 'int' : null;
-}
-
-/** An operand can't be `null`, so what it is called is enough. */
-function operandKind(
-  t: TransformerDelegate,
-  node: ts.Expression,
-): NumberKind | null {
-  return computedKind(t, node) ?? declaredKind(t, withoutOuterWrappers(node));
-}
-
-/** `int` or `float`, or null for any other type. */
-function kindOfHint(gdType: string | null): NumberKind | null {
-  return gdType === 'int' || gdType === 'float' ? gdType : null;
-}
-
-function hintedKind(
-  t: TransformerDelegate,
-  node: ts.Identifier | ts.PropertyAccessExpression,
-): NumberKind | null {
-  if (!isNumber(t, node)) return null;
-  const [d] = declarationsOf(t, node);
-  if (!d) return null;
-  if (ts.isEnumMember(d)) return 'int';
-  // The engine's own properties: `position.x`.
-  if (isAmbient(d) && isEngine(t, d)) {
-    const { type } = d as ts.PropertySignatureDeclaration;
-    return type ? writtenKind(t, { node: type, args: new Map() }) : null;
-  }
-  // A local that is never assigned again is exactly its value, any other name
-  // what its hint says.
-  if (
-    ts.isVariableDeclaration(d) &&
-    !d.type &&
-    d.initializer &&
-    !isAmbient(d) &&
-    !ts.findAncestor(d, ts.isModuleBlock) &&
-    (d.parent.flags & ts.NodeFlags.Const || !isAssigned(d)) &&
-    !inferring.has(d)
-  ) {
-    inferring.add(d);
-    try {
-      return computedKind(t, d.initializer);
-    } finally {
-      inferring.delete(d);
-    }
-  }
-  return kindOfHint(emittedType(t, d));
-}
-
-function callKind(
-  t: TransformerDelegate,
-  call: ts.CallExpression,
-): NumberKind | null {
-  const declaration = calledDeclaration(t, call);
-  if (!declaration || !isNumber(t, call)) return null;
-  if (!declaration.type) return returnedKind(t, declaration);
-  // `max(): float` returns the int it was given.
-  if (
-    ts.isIdentifier(call.expression) &&
-    isAmbient(declaration) &&
-    t.ctx.registry?.returnsVariant(call.expression.text)
-  ) {
-    return null;
-  }
-  // What a lambda returns is not converted, and a type parameter is no type.
-  if (ts.isFunctionTypeNode(declaration)) return null;
-  const isAsync = declaration.type.getText().startsWith('Promise');
-  return isAsync
-    ? null
-    : writtenKind(t, { node: declaration.type, args: new Map() });
-}
-
-/** What a function without a written return type gives back. */
-function returnedKind(
-  t: TransformerDelegate,
-  fn: ts.SignatureDeclaration,
-): NumberKind | null {
-  if (!ts.isMethodDeclaration(fn) && !ts.isFunctionDeclaration(fn)) return null;
-  const values = returnedValues(fn);
-  if (!values || inferring.has(fn)) return null;
-  inferring.add(fn);
-  try {
-    const kinds = new Set(values.map((v) => computedKind(t, v)));
-    return kinds.size === 1 ? [...kinds][0]! : null;
-  } finally {
-    inferring.delete(fn);
-  }
-}
-
-// ─── Hints for variables without a type ──────────────────────
-
-const inferring = new Set<ts.Node>();
-
-/**
- * `float` for a variable, field or parameter without a written type that
- * starts with a float and may be given another number later. TypeScript keeps
- * `let x = 1.0; x = 3; x / 2` fractional; an untyped GDScript variable would
- * hold the int. No other type is inferred: an int may become a fraction later,
- * and anything else may be `null` in GDScript, which a hint refuses.
- */
-export function inferredFloat(
-  t: TransformerDelegate,
-  d: ts.VariableDeclaration | ts.PropertyDeclaration | ts.ParameterDeclaration,
-): 'float' | null {
-  if (d.type || !d.initializer || inferring.has(d)) return null;
-  if (ts.isPropertyDeclaration(d) && isReadonly(d)) return null;
-  if (ts.isVariableDeclaration(d) && ts.isVariableDeclarationList(d.parent)) {
-    if (d.parent.flags & ts.NodeFlags.Const) return null;
-    // Nothing else is ever in it, so it needs no hint.
-    if (!hasFloatLiteral(t, d.initializer) && !isAssigned(d)) return null;
-  }
-  if (mayBeNull(t, d.initializer) || !isNumber(t, d.initializer)) return null;
-  inferring.add(d);
-  try {
-    return computedKind(t, d.initializer) === 'float' ? 'float' : null;
-  } finally {
-    inferring.delete(d);
-  }
-}
-
-function hasFloatLiteral(t: TransformerDelegate, node: ts.Node): boolean {
-  if (ts.isNumericLiteral(node)) return computedKind(t, node) === 'float';
-  if (ts.isCallExpression(node)) return false;
-  return !!node.forEachChild((child) => hasFloatLiteral(t, child));
-}
-
-/** True for a local that is given a new value somewhere. */
-function isAssigned(d: ts.VariableDeclaration): boolean {
-  const name = d.name.getText();
-  let scope: ts.Node = d;
-  while (scope.parent && !ts.isFunctionLike(scope)) scope = scope.parent;
-  const assigns = (n: ts.Node): boolean =>
-    (ts.isBinaryExpression(n) &&
-      n.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
-      withoutOuterWrappers(n.left).getText() === name) ||
-    !!n.forEachChild(assigns);
-  return assigns(scope);
-}
-
-function isReadonly(d: ts.PropertyDeclaration): boolean {
-  return !!d.modifiers?.some((m) => m.kind === ts.SyntaxKind.ReadonlyKeyword);
-}
-
-// ─── Whole numbers in places declared as a float ─────────────
 
 /** True when `node` goes to a place the source calls a float, without a hint. */
 function isUnhintedFloat(t: TransformerDelegate, node: ts.Expression): boolean {
@@ -320,7 +55,7 @@ function isFloatTarget(t: TransformerDelegate, node: ts.Expression): boolean {
   const { parent } = value;
   if (
     !ts.isBinaryExpression(parent) ||
-    parent.operatorToken.kind !== ts.SyntaxKind.EqualsToken ||
+    !storesRight(parent.operatorToken.kind) ||
     parent.right !== value
   ) {
     return false;
@@ -338,39 +73,57 @@ function isFloatTarget(t: TransformerDelegate, node: ts.Expression): boolean {
   const type = typeOfExpression(t, init);
   return type
     ? writtenKind(t, type) === 'float'
-    : isNumber(t, init) && computedKind(t, init) === 'float';
+    : isNumber(t, init) && calledKind(t, init) === 'float';
 }
 
 /**
  * The text of a numeric literal for the place it stands in: `1.0` for a `1`
- * where a float is meant and GDScript has no hint that would convert it.
+ * where a float is meant and GDScript has no hint that would convert it, `1000`
+ * for a `1e3` where an int is.
  */
-export function floatLiteral(
+export function placedLiteral(
   t: TransformerDelegate,
   node: ts.NumericLiteral,
   text: string,
 ): string {
-  if (!isIntLiteral(text.replaceAll('_', ''))) return text;
   let value: ts.Expression = node;
   for (;;) {
     const { parent } = value;
     if (!isSigned(parent) && !ts.isParenthesizedExpression(parent)) break;
     value = parent;
   }
-  if (!isUnhintedFloat(t, value)) return text;
+  if (!isIntLiteral(text.replaceAll('_', ''))) {
+    if (!goesIntoInt(t, value)) return text;
+    const number = Number(text.replaceAll('_', ''));
+    if (Number.isSafeInteger(number)) return String(number);
+    return isUnhintedInt(t, value) ? `int(${text})` : text;
+  }
+  // An int has no `-0`.
+  const isMinusZero =
+    Number(node.text) === 0 &&
+    ts.isPrefixUnaryExpression(node.parent) &&
+    node.parent.operator === ts.SyntaxKind.MinusToken;
+  return isUnhintedFloat(t, value) || (isMinusZero && !goesIntoInt(t, value))
+    ? wholeFloat(text)
+    : text;
+}
+
+/** `2.0` for `2`, `255.0` for `0xff`. */
+export function wholeFloat(text: string): string {
   return /^\d/.test(text) && !/^0[xob]/i.test(text)
     ? `${text}.0`
     : `${BigInt(text.replaceAll('_', ''))}.0`;
 }
 
 /**
- * True for a number that goes to a place declared as a float and isn't known to
- * be one, so it is cast. That changes nothing about a float.
+ * The conversion a number needs because its place is declared as the other
+ * kind and has no hint, null for none. It changes nothing about a number that
+ * is of that kind already, so one that can't be told gets it, too.
  */
-export function needsFloatCast(
+export function neededCast(
   t: TransformerDelegate,
   node: ts.Expression,
-): boolean {
+): NumberKind | null {
   if (
     !ts.isIdentifier(node) &&
     !ts.isPropertyAccessExpression(node) &&
@@ -379,12 +132,56 @@ export function needsFloatCast(
     !ts.isBinaryExpression(node) &&
     !ts.isPrefixUnaryExpression(node)
   ) {
+    return null;
+  }
+  if (isSignedLiteral(node) || !isNumber(t, node)) return null;
+  // What is looked at first may be missing, whatever its type says.
+  const { parent } = effectiveNode(node);
+  if (
+    ts.isBinaryExpression(parent) &&
+    parent.left === effectiveNode(node) &&
+    (parent.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken ||
+      parent.operatorToken.kind === ts.SyntaxKind.BarBarToken)
+  ) {
+    return null;
+  }
+  // `null` stays `null`.
+  if (mayBeNull(t, effectiveNode(node) as ts.Expression)) return null;
+  const kind = numberKind(t, node);
+  if (calledKind(t, node) !== 'float' && isUnhintedFloat(t, node)) {
+    return 'float';
+  }
+  // Two numbers from JSON that are only called ints still leave a fraction.
+  const isInt =
+    kind === 'int' && (!isDivision(node) || provenKind(t, node) === 'int');
+  return !isInt && isUnhintedInt(t, node) ? 'int' : null;
+}
+
+function isDivision(node: ts.Expression): boolean {
+  return (
+    ts.isBinaryExpression(node) &&
+    node.operatorToken.kind === ts.SyntaxKind.SlashToken
+  );
+}
+
+/** True when `node` goes to a place the source calls an int, without a hint. */
+function isUnhintedInt(t: TransformerDelegate, node: ts.Expression): boolean {
+  const { parent } = effectiveNode(node);
+  // An index and `int(x)` take any number, a bit operator converts by itself.
+  if (
+    ts.isElementAccessExpression(parent) ||
+    ts.isBinaryExpression(parent) !== isAssignment(parent) ||
+    ts.isPrefixUnaryExpression(parent) ||
+    !goesIntoInt(t, node)
+  ) {
     return false;
   }
-  if (isSignedLiteral(node) || !isNumber(t, node)) return false;
-  // `null` stays `null`.
-  if (mayBeNull(t, effectiveNode(node) as ts.Expression)) return false;
-  return operandKind(t, node) !== 'float' && isUnhintedFloat(t, node);
+  const place = gdPlaceOf(t, node);
+  return !place.isEngine && kindOfHint(place.gdType) === null;
+}
+
+function isAssignment(node: ts.Node): boolean {
+  return ts.isBinaryExpression(node) && storesRight(node.operatorToken.kind);
 }
 
 /** `-1`: {@link floatLiteral} has made it a float already. */

@@ -101,6 +101,10 @@ func run_round() -> int:
 	return 100
 ```
 
+## Objects that only a coroutine uses
+
+A `RefCounted` object is freed when nothing refers to it any more, and Godot then drops its waiting coroutines. In TypeScript `new Loader().load_all()` runs to its end, so an `async` method of such a class starts with a variable that keeps the object: `var _keep_self = self`. Nodes are freed by hand, and their coroutines end with them.
+
 ## Return types
 
 TypeScript types the result of an `async` method as `Promise<T>`, so that is how you write its return type. The converter unwraps it: `Promise<int>` becomes `-> int`, and `Promise<void>` gives no return type at all.
@@ -119,8 +123,9 @@ _ready() {
 ```
 
 - Storing, passing or returning the call without `await`. Write `await`, or call it as a plain statement when you don't need the value.
+- `list.map(async (x) => ...)` when you use the result: in Godot, `await` on a coroutine that has already ended waits forever. Await each call in a `for...of` loop.
 - `.then`, `.catch` and `.finally`. Your editor shows them struck through; use `await` instead.
-- `Promise<T>` as the type of a field, parameter or variable. It only makes sense as the return type of an `async` method.
+- `Promise<T>` as the type of a field, parameter or variable. It only makes sense as the return type of an `async` method or of a function type.
 - `new Promise(...)` and `Promise.all(...)`. They are TypeScript errors: GDScript has nothing like them.
 
 ## Details

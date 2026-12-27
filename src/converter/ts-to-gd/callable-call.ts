@@ -1,5 +1,6 @@
 import * as ts from '../../typescript/index.ts';
 import { isAmbient, resolvedDeclarations } from '../common/gd-names.ts';
+import { isOptionalMethod } from './optional-method.ts';
 import { isDictionaryType } from './dictionary-keys.ts';
 import type { TransformerDelegate } from './transformer-types.ts';
 
@@ -43,7 +44,7 @@ function isNamedCallTarget(callee: ts.Expression): boolean {
  */
 function isNamedFunction(d: ts.Declaration): boolean {
   return (
-    ts.isMethodDeclaration(d) ||
+    (ts.isMethodDeclaration(d) && !isOptionalMethod(d)) ||
     ts.isMethodSignatureDeclaration(d) ||
     ts.isFunctionDeclaration(d) ||
     (ts.isVariableDeclaration(d) && isAmbient(d))
@@ -101,7 +102,9 @@ export function isCallableValueCall(
   // function VALUE. An unresolved name carries no call signature, and
   // guessing `.call()` there would break every ordinary call in a
   // project whose typings are missing.
-  const type = t.ctx.checker.getTypeAtLocation(callee);
+  const { checker } = t.ctx;
+  // `cb?.()` has looked for the `null` already.
+  const type = checker.getNonNullableType(checker.getTypeAtLocation(callee));
   if (ts.getCallSignatures(type).length === 0) return false;
   if (ts.getConstructSignatures(type).length > 0) return false;
   return !resolvesToNamedFunction(t, callee);

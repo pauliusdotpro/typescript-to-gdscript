@@ -1,68 +1,28 @@
 import * as ts from '../../typescript/index.ts';
-import { reportAssignmentAsValue } from './assignment.ts';
+import { emitAssignment } from './assignment.ts';
+import { discard } from './discard.ts';
 import { classifyInRhsType, isArrayLikeType } from './diagnostics.ts';
 import { emitDictionaryKey, isDictionaryType } from './dictionary-keys.ts';
+import { comparesContent, emitEquality, isEquality } from './equality.ts';
 import { emitTypeOperand } from './gd-cast.ts';
 import {
   binaryOperator,
   isAssignmentOperator,
   unsupportedOperator,
+  withoutOuterWrappers,
 } from './operator-tokens.ts';
+import { typeContainsUndefined } from './parameters.ts';
+import { emitNumberOperation } from './number-operators.ts';
 import { atom, infix, type GdExpr } from './precedence.ts';
+import { tryEmitTypeofTest, unsignedShift } from './object-operators.ts';
+import { emitAddend } from './text.ts';
 import type { TransformerDelegate } from './transformer-types.ts';
-
-/**
- * Check if a logical expression (`||`/`&&`) is in a boolean context where
- * GDScript `or`/`and` returning `bool` is correct. Contexts:
- * - if/while condition
- * - the condition of a ternary
- * - negation (`!expr`)
- * - nested in another `||`/`&&` that is itself in bool context
- * - wrapped in `bool()` call
- * - used as a standalone expression statement (not assigned)
- */
-function isLogicalBoolContext(node: ts.BinaryExpression): boolean {
-  let current: ts.Node = node;
-  let parent = current.parent;
-
-  // Walk up through parenthesized expressions
-  while (parent && ts.isParenthesizedExpression(parent)) {
-    current = parent;
-    parent = parent.parent;
-  }
-
-  if (!parent) return true;
-
-  // if/while/for condition
-  if (ts.isIfStatement(parent) && parent.expression === current) return true;
-  if (ts.isWhileStatement(parent) && parent.expression === current) return true;
-  if (ts.isForStatement(parent) && parent.condition === current) return true;
-  if (ts.isConditionalExpression(parent) && parent.condition === current)
-    return true;
-
-  // Negation: !expr
-  if (
-    ts.isPrefixUnaryExpression(parent) &&
-    parent.operator === ts.SyntaxKind.ExclamationToken
-  )
-    return true;
-
-  // Nested logical: part of another || or &&
-  if (
-    ts.isBinaryExpression(parent) &&
-    (parent.operatorToken.kind === ts.SyntaxKind.BarBarToken ||
-      parent.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken)
-  )
-    return true;
-
-  // Wrapped in bool() call — walk up through ternary/parens to find it
-  if (isInsideBoolCall(current)) return true;
-
-  // Expression statement (standalone, not assigned)
-  if (ts.isExpressionStatement(parent)) return true;
-
-  return false;
-}
+import { knownType } from './truthiness.ts';
+import {
+  emitLogicalTest,
+  emitLogicalValue,
+  emitNullish,
+} from './value-operators.ts';
 
 /** Walk up ancestors to check if this node is inside a `bool()` call. */
 function isInsideBoolCall(node: ts.Node): boolean {
@@ -89,74 +49,139 @@ function isInsideBoolCall(node: ts.Node): boolean {
   return false;
 }
 
+const RELATIONAL = new Set<ts.SyntaxKind>([
+  ts.SyntaxKind.LessThanToken,
+  ts.SyntaxKind.LessThanEqualsToken,
+  ts.SyntaxKind.GreaterThanToken,
+  ts.SyntaxKind.GreaterThanEqualsToken,
+]);
+
+const ORDER_ERROR =
+  'TypeScript compares the text of two arrays here, and Godot one element ' +
+  'after the other. Compare the elements that count, or write ' +
+  '`gd.ops.lt(a, b)` for what Godot does.';
+
+/** What every object of JavaScript has, by inheritance. */
+const INHERITED = new Set([
+  'constructor',
+  'hasOwnProperty',
+  'isPrototypeOf',
+  'propertyIsEnumerable',
+  'toLocaleString',
+  'toString',
+  'valueOf',
+]);
+
 export function emitBinaryExpression(
   t: TransformerDelegate,
   node: ts.BinaryExpression,
 ): GdExpr | string {
   if (isAssignmentOperator(node.operatorToken.kind)) {
-    return reportAssignmentAsValue(t, node);
+    return emitAssignment(t, node, true);
   }
-  // Nullish coalescing (??) -> not supported
   if (node.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken) {
-    t.addDiagnostic(
+    return emitNullish(t, node);
+  }
+  if (node.operatorToken.kind === ts.SyntaxKind.CommaToken) {
+    discard(t, node.left);
+    return t.emitGdExpr(node.right);
+  }
+  if (
+    node.operatorToken.kind ===
+    ts.SyntaxKind.GreaterThanGreaterThanGreaterThanToken
+  ) {
+    return unsignedShift(
+      t,
       node,
-      'error',
-      'Nullish coalescing (`??`) is not supported in GDScript',
+      t.emitGdExpr(node.left),
+      t.emitGdExpr(node.right),
     );
   }
+  const typeTest = tryEmitTypeofTest(t, node);
+  if (typeTest) return typeTest;
   // `x in y` -- GDScript only supports `in` on Dictionary and String.
   if (node.operatorToken.kind === ts.SyntaxKind.InKeyword) {
     checkInOperatorRhs(t, node);
   }
-  // Error when `||`/`&&` is used as a non-boolean value.
-  // GDScript `or`/`and` return `bool`, not the operand like JS/TS.
-  // User can wrap in `bool()` to acknowledge the bool return and suppress this error.
+  // As a condition they never get here (`emitCondition`).
   if (
     node.operatorToken.kind === ts.SyntaxKind.BarBarToken ||
     node.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken
   ) {
-    if (!isLogicalBoolContext(node)) {
-      const resultType = t.ctx.checker.getTypeAtLocation(node);
-      const isBoolResult = !!(resultType.flags & ts.TypeFlags.BooleanLike);
-      if (!isBoolResult) {
-        const op =
-          node.operatorToken.kind === ts.SyntaxKind.BarBarToken ? '||' : '&&';
-        t.addDiagnostic(
-          node,
-          'type-error',
-          `\`${op}\` used as a non-boolean value. GDScript \`or\`/\`and\` return \`bool\`, ` +
-            `not the operand. Wrap in \`bool()\` to accept bool result, or use a ternary ` +
-            `(\`a ? a : b\`) for value coalescing.`,
-        );
-      }
-    }
+    const type = t.ctx.checker.getTypeAtLocation(node);
+    return isInsideBoolCall(node) || !!(type.flags & ts.TypeFlags.BooleanLike)
+      ? emitLogicalTest(t, node)
+      : emitLogicalValue(t, node);
   }
   const kind = node.operatorToken.kind;
   const op = binaryOperator(kind);
   if (op === null) {
-    // `??` is reported above, with its own message.
-    if (kind !== ts.SyntaxKind.QuestionQuestionToken) {
-      t.addDiagnostic(node, 'error', unsupportedOperator(kind));
-    }
-    // Reported; `null` keeps `--emit-on-error` output parseable, where the
-    // operator itself would fail the whole file in Godot. The operands are
-    // still visited for what they have to report.
-    t.emitter.discardBlocks(t.emitExpression(node.left));
-    t.emitter.discardBlocks(t.emitExpression(node.right));
+    t.addDiagnostic(node, 'error', unsupportedOperator(kind));
+    // `null` keeps `--emit-on-error` output parseable.
     return 'null';
+  }
+  if (RELATIONAL.has(kind) && comparesContent(t, node)) {
+    t.addDiagnostic(node, 'type-error', ORDER_ERROR);
   }
   if (kind === ts.SyntaxKind.InKeyword) {
     const type = t.ctx.checker.getTypeAtLocation(node.right);
     const key = isDictionaryType(t, type)
-      ? emitDictionaryKey(t, node.left, type)
+      ? emitDictionaryKey(t, node.left, type, node.right)
       : t.emitGdExpr(node.left);
     return infix(op, key, t.emitGdExpr(node.right));
   }
+  if (isEquality(kind)) {
+    checkComparedWithNull(t, node);
+    return emitEquality(
+      t,
+      { node: node.left, gd: t.emitGdExpr(node.left) },
+      { node: node.right, gd: t.emitGdExpr(node.right) },
+      {
+        isNegated: op === '!=',
+        isLoose:
+          kind === ts.SyntaxKind.EqualsEqualsToken ||
+          kind === ts.SyntaxKind.ExclamationEqualsToken,
+      },
+    );
+  }
+  if (kind === ts.SyntaxKind.PlusToken) {
+    const left = emitAddend(t, node.left, node.right);
+    return infix(op, left, emitAddend(t, node.right, node.left));
+  }
+  const operation = emitNumberOperation(t, node);
+  if (operation) return operation;
+  const left = t.emitGdExpr(node.left);
   const right =
     kind === ts.SyntaxKind.InstanceOfKeyword
       ? atom(emitTypeOperand(t, node.right))
       : t.emitGdExpr(node.right);
-  return infix(op, t.emitGdExpr(node.left), right);
+  return infix(op, left, right);
+}
+
+/**
+ * `x === null` where `x` may be `undefined`: false in TypeScript for a property
+ * nobody set, and true in GDScript, which has `null` for both. `==` says the
+ * same in both languages.
+ */
+function checkComparedWithNull(
+  t: TransformerDelegate,
+  node: ts.BinaryExpression,
+): void {
+  const { kind } = node.operatorToken;
+  const isNot = kind === ts.SyntaxKind.ExclamationEqualsEqualsToken;
+  if (!isNot && kind !== ts.SyntaxKind.EqualsEqualsEqualsToken) return;
+  const sides = [node.left, node.right].map(withoutOuterWrappers);
+  const isNull = (n: ts.Node) => n.kind === ts.SyntaxKind.NullKeyword;
+  const value = sides.find((side) => !isNull(side));
+  if (!value || !sides.some(isNull)) return;
+  if (!typeContainsUndefined(t.ctx.checker.getTypeAtLocation(value))) return;
+  t.addDiagnostic(
+    node,
+    'error',
+    `This value may be \`undefined\`, which is \`null\` in GDScript, so ` +
+      `\`${isNot ? '!==' : '==='} null\` gives another result there. Write ` +
+      `\`${isNot ? '!=' : '=='} null\`.`,
+  );
 }
 
 /**
@@ -173,7 +198,22 @@ function checkInOperatorRhs(
 ): void {
   const rhs = node.right;
   const checker = t.ctx.checker;
-  const type = checker.getTypeAtLocation(rhs);
+  const type = knownType(checker, rhs);
+  const key = withoutOuterWrappers(node.left);
+  if (
+    ts.isStringLiteralLikeNode(key) &&
+    INHERITED.has(key.text) &&
+    isDictionaryType(t, type) &&
+    !type.getProperty(key.text)
+  ) {
+    t.addDiagnostic(
+      node,
+      'error',
+      `Every object has \`${key.text}\` in JavaScript, so this is always ` +
+        'true there, while a Dictionary only has its own keys. Use ' +
+        `\`has('${key.text}')\`.`,
+    );
+  }
 
   // Collapse union types to their non-null constituents
   const baseTypes = type.isUnionType()

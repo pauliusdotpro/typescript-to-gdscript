@@ -23,6 +23,10 @@ beforeAll(async () => {
   outcomes = await runCases(programs);
 }, 600_000);
 
+/** The writer of the programs knows no `-0`. */
+const signless = (outcome: Outcome | undefined): unknown =>
+  outcome && JSON.parse(JSON.stringify(outcome).replaceAll('"<-0>"', '0'));
+
 describe('generated programs in Godot', () => {
   it('writes the same program for a seed', () => {
     expect(writeProgram(SEED)).toEqual(programs[0]!);
@@ -30,7 +34,7 @@ describe('generated programs in Godot', () => {
 
   for (const program of programs) {
     it(program.id, () => {
-      const outcome = outcomes.get(program.id);
+      const outcome = signless(outcomes.get(program.id));
       expect(outcome, program.source).toEqual({
         value: program.expect,
       });

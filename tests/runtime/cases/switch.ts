@@ -65,7 +65,7 @@ return this.log;`,
     expect: ['a'],
     doc: 'caveats: switch becomes match',
   },
-  sw_break_rejected: {
+  sw_break: {
     run: `
 switch (1 as int) {
   case 1:
@@ -80,7 +80,6 @@ return this.log;`,
   t(n: string): void {
     this.log.append(n);
   }`,
-    reported: 'converter',
   },
   sw_in_loop: {
     run: `
@@ -160,8 +159,6 @@ switch (n) {
     return 'hit';
 }
 return 'miss';`,
-    expect: 'miss',
-    doc: 'caveats: switch becomes match',
   },
   sw_negative: {
     run: `
@@ -200,7 +197,6 @@ switch (v) {
     return 'hit';
 }
 return 'miss';`,
-    reported: 'godot',
   },
   sw_true: {
     run: `
@@ -212,7 +208,6 @@ switch (true) {
     return 'mid';
 }
 return 'small';`,
-    reported: 'godot',
   },
   sw_field_case: {
     run: `
@@ -237,7 +232,6 @@ return 'miss';`,
     }
     return 'none';
   }`,
-    reported: 'converter',
   },
   sw_nested_field_case: {
     run: 'return this.f(7);',
@@ -315,10 +309,9 @@ return '?';`,
   sw_field_forof_shadow: {
     run: `
 let v: int = 3; let r: string[] = [];
-for (let lim of [1, 2]) { switch (v) { case this.lim: r.append('field'); default: r.append('d' + str(lim)); } }
+for (let lim of [1, 2]) { switch (v) { case this.lim: r.append('field'); break; default: r.append('d' + str(lim)); } }
 return r;`,
     members: '  lim: int = 3;',
-    reported: 'converter',
   },
   sw_getter_case: {
     run: `
@@ -354,7 +347,6 @@ return 'miss';`,
     }
     return 'none';
   }`,
-    reported: 'converter',
   },
 };
 

@@ -1,0 +1,27 @@
+[
+  {
+    "message": "`cb` holds a function that uses `this`",
+    "severity": "warning",
+    "line": 6
+  },
+  {
+    "message": "`all` holds a function that uses `this`",
+    "severity": "warning",
+    "line": 7
+  },
+  {
+    "message": "`later` holds a function that uses `this`",
+    "severity": "warning",
+    "line": 15
+  },
+  {
+    "message": "`changed` holds a function that uses `this`",
+    "severity": "warning",
+    "line": 17
+  },
+  {
+    "message": "`next` holds a function that uses `next` itself",
+    "severity": "warning",
+    "line": 31
+  }
+]

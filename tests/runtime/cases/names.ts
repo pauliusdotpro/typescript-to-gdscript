@@ -1,11 +1,13 @@
 import type { CaseSource } from '../case.ts';
 
 /** Cases with a local variable of each of these names. */
-const locals = (names: string[], reported?: 'godot') =>
+const locals = (names: string[]) =>
   Object.fromEntries(
     names.map((name): [string, CaseSource] => [
       `nm_local_${name}`,
-      { run: `let ${name}: int = 4;\nreturn ${name} + 1;`, reported },
+      {
+        run: `let ${name}: int = 4;\n${name} = ${name} + 1;\nlet add = (${name}: int) => ${name} + 1;\nreturn [${name}, add(1)];`,
+      },
     ]),
   );
 
@@ -22,23 +24,30 @@ export const names: Record<string, CaseSource> = {
     'extends_',
     'node',
     '_',
+    'self',
+    'func',
+    'pass',
+    'and',
+    'or',
+    'not',
+    'elif',
+    'signal',
+    'preload',
+    'assert',
+    'is',
+    'as',
+    'namespace',
+    'trait',
+    'class_name',
+    'breakpoint',
   ]),
-  ...locals(
-    [
-      'self',
-      'func',
-      'pass',
-      'and',
-      'not',
-      'elif',
-      'signal',
-      'preload',
-      'assert',
-      'is',
-      'as',
-    ],
-    'godot',
-  ),
+  nm_local_hides_type: {
+    run: `
+let Vector2 = [3]; let r: int[] = [];
+for (let k of range(2)) r.append(k);
+for (let str: int = 0; str < 2; str++) r.append(str);
+return [Vector2.size(), r, str(7)];`,
+  },
   nm_param_self: {
     run: 'return this.f(3);',
     members: `
@@ -46,7 +55,6 @@ export const names: Record<string, CaseSource> = {
     return self + this.n;
   }
   n: int = 1;`,
-    reported: 'godot',
   },
   nm_lambda_param_self: {
     run: `
@@ -54,7 +62,6 @@ let f = (self: $C) => self.n;
 let o = new $C(); o.n = 9;
 return f(o);`,
     members: '  n: int = 1;',
-    reported: 'godot',
   },
   nm_member_kw: {
     run: 'return this.signal;',
@@ -288,6 +295,36 @@ export class _NmAnonb extends RefCounted {
 }
 `,
     },
-    reported: 'converter',
+  },
+  nm_after_a_loop: {
+    run: 'return [a.looped(), a.blocked(), new _NmAfter().run()];',
+    top: "import * as a from './nm_after_module';\nimport { _NmAfter } from './nm_after';",
+    files: {
+      nm_after_module: `
+let i: int = 70;
+let total: int = 80;
+export function looped(): int {
+  for (let i: int = 0; i < 3; i++) {}
+  return i;
+}
+export function blocked(): int {
+  { let total: int = 1; total += 1; }
+  total += 1;
+  return total;
+}
+`,
+      nm_after: `
+export class _NmAfter extends RefCounted {
+  static count: int = 5;
+  static later(): int {
+    for (let count: int = 0; count < 3; count++) this.count += count;
+    return this.count;
+  }
+  run(): int {
+    return _NmAfter.later();
+  }
+}
+`,
+    },
   },
 };

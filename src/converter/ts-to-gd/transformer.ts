@@ -6,10 +6,12 @@ import type {
 } from '../common/index.ts';
 import { processImports, type ImportEntry } from './imports.ts';
 import { processModuleImports, type ModuleNames } from './module-imports.ts';
+import { defaultValue } from './module-default.ts';
 import { emitModule, isModuleFile } from './modules.ts';
 import { GDScriptEmitter } from './emitter.ts';
 import type { TransformerDelegate } from './transformer-types.ts';
-import { emitClassHeader, emitClassMembers } from './class-body.ts';
+import { emitClassMembers } from './class-body.ts';
+import { emitClassHeader } from './class-header.ts';
 import { collectLiftedNames, emitFileScopeNamespace } from './file-scope.ts';
 import { hasDeclareModifier } from '../common/gd-names.ts';
 import {
@@ -36,6 +38,31 @@ import {
   emitMultiLineDict as emitMultiLineDictImpl,
 } from './expressions.ts';
 import { checkSourceReferences } from './promises.ts';
+import { checkTraps } from './traps/index.ts';
+import { newName } from './fresh-names.ts';
+import { GeneratedFunctions } from './generated-functions.ts';
+
+/** After what it holds. A guard calls its value `_value` (`switch.ts`). */
+function nameFor(node: ts.Expression): string {
+  const name = lastNameIn(node);
+  return /^value\d*$/.test(name) ? 'val' : name;
+}
+
+function lastNameIn(node: ts.Expression): string {
+  let n: ts.Node = node;
+  for (;;) {
+    if (ts.isIdentifier(n)) return n.text.replace(/^_+/, '') || 'val';
+    if (ts.isPropertyAccessExpression(n)) n = n.name;
+    else if (ts.isCallExpression(n) || ts.isNonNullExpression(n))
+      n = n.expression;
+    else if (ts.isParenthesizedExpression(n) || ts.isAsExpression(n))
+      n = n.expression;
+    else if (ts.isPostfixUnaryExpression(n) || ts.isPrefixUnaryExpression(n))
+      n = n.operand;
+    else if (ts.isElementAccessExpression(n)) return 'item';
+    else return 'val';
+  }
+}
 
 export interface TransformerOptions {
   sourceMap: boolean;
@@ -49,7 +76,8 @@ export interface TransformerOptions {
  * top-level statement to the appropriate module emitter.
  *
  * Major responsibilities split across modules:
- *   - `class-body.ts`   — `emitClassHeader` + `emitClassMembers`
+ *   - `class-header.ts` — `emitClassHeader`
+ *   - `class-body.ts`   — `emitClassMembers`
  *   - `file-scope.ts`   — `emitFileScopeNamespace` + the four
  *                          lifting emitters (const / enum / class /
  *                          namespace body) + `collectLiftedNames`
@@ -79,6 +107,8 @@ export class TsToGdTransformer implements TransformerDelegate {
   /** Constants for the plain modules this file uses (`module-imports.ts`). */
   moduleNames: ModuleNames = new Map();
   readonly writtenComments = new Set<number>();
+  readonly generated = new GeneratedFunctions();
+  readonly emitted = new Map<ts.Node, GdExpr>();
   /**
    * Names that lift into the script class body — file-scope `const`,
    * `enum`, `class`, and the same names re-exposed via a paired
@@ -153,8 +183,10 @@ export class TsToGdTransformer implements TransformerDelegate {
 
     // See source references in type declarations and other erased code.
     checkSourceReferences(this);
+    checkTraps(this);
 
     this.visitSourceFile(this.ctx.sourceFile);
+    this.generated.flush(this);
     // Every lambda body reserved during emission must have been
     // written by now; one left over means an expression string was
     // built and dropped, taking a function body with it. Next to an error
@@ -190,6 +222,10 @@ export class TsToGdTransformer implements TransformerDelegate {
 
   visitVariableStatement(node: ts.VariableStatement): void {
     visitVariableStatementImpl(this, node);
+  }
+
+  newLocal(node: ts.Expression): string {
+    return newName(this, node, `_${nameFor(node)}`);
   }
 
   emitParameters(params: ts.NodeArray<ts.ParameterDeclaration>): string {
@@ -241,7 +277,9 @@ export class TsToGdTransformer implements TransformerDelegate {
     }
     // Emit inline error comment in output for --emit-on-error visibility
     if (severity === 'error') {
-      this.emitter.writeLine(`# ERROR: ${message}`, line, col);
+      this.emitter.capture(() =>
+        this.emitter.writeLine(`# ERROR: ${message}`, line, col),
+      );
     }
   }
 
@@ -347,6 +385,17 @@ export class TsToGdTransformer implements TransformerDelegate {
       liftedNames: this._liftedNames,
       importConsts: this._importConsts,
     });
+
+    const value = defaultValue(this.ctx.checker, sf);
+    if (value) {
+      this.addDiagnostic(
+        value,
+        'error',
+        'A file with an `export class` is the script of that class, which has ' +
+          'no place for another default value. Export it by name from a file ' +
+          'of its own.',
+      );
+    }
 
     // Top-down dispatch over file statements. The script class
     // statement triggers body emission; file-scope lifts inside the

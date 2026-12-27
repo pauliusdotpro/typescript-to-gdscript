@@ -1,6 +1,5 @@
 [
-  { "message": "`limit` is a field, and also a local or a parameter in scope here", "severity": "error", "line": 8, "column": 12 },
-  { "message": "`limit` is a field, and also a local or a parameter in scope here", "severity": "error", "line": 17, "column": 29 },
-  { "message": "`config` is a field, and also a local or a parameter in scope here", "severity": "error", "line": 25, "column": 12 },
-  { "message": "`shared` is a field, and also a local or a parameter in scope here", "severity": "error", "line": 32, "column": 12 }
+  { "message": "`limit` is a field, and also a local or a parameter in scope here", "severity": "error", "line": 8, "column": 29 },
+  { "message": "`config` is a field, and also a local or a parameter in scope here", "severity": "error", "line": 15, "column": 27 },
+  { "message": "`shared` is a field, and also a local or a parameter in scope here", "severity": "error", "line": 19, "column": 27 }
 ]

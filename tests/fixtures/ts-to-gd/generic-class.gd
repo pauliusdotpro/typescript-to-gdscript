@@ -10,7 +10,7 @@ var list: Array = []
 var nodes: Array = []
 var other: GenericClass = null
 var others: Array[GenericClass] = []
-var handler: Callable
+var handler
 
 static func make(q):
 	return q

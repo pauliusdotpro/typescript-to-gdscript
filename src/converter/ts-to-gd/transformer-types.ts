@@ -2,6 +2,7 @@ import type * as ts from '../../typescript/index.ts';
 import type { TransformContext, TransformDiagnostic } from '../common/index.ts';
 import type { ModuleNames } from './module-imports.ts';
 import type { GDScriptEmitter } from './emitter.ts';
+import type { GeneratedFunctions } from './generated-functions.ts';
 import type { GdExpr } from './precedence.ts';
 
 /**
@@ -14,6 +15,8 @@ export interface TransformerDelegate {
   readonly emitter: GDScriptEmitter;
   readonly currentClassName: string;
   readonly moduleNames: ModuleNames;
+  /** Functions the output needs, written at the end of the class. */
+  readonly generated: GeneratedFunctions;
 
   // ── Expression / statement visitors ─────────────────────────
   emitExpression(node: ts.Expression): string;
@@ -23,6 +26,12 @@ export interface TransformerDelegate {
   emitExpressionAsStatement(expr: ts.Expression): void;
   visitBlock(block: ts.Block): void;
   visitVariableStatement(node: ts.VariableStatement): void;
+
+  // ── Prelude (`prelude.ts`)
+  /** A free name for a value kept in a variable, after what it holds. */
+  newLocal(node: ts.Expression): string;
+  /** Operands emitted ahead of the expression they are in. */
+  readonly emitted: Map<ts.Node, GdExpr>;
 
   // ── Parameters ──────────────────────────────────────────────
   emitParameters(params: ts.NodeArray<ts.ParameterDeclaration>): string;

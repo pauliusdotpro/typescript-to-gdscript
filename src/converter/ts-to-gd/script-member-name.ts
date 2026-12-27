@@ -1,4 +1,5 @@
 import * as ts from '../../typescript/index.ts';
+import { resolvedDeclarations } from '../common/gd-names.ts';
 import type { TransformerDelegate } from './transformer-types.ts';
 
 /**
@@ -24,19 +25,37 @@ export function reportScriptMemberName(
   );
 }
 
+/** `abs(x)` and `Vector2i(x, y)` are Godot's, whatever the script has. */
+export function isBuiltinCall(t: TransformerDelegate, name: string): boolean {
+  const { registry } = t.ctx;
+  return !!registry?.isGlobalFunction(name) || !!registry?.isConstructor(name);
+}
+
 /**
- * Report a top-level name of a module that is also a global function: the
- * module's own code calls it by its bare name, and GDScript takes the global.
+ * Report a function of a module that has the name of a global function or of a
+ * value type, when the module's own code calls it: that goes by the bare name.
  */
-export function reportGlobalFunctionName(
+export function reportBuiltinName(
   t: TransformerDelegate,
   name: ts.Identifier,
 ): void {
-  if (!t.ctx.registry?.isGlobalFunction(name.text)) return;
+  if (!isBuiltinCall(t, name.text)) return;
+  const { checker, sourceFile } = t.ctx;
+  const isCalled = (node: ts.Node): boolean =>
+    (ts.isCallExpression(node) &&
+      node.expression.getText() === name.text &&
+      resolvedDeclarations(checker, node.expression).includes(
+        name.parent as ts.Declaration,
+      )) ||
+    !!node.forEachChild(isCalled);
+  if (!isCalled(sourceFile)) return;
   t.addDiagnostic(
     name,
     'error',
-    `Rename \`${name.text}\`: GDScript has a global function of that name, ` +
-      'and a call in this file would run that one.',
+    t.ctx.registry?.isGlobalFunction(name.text)
+      ? `Rename \`${name.text}\`: GDScript has a global function of that name, ` +
+          'and a call in this file would run that one.'
+      : `Rename \`${name.text}\`: it is a type of Godot, and a call in this ` +
+          'file would make a value of that type.',
   );
 }

@@ -33,7 +33,7 @@ func test_bodyless_branches():
     # A branch with no statement must not merge into the next one:
     # in the TS `switch` a `case` with no body under it falls through.
     # A `"""..."""` is a statement in GDScript but a comment in TS, so
-    # branch 4 needs the `{}` too — and it spans lines, which a
+    # branch 4 needs a `break` too — and it spans lines, which a
     # per-line check reads as code from the second line on.
     match x:
         1:

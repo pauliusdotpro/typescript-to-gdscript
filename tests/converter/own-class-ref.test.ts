@@ -64,6 +64,7 @@ class __CLASS__ {
   static shadowNested() { return [1].map((www) => __CLASS__.www); }
   static shadowCatch() { try { f(); } catch (xxx) { return __CLASS__.xxx; } }
   static shadowFor() { for (let yyy = 0;;) { return __CLASS__.yyy; } }
+  static shadowEnded() { for (let aaa1 = 0;;) {} return __CLASS__.aaa1; }
   static shadowSibling(other) { return __CLASS__.zzz; }
 }
 
@@ -195,11 +196,6 @@ function kindOf(marker: string, scriptClass: string): string {
   return resolveOwnClassRef(objOf(marker), marker, scriptClass).kind;
 }
 
-function reasonOf(marker: string, scriptClass: string): string {
-  const ref = resolveOwnClassRef(objOf(marker), marker, scriptClass);
-  return ref.kind === 'unsupported' ? ref.reason : '<not unsupported>';
-}
-
 describe('resolveOwnClassRef — named script class', () => {
   it('resolves ClassName.X through the class name in every context', () => {
     expect(prefixOf('bbb', 'Example')).toBe('Example.');
@@ -252,28 +248,16 @@ describe('resolveOwnClassRef — anonymous script class', () => {
     expect(prefixOf('zzz', '__CLASS__')).toBe('');
   });
 
-  it('reports a shadowed bare name instead of silently reading the local', () => {
-    // GDScript accepts the bare form here and resolves it to the
-    // local, so nothing downstream would ever catch this.
+  it('spells a shadowed name bare, as the local gets another name', () => {
     for (const marker of ['ttt', 'uuu', 'vvv', 'www', 'xxx', 'yyy']) {
-      expect(kindOf(marker, '__CLASS__'), `marker '${marker}'`).toBe(
-        'unsupported',
-      );
+      expect(kindOf(marker, '__CLASS__'), `marker '${marker}'`).toBe('prefix');
     }
   });
 
-  it('names the shadowed member and both remedies in the message', () => {
-    const reason = reasonOf('ttt', '__CLASS__');
-    expect(reason).toContain('`ttt`');
-    expect(reason).toContain('class_name');
-    expect(reason).toContain('Rename the local');
-  });
-
-  it('reports an outer member reached from inside an inner class', () => {
+  it('goes through the script for an outer member in an inner class', () => {
     // `self` is the inner instance and the bare name is out of scope,
     // so neither fallback reaches the script class.
-    expect(kindOf('a1', '__CLASS__')).toBe('unsupported');
-    expect(kindOf('b1', '__CLASS__')).toBe('unsupported');
-    expect(reasonOf('a1', '__CLASS__')).toContain('inner class');
+    expect(kindOf('a1', '__CLASS__')).toBe('script');
+    expect(kindOf('b1', '__CLASS__')).toBe('script');
   });
 });

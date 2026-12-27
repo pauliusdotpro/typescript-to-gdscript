@@ -32,10 +32,41 @@ export async function runInJavaScript(testCase: Case): Promise<unknown> {
     return module.exports;
   };
   context['Case'] = load(testCase.id)[`C_${testCase.id}`];
-  const result: unknown = await vm.runInContext('new Case().run()', context, {
+  const running: unknown = vm.runInContext('new Case().run()', context, {
     timeout: 5000,
   });
-  return JSON.parse(JSON.stringify(result ?? null));
+  let timer: Timer | undefined;
+  const result = await Promise.race([
+    running,
+    new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error('it never finishes')), 5000);
+    }),
+  ]).finally(() => clearTimeout(timer));
+  return JSON.parse(JSON.stringify(plain(result) ?? null));
+}
+
+/** What JSON can't say, the way the script in `run-cases.ts` writes it. */
+export function plain(value: unknown, depth = 0): unknown {
+  if (depth > 20) return '<too deep>';
+  if (typeof value === 'number' && !Number.isFinite(value)) return `<${value}>`;
+  if (Object.is(value, -0)) return '<-0>';
+  if (Number.isInteger(value) && !Number.isSafeInteger(value)) {
+    const n = value as number;
+    if (Math.abs(n) < 9e18) return `<int ${BigInt(n)}>`;
+  }
+  if (typeof value === 'function') return '<function>';
+  if (Array.isArray(value)) {
+    // `Array.from` also visits holes.
+    return Array.from(value, (element) => plain(element, depth + 1));
+  }
+  // Not `instanceof`: the object comes from another VM context.
+  if (Object.prototype.toString.call(value) !== '[object Object]') return value;
+  return Object.fromEntries(
+    Object.entries(value as object).map(([key, v]) => [
+      key,
+      plain(v, depth + 1) ?? null,
+    ]),
+  );
 }
 
 /** Godot's names, for as far as they mean the same in JavaScript. */
@@ -54,6 +85,7 @@ const int = (x) => Math.trunc(Number(x));
 const float = Number, bool = Boolean, print = () => {};
 const len = (x) =>
   typeof x === 'string' ? [...x].length : x.length ?? Object.keys(x).length;
+const is_same = Object.is;
 const absi = Math.abs, maxi = Math.max, mini = Math.min;
 const define = (type, methods) => {
   for (const name in methods) {

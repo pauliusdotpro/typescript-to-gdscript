@@ -31,17 +31,20 @@ import { nullableGdType, tsTypeNodeToGdType } from '../common/index.ts';
 import type { TransformContext } from '../common/index.ts';
 import { emitFunction } from './class-members.ts';
 import { isErasedFileStatement } from './erased-statements.ts';
-import { emitFileScopeEnum } from './file-scope.ts';
+import { emitFileScopeEnum } from './file-enum.ts';
 import {
   emitDeclarationComments,
   emitTrailingComments,
 } from './member-comments.ts';
 import {
-  reportGlobalFunctionName,
+  reportBuiltinName,
   reportScriptMemberName,
 } from './script-member-name.ts';
+import { DEFAULT_NAME, defaultValue } from './module-default.ts';
+import { waits } from './module-effects.ts';
+import { emitClosed } from './prelude.ts';
 import type { TransformerDelegate } from './transformer-types.ts';
-import { inferredFloat } from './float-slot.ts';
+import { inferredFloat } from './number-variable.ts';
 import { provenDictionaryType } from './typed-dictionary.ts';
 
 type ModuleStatement =
@@ -86,9 +89,13 @@ function hasOnlyMembers(sf: ts.SourceFile): boolean {
   const exportsByName = sf.statements.some(
     (s) => ts.isExportDeclaration(s) && !s.moduleSpecifier && !s.isTypeOnly,
   );
+  const byDefault = sf.statements.find(ts.isExportAssignment);
+  const hasDefault = !!byDefault && !byDefault.isExportEquals;
   return (
     members.some((s) => hasModifier(s, ts.SyntaxKind.ExportKeyword)) ||
-    (members.length > 0 && exportsByName)
+    (members.length > 0 && (exportsByName || hasDefault)) ||
+    // Not the name of a type.
+    (hasDefault && !ts.isIdentifier(byDefault.expression))
   );
 }
 
@@ -120,7 +127,10 @@ export function emitModule(
   t: TransformerDelegate,
   importConsts: readonly string[],
 ): void {
-  const code = sf.statements.filter((s) => !isErasedFileStatement(s));
+  const value = defaultValue(t.ctx.checker, sf);
+  const code = sf.statements.filter(
+    (s) => s === value || !isErasedFileStatement(s),
+  );
   const start = t.getLineAndCol(code[0]!);
   t.emitter.writeLine('extends RefCounted', start.line, start.col);
   if (importConsts.length > 0) t.emitter.writeEmptyLine();
@@ -132,6 +142,14 @@ export function emitModule(
   let previous: ts.Statement | undefined;
   let afterOverload = false;
   for (const stmt of code) {
+    if (stmt === value) {
+      if (!previous || ts.isFunctionDeclaration(previous)) {
+        t.emitter.writeEmptyLine();
+      }
+      previous = stmt;
+      emitDefaultValue(value, t);
+      continue;
+    }
     if (!isModuleStatement(stmt)) {
       t.addDiagnostic(
         stmt,
@@ -170,6 +188,33 @@ export function emitModule(
   }
 }
 
+function emitDefaultValue(
+  stmt: ts.ExportAssignment,
+  t: TransformerDelegate,
+): void {
+  emitDeclarationComments(t, stmt);
+  reportWaiting(t, stmt.expression);
+  const pos = t.getLineAndCol(stmt);
+  t.emitter.writeLine(
+    `static var ${DEFAULT_NAME} = ${emitClosed(t, stmt.expression)}`,
+    pos.line,
+    pos.col,
+  );
+  emitTrailingComments(t, stmt);
+}
+
+/** A static variable has its value at once, or none. */
+function reportWaiting(t: TransformerDelegate, value: ts.Expression): void {
+  if (!waits(t.ctx, value)) return;
+  t.addDiagnostic(
+    value,
+    'error',
+    'Godot loads a script at once and does not wait for its variables, so ' +
+      'this one would stay `null`. Export an `async` function that returns ' +
+      'the value.',
+  );
+}
+
 function emitModuleFunction(
   node: ts.FunctionDeclaration,
   t: TransformerDelegate,
@@ -180,7 +225,7 @@ function emitModuleFunction(
     return;
   }
   reportScriptMemberName(t, node.name);
-  reportGlobalFunctionName(t, node.name);
+  reportBuiltinName(t, node.name);
   emitFunction(t, node, `static func ${node.name.text}`);
   emitTrailingComments(t, node, { ownLine: true });
 }
@@ -202,6 +247,7 @@ function emitModuleVariables(
     }
     reportScriptMemberName(t, decl.name);
     const { initializer: init } = decl;
+    if (init) reportWaiting(t, init);
     // `let x;` starts unset, which is `null`: it can only hold a class.
     const gdType =
       provenDictionaryType(
@@ -220,7 +266,7 @@ function emitModuleVariables(
     t.emitter.writeLine(
       `${isConst ? 'const' : 'static var'} ${decl.name.text}` +
         (gdType ? `: ${gdType}` : '') +
-        (init ? ` = ${t.emitExpression(init)}` : ''),
+        (init ? ` = ${emitClosed(t, init)}` : ''),
       pos.line,
       pos.col,
     );

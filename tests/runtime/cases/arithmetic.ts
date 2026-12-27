@@ -15,15 +15,11 @@ return [a / b, a / b / 2, a / (b / 2), 7.0 / 2];`,
     run: `
 let a: int = 7; let b: int = 2;
 return [a / b, 1 / 2, -a / b];`,
-    expect: [3, 0, -3],
-    doc: 'caveats: integer division',
   },
   ar_intdiv_float_target: {
     run: `
 let r: float = 7 / 2;
 return r;`,
-    expect: 3,
-    doc: 'caveats: integer division',
   },
   ar_field_float: {
     run: `
@@ -49,8 +45,6 @@ return xs[2]! / 2;`,
   half(x = 5) {
     return x / 2;
   }`,
-    expect: 2,
-    doc: 'caveats: integer division',
   },
   ar_nullable_float: {
     run: `
@@ -73,8 +67,6 @@ return [a ** 3, a ** 3 + 1, 2 * a ** 3, (-a) ** 2, -(a ** 2), (a ** 3) ** 2];`,
     run: `
 let a: int = 2;
 return a ** -1;`,
-    expect: 0,
-    doc: 'caveats: other number arithmetic',
   },
   ar_mod_neg: {
     run: `
@@ -122,13 +114,11 @@ return [i, this.n, a];`,
     run: `
 let i: int = 0; let j: int = i++;
 return [i, j];`,
-    reported: 'converter',
   },
   ar_float_mod: {
     run: `
 let a: float = 5.5;
 return a % 2;`,
-    reported: 'godot',
   },
   ar_nan: {
     run: `
@@ -177,15 +167,13 @@ return [a === 1, a !== 1, a == 1, s === 'a', a < 2, a <= 1, a >= 2, a > 0, 'a' <
     run: `
 let a: int[] = [1, 2]; let b: int[] = [1, 2];
 return [a === b, a !== b];`,
-    expect: [true, false],
-    doc: 'caveats: == and ===',
+    reported: 'converter',
   },
   eq_dict_content: {
     run: `
 let a = { x: 1 }; let b = { x: 1 };
 return a === b;`,
-    expect: true,
-    doc: 'caveats: == and ===',
+    reported: 'converter',
   },
   eq_objects: {
     run: `
@@ -211,7 +199,6 @@ return [(a < b) === true, a < b === true];`,
     run: `
 let a: unknown = 5; let b: unknown = 'x';
 return a === b;`,
-    reported: 'godot at runtime',
   },
 };
 
@@ -279,11 +266,6 @@ return [this.arr, this.log];`,
     this.log.append(n);
     return this.arr;
   }`,
-    expect: [
-      [0, 9, 0],
-      ['v', 'i'],
-    ],
-    doc: 'caveats: order of evaluation',
   },
   ev_assign_base: {
     run: `
@@ -300,11 +282,6 @@ return [this.arr, this.log];`,
     this.log.append(n);
     return this.arr;
   }`,
-    expect: [
-      [0, 9, 0],
-      ['o', 'v', 'i'],
-    ],
-    doc: 'caveats: order of evaluation',
   },
   ev_compound_index_once: {
     run: `
@@ -321,11 +298,6 @@ return [this.arr, this.log];`,
     this.log.append(n);
     return this.arr;
   }`,
-    expect: [
-      [0, 5, 0],
-      ['v', 'i'],
-    ],
-    doc: 'caveats: order of evaluation',
   },
   ev_incr_index_once: {
     run: `
@@ -369,8 +341,6 @@ return this.n;`,
     this.n = 10;
     return 5;
   }`,
-    expect: 15,
-    doc: 'caveats: order of evaluation',
   },
   ev_local_plus_call: {
     run: `
@@ -382,8 +352,6 @@ return r;`,
     this.n = 10;
     return 5;
   }`,
-    expect: 15,
-    doc: 'caveats: order of evaluation',
   },
   ev_args_mutation: {
     run: `

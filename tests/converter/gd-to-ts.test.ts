@@ -454,14 +454,15 @@ describe('GD to TS: `break` inside a `match` branch', () => {
 
     const errors = result.diagnostics.filter((d) => d.severity === 'error');
     expect(errors.map((d) => d.message).join('\n')).toContain('`break`');
-    expect(result.code).not.toMatch(/^\s*break;\s*$/m);
+    // The `break` that is there ends the branch, it stands for no jump.
+    expect(result.code).toMatch(/ERROR: `break`.*\n\s*break;$/m);
   });
 
   // The rejected `break` leaves only an `/* ERROR: ... */` comment
   // behind, and a comment is not a statement — so the `case` it sat
-  // under still needs a block, exactly as a comment-only branch does.
-  // Without one the label stacks onto the next `case`, merging two
-  // branches into one on the way back, with nothing reported.
+  // under still needs a `break` of its own, exactly as a comment-only
+  // branch does. Without one the label stacks onto the next `case`,
+  // merging two branches into one on the way back.
   it('keeps a branch whose `break` was rejected separate from the next', () => {
     const source = [
       'extends Node',
@@ -495,9 +496,8 @@ describe('GD to TS: `break` inside a `match` branch', () => {
         noEmit: true,
       });
       const back = convertTsToGd({ filePath, rootDir: dir, program });
-      expect(back.code).not.toMatch(/^\s*1,\s*2:/m);
-      expect(back.code).toMatch(/^\s*1:/m);
-      expect(back.code).toMatch(/^\s*2:/m);
+      expect(back.code).toMatch(/^\s*1, 1\.0:/m);
+      expect(back.code).toMatch(/^\s*2, 2\.0:/m);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -576,8 +576,8 @@ describe('GD → TS → GD round trip: `match`', () => {
           .map((d) => d.message),
       ).toEqual([]);
 
-      // Five branches in, five branches out. Before the `{}` emission
-      // was keyed on statements, branches 1–3 came back as `1, 2, 3, 4:`
+      // Five branches in, five branches out. Before a branch ended in a statement
+      // of its own, branches 1–3 came back as `1, 2, 3, 4:`
       // — one branch that printed "four" for every value. Branch 4 is
       // the same failure through a comment form that spans lines: a
       // per-line check sees `a note` and calls the branch filled.
@@ -586,23 +586,23 @@ describe('GD → TS → GD round trip: `match`', () => {
           '\t# A branch with no statement must not merge into the next one:',
           '\t# in the TS `switch` a `case` with no body under it falls through.',
           '\t# A `"""..."""` is a statement in GDScript but a comment in TS, so',
-          '\t# branch 4 needs the `{}` too — and it spans lines, which a',
+          '\t# branch 4 needs a `break` too — and it spans lines, which a',
           '\t# per-line check reads as code from the second line on.',
           // `x` is a field, so it comes back through TS as `this.x`.
           '\tmatch self.x:',
-          '\t\t1:',
+          '\t\t1, 1.0:',
           '\t\t\t# only a comment',
           '\t\t\tpass',
-          '\t\t2:',
+          '\t\t2, 2.0:',
           '\t\t\tpass',
-          '\t\t3:',
+          '\t\t3, 3.0:',
           '\t\t\t@warning_ignore("unused_variable")',
           '\t\t\tpass',
-          '\t\t4:',
+          '\t\t4, 4.0:',
           '\t\t\t# a note',
           '\t\t\t# over two lines',
           '\t\t\tpass',
-          '\t\t5:',
+          '\t\t5, 5.0:',
           '\t\t\tprint("five")',
         ].join('\n'),
       );

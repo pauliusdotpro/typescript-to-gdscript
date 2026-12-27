@@ -27,6 +27,19 @@ export class DictionaryValues extends Node {
     return this.spot.x > 1 ? v : this.spot;
   }
 
+  // The same further in.
+  nested(list: Vector2[], held: { pos: Vector2 }[]): void {
+    this.first(list);
+    this.of(held);
+    this.of([{ pos: { x: 1, y: 2 } }]);
+  }
+  first(l: Point[]): float {
+    return l[0]!.x;
+  }
+  of(l: { pos: Point }[]): float {
+    return l[0]!.pos.x;
+  }
+
   // Number keys and string keys are different in GDScript.
   keys(numbers: Record<int, int>, strings: Record<string, int>, i: int, s: string): void {
     print(strings[i], numbers[i], strings[s], strings[str(i)], numbers[int(s)]);

@@ -47,35 +47,35 @@ declare class GLTFState extends Resource {
   scene_name: string;
   use_named_skin_binds: boolean;
   /** An internal property, not documented by Godot. */
-  nodes: Array<unknown>;
+  nodes: Array<GLTFNode>;
   /** An internal property, not documented by Godot. */
-  buffer_views: Array<unknown>;
+  buffer_views: Array<GLTFBufferView>;
   /** An internal property, not documented by Godot. */
-  accessors: Array<unknown>;
+  accessors: Array<GLTFAccessor>;
   /** An internal property, not documented by Godot. */
-  meshes: Array<unknown>;
+  meshes: Array<GLTFMesh>;
   /** An internal property, not documented by Godot. */
-  materials: Array<unknown>;
+  materials: Array<Material>;
   /** An internal property, not documented by Godot. */
-  textures: Array<unknown>;
+  textures: Array<GLTFTexture>;
   /** An internal property, not documented by Godot. */
-  texture_samplers: Array<unknown>;
+  texture_samplers: Array<GLTFTextureSampler>;
   /** An internal property, not documented by Godot. */
-  images: Array<unknown>;
+  images: Array<Texture2D>;
   /** An internal property, not documented by Godot. */
-  skins: Array<unknown>;
+  skins: Array<GLTFSkin>;
   /** An internal property, not documented by Godot. */
-  cameras: Array<unknown>;
+  cameras: Array<GLTFCamera>;
   /** An internal property, not documented by Godot. */
-  lights: Array<unknown>;
+  lights: Array<GLTFLight>;
   /** An internal property, not documented by Godot. */
-  unique_names: Array<unknown>;
+  unique_names: Array<string>;
   /** An internal property, not documented by Godot. */
-  unique_animation_names: Array<unknown>;
+  unique_animation_names: Array<string>;
   /** An internal property, not documented by Godot. */
-  skeletons: Array<unknown>;
+  skeletons: Array<GLTFSkeleton>;
   /** An internal property, not documented by Godot. */
-  animations: Array<unknown>;
+  animations: Array<GLTFAnimation>;
   /** An internal property, not documented by Godot. */
   handle_binary_image: int;
   set_bake_fps(value: float): void;

@@ -54,7 +54,7 @@ func heal(amount: int) -> int:
 
 > **Note:** Write text types as `string`, in lowercase. Godot's API is typed with `string`, and TypeScript won't pass a value typed `String` where a `string` is expected. `String(x)` is still the cast.
 
-`int` and `float` are both `number` to TypeScript, so `7 / 2` between two `int`s is `3`, as in GDScript; see [Math and value types](/typescript-to-gdscript/guide/math-and-value-types/#int-and-float).
+`7 / 2` is `3.5`, as in TypeScript, and `3` where it goes into an `int`; see [Math and value types](/typescript-to-gdscript/guide/math-and-value-types/#int-and-float).
 
 A type hint goes into the `.gd` only when GDScript has that type: Godot classes and value types, your own classes, enums. String literal types such as `'fire' | 'ice'` become `String`, and `true` / `false` become `bool`. An `interface`, an object `type` alias, a union of several classes, `any` and `unknown` have no GDScript type, so the variable is left untyped, which is always valid GDScript. TypeScript still checks it.
 

@@ -28,8 +28,10 @@
  */
 
 import * as ts from '../../typescript/index.ts';
+import { numberName } from '../common/number-type.ts';
 import { isReferenceType, tsTypeNodeToGdType } from '../common/index.ts';
 import { engineTypeName } from '../common/gd-names.ts';
+import { emitClosed } from './prelude.ts';
 import type { TransformerDelegate } from './transformer-types.ts';
 import {
   namesOwnMember,
@@ -37,6 +39,7 @@ import {
   setterParameterName,
 } from './accessor-field.ts';
 import { emitAnnotations, needsVariantForExport } from './annotations.ts';
+import { emitParameterBoxes } from './capture-boxes.ts';
 import { isStaticMember } from './own-class-ref.ts';
 import { emitFunctionEnd } from './function-end.ts';
 import { isIntLiteral } from './literals.ts';
@@ -145,7 +148,7 @@ export function visitGdGetsetProperty(
       ? ': Variant'
       : '';
   const header = `${isStaticMember(node) ? 'static ' : ''}var ${name}`;
-  const valuePart = valueExpr ? ` = ${t.emitExpression(valueExpr)}` : '';
+  const valuePart = valueExpr ? ` = ${emitClosed(t, valueExpr)}` : '';
 
   if (usingRefForm) {
     const parts: string[] = [];
@@ -212,11 +215,8 @@ export function visitGdGetsetProperty(
     if (ts.isBlock(setFn.body)) {
       t.visitBlock(setFn.body);
     } else {
-      t.emitter.writeLine(
-        t.emitExpression(setFn.body),
-        setPos.line,
-        setPos.col,
-      );
+      emitParameterBoxes(t, setFn);
+      t.emitExpressionAsStatement(setFn.body);
     }
     t.emitter.dedent();
   }
@@ -299,10 +299,8 @@ function resolveGetsetType(
  *
  * Two things deliberately do not survive the trip:
  *
- * - `int`. The dialect's `int` and `float` are both `type … = number`,
- *   which the checker erases to a type carrying no symbol and no
- *   `aliasSymbol`, so both arrive spelled `number`. Answering `float`
- *   is still safe: Godot converts an int to a float on assignment.
+ * - A plain `number`, which may be an int. Answering `float` is still safe:
+ *   Godot converts an int to a float on assignment.
  * - Arrays. That same widening stops being safe inside one, because
  *   `Array[T]` is INVARIANT in Godot — `Array[float]` refuses an
  *   `Array[int]` value, and `Array[String]` refuses `Array[StringName]`
@@ -335,6 +333,7 @@ function provableName(
   t: TransformerDelegate,
 ): string | null {
   if (name === 'number') return 'float';
+  if (numberName(nonNull) === name) return name;
   if (name === 'boolean') return 'bool';
   if (name === 'string') return 'String';
 

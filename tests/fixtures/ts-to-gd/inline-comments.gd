@@ -39,33 +39,33 @@ signal stopped(at: Vector2)
 # how many
 ## Comments of every kind.
 func run(count: int, done: bool) -> int: # opening the method
-	var total: int = 0 # trailing let
+	var total: Array[int] = [0] # trailing let
 	# above the call
 	print(
 		count,
 		# argument
-		total,
+		total[0],
 	) # after the call
 	print(
 		count, # first
 		# above the second
-		total,
+		total[0],
 	)
 	print(
 		# nothing to print
 	)
 	# zero
 	if count > 0: # on the if
-		total += 1 # a block comment
+		total[0] += 1 # a block comment
 	# after the if
 	# above the else
 	elif done: # on the else if
-		total += 2
+		total[0] += 2
 	else: # on the else
 		# only a comment
 		pass
 	if done: # without braces
-		total += 1 # the only statement
+		total[0] += 1 # the only statement
 	var names = {
 		"a": 1, # one
 		# above b
@@ -78,19 +78,19 @@ func run(count: int, done: bool) -> int: # opening the method
 	for name in names.keys(): # on the for
 		print(name)
 		# between
-		print(total)
-	while total > 10:
+		print(total[0])
+	while total[0] > 10:
 		# on the while
-		total -= 1
+		total[0] -= 1
 	match count: # on the switch
 		1: # on the case
 			return 1 # returned
 		# above the default
 		_:
-			total += 1
+			total[0] += 1
 			# closing the switch
 	var later = func(): # on the lambda
-		print(total) # in the lambda
+		print(total[0]) # in the lambda
 	# after the lambda
 	later.call()
 	# on the match
@@ -98,10 +98,10 @@ func run(count: int, done: bool) -> int: # opening the method
 		2:
 			print(2) # in the case
 	# on the block
-	total += 1
+	total[0] += 1
 	# closing the block
 	# no semicolon
-	return total + 1 # after the operator
+	return total[0] + 1 # after the operator
 # after the method
 
 #region Folded in both editors

@@ -1,6 +1,6 @@
 [
   {
-    "message": "`>>>`",
+    "message": "`in` on an array",
     "severity": "error",
     "line": 5
   }

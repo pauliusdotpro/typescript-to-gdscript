@@ -7,8 +7,10 @@ export class MatchDefaultNotLast extends Node {
     switch (value) {
       default:
         print('other');
+        break;
       case 2:
         print('two');
+        break;
       case 3:
         print('three');
     }
@@ -22,6 +24,7 @@ export class MatchDefaultNotLast extends Node {
       default:
       case 2:
         print('two');
+        break;
       case 3:
         print('three');
     }
@@ -44,6 +47,7 @@ export class MatchDefaultNotLast extends Node {
       // about the fallback
       default:
         print('other');
+        break;
       case 1:
         print('one');
     }

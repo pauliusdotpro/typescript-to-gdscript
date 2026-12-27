@@ -10,6 +10,7 @@
  */
 
 import * as ts from '../../../typescript/index.ts';
+import { isNumberEnum, isNumberType } from '../../common/number-type.ts';
 import type { GodotClassRegistry } from '../../../typings/godot-registry.ts';
 import { INFERRED_TYPE_MARKER } from '../members.ts';
 import type { SourceFix } from '../ts-helpers.ts';
@@ -48,21 +49,25 @@ function isDeclared(node: ts.Node | undefined): node is Declared {
   );
 }
 
-class InferredTypeReader {
+export class InferredTypeReader {
   private readonly visiting = new Set<ts.Node>();
   private readonly checker: ts.TypeChecker;
   private readonly registry: GodotClassRegistry | undefined;
+  /** Whether a variable without a type counts as what it starts with. */
+  private readonly trustsInitializer: boolean;
 
   constructor(
     checker: ts.TypeChecker,
     registry: GodotClassRegistry | undefined,
+    trustsInitializer = true,
   ) {
     this.checker = checker;
     this.registry = registry;
+    this.trustsInitializer = trustsInitializer;
   }
 
   /** `int` or `float` for a number, null when the typings don't say which. */
-  private numberType(expr: ts.Expression): 'int' | 'float' | null {
+  numberType(expr: ts.Expression): 'int' | 'float' | null {
     if (ts.isParenthesizedExpression(expr) || ts.isNonNullExpression(expr)) {
       return this.numberType(expr.expression);
     }
@@ -100,7 +105,10 @@ class InferredTypeReader {
         ts.isIdentifier(expr.expression) &&
         this.registry?.returnsVariant(expr.expression.text)
       ) {
-        return null;
+        // `max(a, b)` gives back the kind it was given.
+        if (expr.expression.text === 'lerp') return 'float';
+        const given = new Set(expr.arguments.map((a) => this.numberType(a)));
+        return given.size === 1 ? [...given][0]! : null;
       }
       return this.fromTypeNode(declaration?.type);
     }
@@ -142,6 +150,10 @@ class InferredTypeReader {
       }
       // Another `:=`, or a loop variable.
       if (!declaration.initializer || this.visiting.has(declaration)) continue;
+      const isConst =
+        ts.isVariableDeclaration(declaration) &&
+        !!(ts.getCombinedNodeFlags(declaration) & ts.NodeFlags.Const);
+      if (!isConst && !this.trustsInitializer) return null;
       this.visiting.add(declaration);
       const type = this.numberType(declaration.initializer);
       this.visiting.delete(declaration);
@@ -203,7 +215,7 @@ class InferredTypeReader {
     }
     const [a, b] = value.arguments as unknown as [ts.Expression, ts.Expression];
     const isNumber = (e: ts.Expression) =>
-      !!(this.checker.getTypeAtLocation(e).flags & ts.TypeFlags.NumberLike);
+      isNumberType(this.checker.getTypeAtLocation(e));
     const [operand, number] = isNumber(a) ? [b, a] : [a, b];
     if (!isNumber(number)) return undefined;
     // An operand that is such an operator itself is not what TypeScript says.
@@ -249,7 +261,9 @@ class InferredTypeReader {
     );
     if (type.flags & ts.TypeFlags.BooleanLike) return 'boolean';
     if (type.flags & ts.TypeFlags.StringLike) return 'string';
-    if (type.flags & ts.TypeFlags.NumberLike) {
+    // An enum of several values is a union, and has a name of its own.
+    const isEnum = type.isUnionType() && isNumberEnum(type);
+    if (isNumberType(type) && !isEnum) {
       return this.numberType(value) ?? 'unknown-number';
     }
     if (!(type.flags & (ts.TypeFlags.Object | ts.TypeFlags.Union))) return null;

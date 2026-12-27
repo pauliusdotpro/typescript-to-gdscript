@@ -127,7 +127,9 @@ let remainder = gd.ops.rem(Vector2i(10, 20), Vector2i(3, 7));
 let concat = gd.ops.add([1, 2], [3, 4]); // Array concatenation
 ```
 
-`Vector2i * int` is a `Vector2i` and `Vector2i * float` a `Vector2` (the same for `/`, `Vector3i` and `Vector4i`), but `int` and `float` are both `number` in TypeScript. The result takes the type of the place it goes to, if the operator can give it: `const v: Vector2i = gd.ops.mul(cell, n)`. Without one, a literal decides (`2` gives `Vector2i`, `2.5` gives `Vector2`; `2.0` looks like `2`), and a variable leaves `Vector2 | Vector2i`.
+`Vector2i * int` is a `Vector2i` and `Vector2i * float` a `Vector2` (the same for `/`, `Vector3i` and `Vector4i`), and the type of the number decides which one you get. A literal does, too (`2.5` gives a `Vector2`; `2.0` looks like `2`). A plain `number` leaves `Vector2 | Vector2i`: the result then takes the type of the place it goes to, `const v: Vector2i = gd.ops.mul(cell, n)`.
+
+`gd.ops.div(a, b)` of two numbers is GDScript's own `a / b`, which drops the fraction of two ints. A plain `a / b` keeps it. GD → TS writes it where it can't tell the kinds.
 
 `eq` and `ne` also compare with an `unknown` value.
 
@@ -320,6 +322,7 @@ class GetsetExample extends Node {
 A getter that reads `this.<propName>` and a setter that writes it reach the backing field: both go out as the bare name. GDScript has no other spelling for it: it refuses `self.x` there, and `ClassName.x` runs the accessor again. The same goes for a function named by `gd.getset({ set: this.set_x })`, and for an override of it in a subclass.
 
 - **A parameter or local named like the property** would hide the bare name, so it goes out renamed: `set hp(hp) { this.hp = hp; }` becomes `set(hp_local): hp = hp_local`.
+- **A setter alone.** A property without a getter reads as `null`, as it does in TypeScript (`undefined`). One whose setter stores under its own name reads as what is stored.
 - **The other accessor.** A read in the setter runs the getter, and a write in the getter runs the setter, as in TypeScript. When that one uses the backing field too and does more than return or store it, this is an error (`get hp() { return this.hp * 2; }` with `set hp(v) { this.hp = this.hp + v; }`): keep the value in a separate field.
 - **A lambda** inside the accessor has no access to the field in GDScript and would run the accessor again. That is an error, unless it only reads a property without a getter of its own (or writes one without a setter). Copy the value into a local before the lambda.
 - **Decorators** can be on either accessor (TypeScript wants them on the first one), and on a `gd.getset` property. They go above the `var`, and so does the comment of the accessor written first. `static` accessors become a `static var`.
@@ -377,7 +380,7 @@ f: typeof this.e = gd.getset({
 //           return f
 ```
 
-When the type comes from the value expression rather than from a written annotation, only a primitive or an engine type survives — so an `int` member yields `float`, because TypeScript spells `int` and `float` alike and only the written annotation tells them apart. Anything else is dropped, leaving a plain `var`: your own types, and arrays of any kind (Godot's `Array[T]` is invariant, so a guessed element type would be rejected outright rather than converted). Annotate the property (or pass `gd.getset<T>`) when you want a specific type. Exported without a type and a value, it goes out as `Variant`, since Godot can't export a property without a type.
+When the type comes from the value expression rather than from a written annotation, only a primitive or an engine type survives — and a plain `number` yields `float`. Anything else is dropped, leaving a plain `var`: your own types, and arrays of any kind (Godot's `Array[T]` is invariant, so a guessed element type would be rejected outright rather than converted). Annotate the property (or pass `gd.getset<T>`) when you want a specific type. Exported without a type and a value, it goes out as `Variant`, since Godot can't export a property without a type.
 
 Without a GDScript type annotation, a `get = fn` getter gives its function's return type. The value's type is taken only when reading the property gives the value back: with no getter, or one that just returns the property; any other getter may return something else. When the value expression is not typeof-able either (a literal like `10`, a call, an operator expression, etc.), the fallback is `unknown` by default, or `any` when `--unsafe-use-any` is passed to `initial-convert-gd-to-ts`, also as the type argument: `gd.getset<unknown>({ … })`.
 

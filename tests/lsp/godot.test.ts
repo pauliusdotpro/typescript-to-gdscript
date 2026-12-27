@@ -204,7 +204,7 @@ describe('a project the user only opened', () => {
     const editor = await start(p, { trusted: false });
     editor.open(
       'src/a.ts',
-      "import { b } from './b.evil';\nexport class A extends Node { b = b ?? 1; }\n",
+      "import { b } from './b.evil';\nexport class A extends Node { b = 1 in [b]; }\n",
     );
     await editor.shown('src/a.ts', (all) => all.length > 0);
     expect(existsSync(file)).toBe(false);

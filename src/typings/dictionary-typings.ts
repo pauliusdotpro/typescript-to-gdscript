@@ -74,7 +74,9 @@ function typedMethodsAlias(ov: ParsedOverride): string {
  *  - string/number keys → a mapped object with an OPTIONAL index, so literals
  *    fit and `d[k]` reads `V | undefined`: TS→GD rewrites it to `.get()`,
  *    which reads `null` for a missing key (access methods come from the
- *    ambient `Object`, which strip the `undefined` from stored values);
+ *    ambient `Object`, which strip the `undefined` from stored values). `int`
+ *    and `float` keys become plain numbers (`_GDNumberKey`): TypeScript refuses
+ *    `{ 1: v }` for an index of `int`;
  *  - any other key → `DictionaryKeyMethods`, the methods typed by K and V.
  */
 export function dictionaryTypeDeclarations(
@@ -106,7 +108,7 @@ export function dictionaryTypeDeclarations(
     '      ? UntypedDictionary',
     '      : AnyKeyDictionary<V>',
     '    : [K] extends [string | number]',
-    '      ? { [P in K & (string | number)]?: V }',
+    '      ? { [P in (K & (string | number)) | _GDNumberKey<K>]?: V }',
     '      : DictionaryKeyMethods<K, V>;',
   );
   const ctor = overrides.get('DictionaryConstructor');

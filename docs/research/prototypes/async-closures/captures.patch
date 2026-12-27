@@ -1,0 +1,120 @@
+Only in proto/src/converter/ts-to-gd: captures.ts
+diff -r ../../typescript-to-gdscript/src/converter/ts-to-gd/emitted-type.ts proto/src/converter/ts-to-gd/emitted-type.ts
+8a9
+> import { isBoxed } from './captures.ts';
+259c260,261
+<     return { gdType, typesLiteral: true };
+---
+>     // Godot doesn't know what is in the box of a collection.
+>     return { gdType, typesLiteral: !isBoxed(t, target) };
+diff -r ../../typescript-to-gdscript/src/converter/ts-to-gd/expressions.ts proto/src/converter/ts-to-gd/expressions.ts
+1a2
+> import { boxName, isBoxed } from './captures.ts';
+99c100,102
+<       ? localName(t, node)
+---
+>       ? isBoxed(t, node)
+>         ? `${boxName(t, node, localName(t, node))}[0]`
+>         : localName(t, node)
+diff -r ../../typescript-to-gdscript/src/converter/ts-to-gd/lambda.ts proto/src/converter/ts-to-gd/lambda.ts
+1a2,4
+> import { localName } from './accessor-field.ts';
+> import { emitParameterBoxes, isBoxed } from './captures.ts';
+> import { emittedType } from './emitted-type.ts';
+52a56,70
+>       });
+>   } else if (node.parameters.some((p) => isBoxed(t, p.name))) {
+>     const { body } = node;
+>     const pos = t.getLineAndCol(body);
+>     lambda =
+>       header +
+>       t.emitter.reserveBlock(() => {
+>         emitParameterBoxes(
+>           t,
+>           node.parameters,
+>           (id) => localName(t, id),
+>           (p) => emittedType(t, p),
+>         );
+>         const keyword = isVoidExpression(t, body) ? '' : 'return ';
+>         t.emitter.writeLine(keyword + t.emitExpression(body), pos.line, pos.col);
+diff -r ../../typescript-to-gdscript/src/converter/ts-to-gd/statements.ts proto/src/converter/ts-to-gd/statements.ts
+1a2
+> import { boxName, boxType, isHoisted, emitParameterBoxes, emptyValue, isBoxed } from './captures.ts';
+53a55,76
+>   if (ts.isFunctionLike(block.parent)) {
+>     emitParameterBoxes(
+>       t,
+>       (block.parent as ts.FunctionLikeDeclaration).parameters,
+>       (id) => localName(t, id),
+>       (p) => emittedType(t, p),
+>     );
+>   }
+>   for (const s of block.statements) {
+>     if (!ts.isVariableStatement(s)) continue;
+>     for (const d of s.declarationList.declarations) {
+>       if (!ts.isIdentifier(d.name) || !isHoisted(t, d.name)) continue;
+>       const type = emittedType(t, d);
+>       const box = boxType(type);
+>       const at = t.getLineAndCol(d);
+>       t.emitter.writeLine(
+>         `var ${localName(t, d.name)}${box ? `: ${box}` : ''} = [${emptyValue(type)}]`,
+>         at.line,
+>         at.col,
+>       );
+>     }
+>   }
+243a267,288
+>     if (isBoxed(t, decl.name)) {
+>       const box = boxType(type);
+>       const annotation = box ? `: ${box}` : '';
+>       const first = (value: string) =>
+>         t.emitter.writeLine(`var ${name}${annotation} = [${value}]`, pos.line, pos.col);
+>       // An initializer that uses the variable needs the box first.
+>       const isOwnUser =
+>         decl.initializer && usesItself(t, decl.initializer, decl.name.text);
+>       const hoisted = isHoisted(t, decl.name);
+>       if (hoisted && !decl.initializer) continue;
+>       if (isOwnUser || hoisted) {
+>         if (!hoisted) first(emptyValue(type));
+>         t.emitter.writeLine(`${name}[0] = ${t.emitExpression(decl.initializer!)}`, pos.line, pos.col);
+>       } else if (decl.initializer && type && !box) {
+>         t.emitter.writeLine(`var ${name}_value: ${type} = ${t.emitExpression(decl.initializer)}`, pos.line, pos.col);
+>         first(`${name}_value`);
+>       } else {
+>         first(decl.initializer ? t.emitExpression(decl.initializer) : emptyValue(type));
+>       }
+>       continue;
+>     }
+> 
+256a302,310
+> function usesItself(t: TransformerDelegate, node: ts.Node, name: string): boolean {
+>   if (ts.isIdentifier(node) && node.text === name && isBoxed(t, node)) return true;
+>   let found = false;
+>   node.forEachChild((c) => {
+>     found ||= usesItself(t, c, name);
+>   });
+>   return found;
+> }
+> 
+345a400,410
+>   const variable = ts.isVariableDeclarationList(node.initializer)
+>     ? node.initializer.declarations[0]!.name
+>     : null;
+>   if (variable && isBoxed(t, variable)) {
+>     const box = boxType(type);
+>     t.emitter.writeLine(
+>       `var ${boxName(t, variable, varName)}${box ? `: ${box}` : ''} = [${varName}]`,
+>       pos.line,
+>       pos.col,
+>     );
+>   }
+436a502,510
+>   // Each round has a variable of its own, which starts with the last value.
+>   if (node.initializer && ts.isVariableDeclarationList(node.initializer)) {
+>     for (const d of node.initializer.declarations) {
+>       if (!ts.isIdentifier(d.name) || !isBoxed(t, d.name)) continue;
+>       const at = t.getLineAndCol(d);
+>       const name = localName(t, d.name);
+>       t.emitter.writeLine(`${name} = [${name}[0]]`, at.line, at.col);
+>     }
+>   }

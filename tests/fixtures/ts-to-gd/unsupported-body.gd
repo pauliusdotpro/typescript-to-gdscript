@@ -14,7 +14,7 @@ func _init(speed: int):
 # `pass` for the `--emit-on-error` output to parse.
 func rejected_body(value: int):
 	if value > 0:
-		# ERROR: Unsupported statement: ThrowStatement
+		# ERROR: Unsupported statement: ThrowStatement. GDScript has no exceptions. Report it with `push_error(...)` and `return`, with `null` or an `Error` where the caller has to know.
 		pass
 
 # A TYPE-ONLY one is erased outright, with no diagnostic: it has no
@@ -26,24 +26,13 @@ func type_only_body(value: int):
 
 # A rejected `break` marks the branch it was written in, not the
 # line above the `match` — the marker goes where the emitter is, so
-# reporting has to happen while the branch is being emitted.
+# reporting has to happen while the branch is being emitted. This one
+# can't go: the last line would have to run after two of three ways.
 func switch_break_marker(value: int):
 	match value:
 		1:
 			print("one")
-			# ERROR: `break` has no GDScript equivalent inside a `match` branch. Branches never fall through, so a case ends on its own — remove the `break`, and restructure the case if it needs to exit early.
-		2:
-			# ERROR: `break` has no GDScript equivalent inside a `match` branch. Branches never fall through, so a case ends on its own — remove the `break`, and restructure the case if it needs to exit early.
-			pass
-
-# A rejected OPERATOR leaves `null` where its value would go: the
-# operator itself would fail the whole `--emit-on-error` file in Godot.
-func rejected_operators(k: int) -> void:
-	# ERROR: The `>>>` operator has no GDScript equivalent
-	var unsigned = null
-	# ERROR: `++` used as a value has no GDScript equivalent: GDScript's `+= 1` is a statement. Move it to a statement of its own.
-	var before = null
-	print(unsigned, before)
+			# ERROR: This `break` skips the rest of the case, and a GDScript `match` branch has nothing like it. Put the rest into an `else`, or move the case into a method and `return` from it.
 
 # Erased down to nothing, so the block still needs `pass`.
 func type_only_alone(value: int):

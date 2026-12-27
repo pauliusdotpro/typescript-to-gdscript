@@ -1,5 +1,6 @@
 import * as ts from '../../typescript/index.ts';
 import { effectiveNode } from './effective-parent.ts';
+import { checkFractionParameters } from './number-checks.ts';
 import type { TransformerDelegate } from './transformer-types.ts';
 
 /**
@@ -30,6 +31,7 @@ export function checkCallbackArity(
   if (!hasCallSignatures(type) || isTypeOperand(t, node)) return;
   const expected = checker.getContextualType(node);
   if (!expected) return;
+  checkFractionParameters(t, node, type, expected);
   const passed = passedCount(t, node, expected, takenCount(t, node, type));
   if (passed !== null) report(t, node, type, passed);
 }

@@ -1,0 +1,2313 @@
+diff --git a/typescript-to-gdscript/src/converter/ts-to-gd/access-rewrite.ts b/research/expressions/converter/src/converter/ts-to-gd/access-rewrite.ts
+index 8c80568..2b81b50 100644
+--- a/typescript-to-gdscript/src/converter/ts-to-gd/access-rewrite.ts
++++ b/research/expressions/converter/src/converter/ts-to-gd/access-rewrite.ts
+@@ -143,7 +143,9 @@ export function isChainedAccess(node: ts.Expression): boolean {
+     (ts.isCallExpression(parent) ||
+       ts.isPropertyAccessExpression(parent) ||
+       ts.isElementAccessExpression(parent)) &&
+-    parent.expression === current
++    parent.expression === current &&
++    // `a.b?.c` looks at `a.b` first, which may be missing.
++    !parent.questionDotToken
+   );
+ }
+ 
+@@ -156,7 +158,21 @@ export function isChainedAccess(node: ts.Expression): boolean {
+  * is invalid GDScript, while `obj.prop = v` is valid on both Dictionary
+  * and Object.
+  */
++let readTarget: ts.Node | null = null;
++
++/** Emit the target of an assignment as the value it has before. */
++export function asRead<T>(target: ts.Expression, emit: () => T): T {
++  const before = readTarget;
++  readTarget = target;
++  try {
++    return emit();
++  } finally {
++    readTarget = before;
++  }
++}
++
+ export function isAssignmentTarget(node: ts.Expression): boolean {
++  if (node === readTarget) return false;
+   const current = effectiveNode(node);
+   const { parent } = current;
+   if (!parent) return false;
+diff --git a/typescript-to-gdscript/src/converter/ts-to-gd/assignment.ts b/research/expressions/converter/src/converter/ts-to-gd/assignment.ts
+index c38fd53..957e089 100644
+--- a/typescript-to-gdscript/src/converter/ts-to-gd/assignment.ts
++++ b/research/expressions/converter/src/converter/ts-to-gd/assignment.ts
+@@ -1,63 +1,239 @@
+ import * as ts from '../../typescript/index.ts';
++import { asRead } from './access-rewrite.ts';
++import { conflict, effectsOf, isRepeatable, isValueType } from './effects.ts';
++import { withEmitted } from './operands.ts';
+ import {
+   binaryOperator,
+   isAssignmentOperator,
+-  unsupportedOperator,
+   withoutOuterWrappers,
+ } from './operator-tokens.ts';
++import { discardOptionalChain, openLink } from './optional-chain.ts';
++import { atom, infix, Prec, prefix, type GdExpr } from './precedence.ts';
++import { append, capture, emitOrdered, keep, precede, precedeBlock, type Operand } from './prelude.ts';
+ import type { TransformerDelegate } from './transformer-types.ts';
++import { emitDelete, truthy, unsignedShift } from './value-operators.ts';
+ 
+-const VALUE_ERROR =
+-  'An assignment used as a value has no GDScript equivalent: it is a ' +
+-  'statement there. Move it to a statement of its own; an arrow function ' +
+-  'takes one in a block body, `() => { x = 1; }`.';
++type Step = ts.PrefixUnaryExpression | ts.PostfixUnaryExpression;
+ 
+-/** The reason GDScript has no such assignment, or null when it does. */
+-function unsupportedAssignment(node: ts.BinaryExpression): string | null {
+-  const kind = node.operatorToken.kind;
+-  if (
+-    kind === ts.SyntaxKind.EqualsToken &&
+-    (ts.isArrayLiteralExpression(node.left) ||
+-      ts.isObjectLiteralExpression(node.left))
+-  ) {
+-    return 'Destructuring assignment is not supported in GDScript';
+-  }
+-  if (kind === ts.SyntaxKind.QuestionQuestionEqualsToken) {
+-    return 'Nullish coalescing assignment (`??=`) is not supported in GDScript';
++export function isStep(node: ts.Node): node is Step {
++  return (
++    (ts.isPrefixUnaryExpression(node) || ts.isPostfixUnaryExpression(node)) &&
++    (node.operator === ts.SyntaxKind.PlusPlusToken ||
++      node.operator === ts.SyntaxKind.MinusMinusToken)
++  );
++}
++
++/** The expressions a target is made of: `a()` and `i()` in `a()[i()] = v`. */
++function targetParts(t: TransformerDelegate, target: ts.Expression, isLast = true): Operand[] {
++  const node = withoutOuterWrappers(target);
++  if (!ts.isPropertyAccessExpression(node) && !ts.isElementAccessExpression(node)) return [];
++  const base = withoutOuterWrappers(node.expression);
++  // A value type is written back through its owner: a copy in a variable of
++  // its own would take the write and be lost.
++  const parts: Operand[] = isValueType(t, base)
++    ? targetParts(t, base, false)
++    : [{ node: node.expression }];
++  if (ts.isElementAccessExpression(node)) {
++    parts.push({ node: node.argumentExpression, runsLast: isLast });
+   }
+-  return binaryOperator(kind) === null ? unsupportedOperator(kind) : null;
++  return parts.filter((p) => {
++    const { reads, writes } = effectsOf(t, p.node);
++    return reads.size + writes.size > 0;
++  });
+ }
+ 
++/** Parts that are read more than once, or around code that may change them. */
++function keepParts(t: TransformerDelegate, parts: Operand[], right: ts.Expression | null): Operand[] {
++  return parts.map((p) => ({
++    node: p.node,
++    emit: () => {
++      const value = t.emitGdExpr(p.node);
++      const isStable =
++        isRepeatable(t, p.node) &&
++        !(right && conflict(effectsOf(t, p.node), effectsOf(t, right)));
++      return isStable || value.isKept ? value : keep(t, p.node, value.text);
++    },
++  }));
++}
++
++const isPlainVariable = (t: TransformerDelegate, node: ts.Expression) => isRepeatable(t, node);
++
+ /**
+- * An expression whose value is discarded: a statement, the initializer or the
+- * step of a `for`. The one place an assignment can go in GDScript, without
+- * the parentheses TypeScript may have around it.
++ * Emit an assignment in front of the expression around it, and return its
++ * value when that is wanted.
+  */
+-export function emitDiscarded(
++export function emitAssignment(
+   t: TransformerDelegate,
+-  expr: ts.Expression,
+-): string {
+-  const node = withoutOuterWrappers(expr);
++  node: ts.BinaryExpression | Step,
++  wantsValue: boolean,
++): GdExpr {
++  if (isStep(node)) return emitStep(t, node, wantsValue);
++  const left = withoutOuterWrappers(node.left);
++  const { right } = node;
++  const kind = node.operatorToken.kind;
++  if (ts.isArrayLiteralExpression(left) || ts.isObjectLiteralExpression(left)) {
++    t.addDiagnostic(node, 'error', 'Destructuring assignment is not supported in GDScript');
++    return atom('null');
++  }
++  const parts = targetParts(t, left);
++  const write = () => t.emitExpression(left);
++  const read = () => asRead(left, () => t.emitGdExpr(left));
++
++  if (kind === ts.SyntaxKind.EqualsToken) {
++    const isPlain = isPlainVariable(t, left);
++    // Read again as the value of the whole, so kept in front of the target.
++    const emitRight = () => {
++      const value = t.emitGdExpr(right);
++      const isConstant = /^(-?[\d.]+|"[^"\\]*"|true|false|null)$/.test(value.text);
++      return !wantsValue || isPlain || isConstant || value.isKept
++        ? value
++        : keep(t, right, value.text);
++    };
++    const values = emitOrdered(t, [...parts, { node: right, emit: emitRight }]);
++    const value = values.pop()!;
++    return withDone(t, parts, values, () => {
++      const text = write();
++      precede(t, node, `${text} = ${value.text}`);
++      return wantsValue && !isPlain ? value : atom(text);
++    });
++  }
++
+   if (
+-    !ts.isBinaryExpression(node) ||
+-    !isAssignmentOperator(node.operatorToken.kind)
++    kind === ts.SyntaxKind.QuestionQuestionEqualsToken ||
++    kind === ts.SyntaxKind.BarBarEqualsToken ||
++    kind === ts.SyntaxKind.AmpersandAmpersandEqualsToken
+   ) {
+-    return t.emitExpression(node);
++    return withEmitted(t, keepParts(t, parts, right), () => {
++      const old = read();
++      const isPlain = isPlainVariable(t, left);
++      const result = wantsValue && !isPlain ? keep(t, left, old.text) : old;
++      const isTrue = truthy(t, left, result);
++      const test =
++        kind === ts.SyntaxKind.QuestionQuestionEqualsToken
++          ? infix('==', result, atom('null'))
++          : kind === ts.SyntaxKind.BarBarEqualsToken
++            ? prefix(Prec.Not, 'not ', isTrue)
++            : isTrue;
++      const [, body] = capture(t, () => {
++        const value = t.emitGdExpr(right);
++        if (wantsValue && !isPlain) {
++          precede(t, node, `${result.text} = ${value.text}`);
++          precede(t, node, `${write()} = ${result.text}`);
++        } else {
++          precede(t, node, `${write()} = ${value.text}`);
++        }
++      });
++      precedeBlock(t, node, `if ${test.text}:`, body);
++      return result;
++    });
+   }
+-  const problem = unsupportedAssignment(node);
+-  if (problem) {
+-    t.addDiagnostic(node, 'error', problem);
+-    return 'null';
++
++  const op = binaryOperator(kind);
++  const combine = (a: GdExpr, b: GdExpr) =>
++    kind === ts.SyntaxKind.GreaterThanGreaterThanGreaterThanEqualsToken
++      ? unsignedShift(a, b)
++      : infix(op!.slice(0, -1), a, b);
++  const [value, first] = capture(t, () => t.emitGdExpr(right));
++  const isPlain = isPlainVariable(t, left);
++  const changes = conflict(effectsOf(t, left), effectsOf(t, right));
++  if (op !== null && !changes && (!wantsValue || isPlain)) {
++    append(t, first);
++    const text = write();
++    precede(t, node, `${text} ${op} ${value.text}`);
++    return atom(text);
+   }
+-  const op = binaryOperator(node.operatorToken.kind)!;
+-  return `${t.emitExpression(withoutOuterWrappers(node.left))} ${op} ${t.emitExpression(node.right)}`;
++  return withEmitted(t, keepParts(t, parts, right), () => {
++    let old = read();
++    if (changes) old = keep(t, left, old.text);
++    append(t, first);
++    let result = combine(old, value);
++    if (wantsValue && !isPlain) result = keep(t, left, result.text);
++    const text = write();
++    precede(t, node, `${text} = ${result.text}`);
++    return wantsValue && !isPlain ? result : atom(text);
++  });
+ }
+ 
+-/** An assignment in the middle of an expression: reported, `null` in its place. */
+-export function reportAssignmentAsValue(
++function withDone<T>(
+   t: TransformerDelegate,
+-  node: ts.BinaryExpression,
+-): string {
+-  t.addDiagnostic(node, 'error', unsupportedAssignment(node) ?? VALUE_ERROR);
+-  return 'null';
++  parts: readonly Operand[],
++  values: readonly GdExpr[],
++  emit: () => T,
++): T {
++  parts.forEach((p, i) => t.emitted.set(p.node, values[i]!));
++  try {
++    return emit();
++  } finally {
++    parts.forEach((p) => t.emitted.delete(p.node));
++  }
++}
++
++function emitStep(t: TransformerDelegate, node: Step, wantsValue: boolean): GdExpr {
++  const target = withoutOuterWrappers(node.operand);
++  const sign = node.operator === ts.SyntaxKind.PlusPlusToken ? '+' : '-';
++  const parts = targetParts(t, target);
++  const write = () => t.emitExpression(target);
++  if (!wantsValue) {
++    precede(t, node, `${write()} ${sign}= 1`);
++    return atom('null');
++  }
++  return withEmitted(t, keepParts(t, parts, null), () => {
++    const read = () => asRead(target, () => t.emitGdExpr(target));
++    if (ts.isPostfixUnaryExpression(node)) {
++      const old = keep(t, target, read().text);
++      precede(t, node, `${write()} = ${old.text} ${sign} 1`);
++      return old;
++    }
++    if (isPlainVariable(t, target)) {
++      precede(t, node, `${write()} ${sign}= 1`);
++      return atom(write());
++    }
++    const next = keep(t, target, `${read().text} ${sign} 1`);
++    precede(t, node, `${write()} = ${next.text}`);
++    return next;
++  });
++}
++
++/** An expression whose value nobody takes, as statements of its own. */
++export function discard(t: TransformerDelegate, expr: ts.Expression): void {
++  const node = withoutOuterWrappers(expr);
++  if (isStep(node)) return void emitAssignment(t, node, false);
++  if (ts.isVoidExpression(node)) return discard(t, node.expression);
++  const isNested = !ts.isStatement(expr.parent);
++  if (isNested && effectsOf(t, node).writes.size === 0) return;
++  if (ts.isDeleteExpression(node)) {
++    const link = openLink(t, withoutOuterWrappers(node.expression));
++    if (!link) return emitDelete(t, node);
++    return discardOptionalChain(t, node, link, () => discard(t, node));
++  }
++  if (ts.isConditionalExpression(node)) {
++    const test = t.emitExpression(node.condition);
++    precedeBlock(t, node, `if ${test}:`, capture(t, () => discard(t, node.whenTrue))[1]);
++    precedeBlock(t, node, 'else:', capture(t, () => discard(t, node.whenFalse))[1]);
++    return;
++  }
++  if (ts.isBinaryExpression(node)) {
++    const kind = node.operatorToken.kind;
++    if (isAssignmentOperator(kind)) return void emitAssignment(t, node, false);
++    if (kind === ts.SyntaxKind.CommaToken) {
++      discard(t, node.left);
++      return discard(t, node.right);
++    }
++    const isOr = kind === ts.SyntaxKind.BarBarToken;
++    const isNullish = kind === ts.SyntaxKind.QuestionQuestionToken;
++    if (isOr || isNullish || kind === ts.SyntaxKind.AmpersandAmpersandToken) {
++      const left = t.emitGdExpr(node.left);
++      const test = isNullish
++        ? infix('==', left, atom('null'))
++        : isOr
++          ? prefix(Prec.Not, 'not ', truthy(t, node.left, left))
++          : truthy(t, node.left, left);
++      precedeBlock(t, node, `if ${test.text}:`, capture(t, () => discard(t, node.right))[1]);
++      return;
++    }
++  }
++  const link = openLink(t, node);
++  if (link) return discardOptionalChain(t, node, link, () => discard(t, node));
++  const text = t.emitExpression(node);
++  if (text !== '') precede(t, node, text);
+ }
+diff --git a/typescript-to-gdscript/src/converter/ts-to-gd/binary-expression.ts b/research/expressions/converter/src/converter/ts-to-gd/binary-expression.ts
+index e21a5ce..d837645 100644
+--- a/typescript-to-gdscript/src/converter/ts-to-gd/binary-expression.ts
++++ b/research/expressions/converter/src/converter/ts-to-gd/binary-expression.ts
+@@ -1,5 +1,12 @@
+ import * as ts from '../../typescript/index.ts';
+-import { reportAssignmentAsValue } from './assignment.ts';
++import { discard, emitAssignment } from './assignment.ts';
++import {
++  emitLogicalTest,
++  emitLogicalValue,
++  emitNullish,
++  tryEmitTypeofTest,
++  unsignedShift,
++} from './value-operators.ts';
+ import { classifyInRhsType, isArrayLikeType } from './diagnostics.ts';
+ import { emitDictionaryKey, isDictionaryType } from './dictionary-keys.ts';
+ import { emitTypeOperand } from './gd-cast.ts';
+@@ -21,49 +28,32 @@ import type { TransformerDelegate } from './transformer-types.ts';
+  * - wrapped in `bool()` call
+  * - used as a standalone expression statement (not assigned)
+  */
+-function isLogicalBoolContext(node: ts.BinaryExpression): boolean {
++/** Only whether it is true counts, and nothing takes the value itself. */
++export function isTested(node: ts.Expression): boolean {
+   let current: ts.Node = node;
+-  let parent = current.parent;
+-
+-  // Walk up through parenthesized expressions
+-  while (parent && ts.isParenthesizedExpression(parent)) {
+-    current = parent;
+-    parent = parent.parent;
++  while (ts.isParenthesizedExpression(current.parent)) current = current.parent;
++  const { parent } = current;
++  if (ts.isBinaryExpression(parent)) {
++    const kind = parent.operatorToken.kind;
++    return (
++      (kind === ts.SyntaxKind.BarBarToken ||
++        kind === ts.SyntaxKind.AmpersandAmpersandToken) &&
++      isTested(parent)
++    );
+   }
+-
+-  if (!parent) return true;
+-
+-  // if/while/for condition
+-  if (ts.isIfStatement(parent) && parent.expression === current) return true;
+-  if (ts.isWhileStatement(parent) && parent.expression === current) return true;
+-  if (ts.isForStatement(parent) && parent.condition === current) return true;
+-  if (ts.isConditionalExpression(parent) && parent.condition === current)
+-    return true;
+-
+-  // Negation: !expr
+-  if (
+-    ts.isPrefixUnaryExpression(parent) &&
+-    parent.operator === ts.SyntaxKind.ExclamationToken
+-  )
+-    return true;
+-
+-  // Nested logical: part of another || or &&
+-  if (
+-    ts.isBinaryExpression(parent) &&
+-    (parent.operatorToken.kind === ts.SyntaxKind.BarBarToken ||
+-      parent.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken)
+-  )
+-    return true;
+-
+-  // Wrapped in bool() call — walk up through ternary/parens to find it
+-  if (isInsideBoolCall(current)) return true;
+-
+-  // Expression statement (standalone, not assigned)
+-  if (ts.isExpressionStatement(parent)) return true;
+-
+-  return false;
++  return (
++    ((ts.isIfStatement(parent) || ts.isWhileStatement(parent)) &&
++      parent.expression === current) ||
++    ((ts.isForStatement(parent) || ts.isConditionalExpression(parent)) &&
++      parent.condition === current) ||
++    (ts.isPrefixUnaryExpression(parent) &&
++      parent.operator === ts.SyntaxKind.ExclamationToken)
++  );
+ }
+ 
++function isLogicalBoolContext(node: ts.BinaryExpression): boolean {
++  return isTested(node) || isInsideBoolCall(node);
++}
+ /** Walk up ancestors to check if this node is inside a `bool()` call. */
+ function isInsideBoolCall(node: ts.Node): boolean {
+   let current = node.parent;
+@@ -94,16 +84,23 @@ export function emitBinaryExpression(
+   node: ts.BinaryExpression,
+ ): GdExpr | string {
+   if (isAssignmentOperator(node.operatorToken.kind)) {
+-    return reportAssignmentAsValue(t, node);
++    return emitAssignment(t, node, true);
+   }
+-  // Nullish coalescing (??) -> not supported
+   if (node.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken) {
+-    t.addDiagnostic(
+-      node,
+-      'error',
+-      'Nullish coalescing (`??`) is not supported in GDScript',
+-    );
++    return emitNullish(t, node);
++  }
++  if (node.operatorToken.kind === ts.SyntaxKind.CommaToken) {
++    discard(t, node.left);
++    return t.emitGdExpr(node.right);
+   }
++  if (
++    node.operatorToken.kind ===
++    ts.SyntaxKind.GreaterThanGreaterThanGreaterThanToken
++  ) {
++    return unsignedShift(t.emitGdExpr(node.left), t.emitGdExpr(node.right));
++  }
++  const typeTest = tryEmitTypeofTest(t, node);
++  if (typeTest) return typeTest;
+   // `x in y` -- GDScript only supports `in` on Dictionary and String.
+   if (node.operatorToken.kind === ts.SyntaxKind.InKeyword) {
+     checkInOperatorRhs(t, node);
+@@ -115,29 +112,15 @@ export function emitBinaryExpression(
+     node.operatorToken.kind === ts.SyntaxKind.BarBarToken ||
+     node.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken
+   ) {
+-    if (!isLogicalBoolContext(node)) {
+-      const resultType = t.ctx.checker.getTypeAtLocation(node);
+-      const isBoolResult = !!(resultType.flags & ts.TypeFlags.BooleanLike);
+-      if (!isBoolResult) {
+-        const op =
+-          node.operatorToken.kind === ts.SyntaxKind.BarBarToken ? '||' : '&&';
+-        t.addDiagnostic(
+-          node,
+-          'type-error',
+-          `\`${op}\` used as a non-boolean value. GDScript \`or\`/\`and\` return \`bool\`, ` +
+-            `not the operand. Wrap in \`bool()\` to accept bool result, or use a ternary ` +
+-            `(\`a ? a : b\`) for value coalescing.`,
+-        );
+-      }
+-    }
++    const type = t.ctx.checker.getTypeAtLocation(node);
++    return isLogicalBoolContext(node) || !!(type.flags & ts.TypeFlags.BooleanLike)
++      ? emitLogicalTest(t, node)
++      : emitLogicalValue(t, node);
+   }
+   const kind = node.operatorToken.kind;
+   const op = binaryOperator(kind);
+   if (op === null) {
+-    // `??` is reported above, with its own message.
+-    if (kind !== ts.SyntaxKind.QuestionQuestionToken) {
+-      t.addDiagnostic(node, 'error', unsupportedOperator(kind));
+-    }
++    t.addDiagnostic(node, 'error', unsupportedOperator(kind));
+     // Reported; `null` keeps `--emit-on-error` output parseable, where the
+     // operator itself would fail the whole file in Godot. The operands are
+     // still visited for what they have to report.
+@@ -152,11 +135,12 @@ export function emitBinaryExpression(
+       : t.emitGdExpr(node.left);
+     return infix(op, key, t.emitGdExpr(node.right));
+   }
++  const left = t.emitGdExpr(node.left);
+   const right =
+     kind === ts.SyntaxKind.InstanceOfKeyword
+       ? atom(emitTypeOperand(t, node.right))
+       : t.emitGdExpr(node.right);
+-  return infix(op, t.emitGdExpr(node.left), right);
++  return infix(op, left, right);
+ }
+ 
+ /**
+diff --git a/typescript-to-gdscript/src/converter/ts-to-gd/calls.ts b/research/expressions/converter/src/converter/ts-to-gd/calls.ts
+index aa6be58..a707c93 100644
+--- a/typescript-to-gdscript/src/converter/ts-to-gd/calls.ts
++++ b/research/expressions/converter/src/converter/ts-to-gd/calls.ts
+@@ -22,15 +22,6 @@ export function emitCallExpression(
+   t: TransformerDelegate,
+   node: ts.CallExpression,
+ ): GdExpr | string {
+-  // Optional chaining on calls (?.) -> not supported
+-  if (node.questionDotToken) {
+-    t.addDiagnostic(
+-      node,
+-      'error',
+-      'Optional chaining (`?.`) is not supported in GDScript',
+-    );
+-  }
+-
+   checkPromiseUsedAsValue(t, node);
+ 
+   checkUndefinedArguments(t, node);
+@@ -79,6 +70,15 @@ export function emitCallExpression(
+     node.end - 1,
+   );
+ 
++  // A value that was looked at before the arguments: `this.cb?.(x)`.
++  const done = t.emitted.get(node.expression);
++  if (done) {
++    return isCallableValueCall(t, node.expression) ||
++      ts.isPropertyAccessExpression(node.expression)
++      ? `${receiver(done)}.call(${args})`
++      : `${receiver(done)}(${args})`;
++  }
++
+   if (ts.isPropertyAccessExpression(node.expression)) {
+     const obj = node.expression.expression;
+     const method = node.expression.name.text;
+diff --git a/typescript-to-gdscript/src/converter/ts-to-gd/class-members.ts b/research/expressions/converter/src/converter/ts-to-gd/class-members.ts
+index 9058e0c..f27384b 100644
+--- a/typescript-to-gdscript/src/converter/ts-to-gd/class-members.ts
++++ b/research/expressions/converter/src/converter/ts-to-gd/class-members.ts
+@@ -6,6 +6,7 @@
+ import * as ts from '../../typescript/index.ts';
+ import { nullableGdType, tsTypeNodeToGdType } from '../common/index.ts';
+ import { isRenamedAwayClassName } from '../common/gd-names.ts';
++import { emitClosed } from './prelude.ts';
+ import type { TransformerDelegate } from './transformer-types.ts';
+ import { visitGdGetsetProperty } from './gd-getset.ts';
+ import { GENERATOR_ERROR } from './lambda.ts';
+@@ -180,7 +181,7 @@ export function visitPropertyDeclaration(
+     !t.isGdHelperCall(node.initializer, 'signal') &&
+     !t.isGdHelperCall(node.initializer, 'enum')
+   ) {
+-    decl += ` = ${t.emitExpression(node.initializer)}`;
++    decl += ` = ${emitClosed(t, node.initializer)}`;
+   }
+ 
+   t.emitter.writeLine(decl, pos.line, pos.col);
+diff --git a/research/expressions/converter/src/converter/ts-to-gd/effects.ts b/research/expressions/converter/src/converter/ts-to-gd/effects.ts
+new file mode 100644
+index 0000000..27ba2e1
+--- /dev/null
++++ b/research/expressions/converter/src/converter/ts-to-gd/effects.ts
+@@ -0,0 +1,391 @@
++/**
++ * What an expression reads and writes, as sets of places. Two expressions can
++ * change places when neither writes what the other reads or writes.
++ *
++ *   `l:x@12`  the local declared at 12      `f:hp`  a field called `hp`
++ *   `world`   what is in an object, an array, the engine
++ *   `*`       everything but locals: code of the user may run
++ *   `**`      everything (`gd.eval`)
++ */
++import { readFileSync } from 'node:fs';
++import * as ts from '../../typescript/index.ts';
++import { isAmbient, resolvedDeclarations } from '../common/gd-names.ts';
++import { isAccessorMember } from './accessor-field.ts';
++import { isStaticContext } from './own-class-ref.ts';
++import { isAssignmentOperator, withoutOuterWrappers } from './operator-tokens.ts';
++import type { TransformerDelegate } from './transformer-types.ts';
++
++export interface Effects {
++  readonly reads: ReadonlySet<string>;
++  readonly writes: ReadonlySet<string>;
++}
++
++const NO_PLACES: ReadonlySet<string> = new Set();
++export const PURE: Effects = { reads: NO_PLACES, writes: NO_PLACES };
++// PROTOTYPE: belongs into the class registry (`GodotMethodXml.isConst`).
++const constMethods: Record<string, string[]> = JSON.parse(
++  readFileSync(new URL('../../../typings/const-methods.json', import.meta.url), 'utf8'),
++);
++/** Const, and yet they run whatever they are given. */
++const RUNS_ITS_TARGET = new Set(['call', 'callv', 'emit', 'get', 'get_indexed']);
++
++const ANYTHING = '*';
++const WORLD = 'world';
++
++function overlap(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
++  if (a.size === 0 || b.size === 0) return false;
++  if (a.has('**') || b.has('**')) return true;
++  const isShared = (p: string) => !p.startsWith('l:');
++  if (a.has(ANYTHING) && [...b].some(isShared)) return true;
++  if (b.has(ANYTHING) && [...a].some(isShared)) return true;
++  return [...a].some((p) => b.has(p));
++}
++
++export function conflict(a: Effects, b: Effects): boolean {
++  return (
++    overlap(a.writes, b.writes) ||
++    overlap(a.writes, b.reads) ||
++    overlap(a.reads, b.writes)
++  );
++}
++
++export function writesPlace(e: Effects, place: string): boolean {
++  if (place.endsWith('@')) {
++    return [...e.writes].some((p) => p === '**' || p.startsWith(place));
++  }
++  return overlap(new Set([place]), e.writes);
++}
++
++export function union(...all: readonly Effects[]): Effects {
++  const some = all.filter((e) => e.reads.size + e.writes.size > 0);
++  if (some.length === 0) return PURE;
++  if (some.length === 1) return some[0]!;
++  return {
++    reads: new Set(some.flatMap((e) => [...e.reads])),
++    writes: new Set(some.flatMap((e) => [...e.writes])),
++  };
++}
++
++const reads = (p: string): Effects => ({ reads: new Set([p]), writes: NO_PLACES });
++const writes = (p: string): Effects => ({ reads: NO_PLACES, writes: new Set([p]) });
++const RUNS_CODE: Effects = { reads: new Set([ANYTHING]), writes: new Set([ANYTHING]) };
++const TOUCHES: Effects = { reads: new Set([ANYTHING]), writes: new Set([WORLD]) };
++
++const known = new WeakMap<ts.Node, Effects>();
++
++export function effectsOf(t: TransformerDelegate, node: ts.Node): Effects {
++  let e = known.get(node);
++  if (!e) known.set(node, (e = find(t, node)));
++  return e;
++}
++
++function isLocal(d: ts.Declaration): boolean {
++  return (
++    (ts.isVariableDeclaration(d) || ts.isParameterDeclaration(d)) &&
++    !!ts.findAncestor(d, ts.isFunctionLike)
++  );
++}
++
++const isConst = (d: ts.Declaration) =>
++  ts.isVariableDeclaration(d) &&
++  !!(ts.getCombinedNodeFlags(d) & ts.NodeFlags.Const);
++
++const assigned = new WeakMap<ts.Program, Set<string>>();
++
++/**
++ * Every member name the project assigns after construction. The output then
++ * depends on code in other files, so the names belong into the cache key.
++ */
++function assignedNames(t: TransformerDelegate): Set<string> {
++  const { program } = t.ctx;
++  let names = assigned.get(program);
++  if (names) return names;
++  assigned.set(program, (names = new Set()));
++  const add = (target: ts.Node): void => {
++    if (ts.isExpression(target)) target = withoutOuterWrappers(target);
++    if (ts.isPropertyAccessExpression(target)) {
++      const isOwnInit =
++        target.expression.kind === ts.SyntaxKind.ThisKeyword &&
++        !!ts.findAncestor(target, ts.isConstructorDeclaration);
++      if (!isOwnInit) names.add(target.name.text);
++    } else if (ts.isElementAccessExpression(target)) {
++      if (ts.isStringLiteral(target.argumentExpression)) {
++        names.add(target.argumentExpression.text);
++      }
++    } else if (ts.isArrayLiteralExpression(target) || ts.isObjectLiteralExpression(target)) {
++      target.forEachChild(function visit(n): void {
++        add(n);
++        n.forEachChild(visit);
++      });
++    }
++  };
++  const visit = (n: ts.Node): void => {
++    if (ts.isBinaryExpression(n) && isAssignmentOperator(n.operatorToken.kind)) add(n.left);
++    else if (ts.isPrefixUnaryExpression(n) || ts.isPostfixUnaryExpression(n)) {
++      if (n.operator === ts.SyntaxKind.PlusPlusToken || n.operator === ts.SyntaxKind.MinusMinusToken) add(n.operand);
++    }
++    n.forEachChild(visit);
++  };
++  for (const file of ts.getCodeFiles(program)) if (!file.isDeclarationFile) visit(file);
++  return names;
++}
++
++/** The place a name or a member stands for. */
++function placeOf(t: TransformerDelegate, node: ts.Node): string | null {
++  const name = ts.isPropertyAccessExpression(node) ? node.name : node;
++  const decls = resolvedDeclarations(t.ctx.checker, name);
++  const [d] = decls;
++  if (!d) return ts.isPropertyAccessExpression(node) ? ANYTHING : null;
++  if (isLocal(d)) return isConst(d) ? null : `l:${name.getText()}@${d.pos}`;
++  if (ts.isVariableDeclaration(d)) {
++    return isConst(d) || isAmbient(d) ? null : `f:${name.getText()}`;
++  }
++  if (decls.some((x) => isAccessorMember(t, x))) return ANYTHING;
++  if (ts.isPropertyDeclaration(d) && !isAmbient(d)) {
++    return assignedNames(t).has(name.getText()) ? `f:${name.getText()}` : null;
++  }
++  if (
++    ts.isPropertyDeclaration(d) &&
++    (ts.getCombinedModifierFlags(d) & ts.ModifierFlags.Readonly ||
++      d.type?.getText().startsWith('Signal<'))
++  ) {
++    return null;
++  }
++  if (
++    ts.isPropertyDeclaration(d) ||
++    ts.isPropertySignatureDeclaration(d) ||
++    ts.isPropertyAssignment(d) ||
++    ts.isShorthandPropertyAssignment(d) ||
++    ts.isAccessorDeclaration(d)
++  ) {
++    return WORLD;
++  }
++  return null; // a method, a class, an enum
++}
++
++/** Whether code runs when the property is read (`get`) or written (`set`). */
++function runsAccessor(t: TransformerDelegate, node: ts.Node, part: 'get' | 'set'): boolean {
++  if (!ts.isPropertyAccessExpression(node)) return true;
++  return resolvedDeclarations(t.ctx.checker, node.name).some((d) => {
++    if (part === 'get' && ts.isGetAccessorDeclaration(d)) return true;
++    if (part === 'set' && ts.isSetAccessorDeclaration(d)) return true;
++    if (!ts.isPropertyDeclaration(d) || !isAccessorMember(t, d)) return false;
++    const [config] = (d.initializer as ts.CallExpression).arguments;
++    return (
++      !config ||
++      !ts.isObjectLiteralExpression(config) ||
++      config.properties.some(
++        (p) =>
++          ts.isPropertyAssignment(p) &&
++          p.name.getText() === part &&
++          p.initializer.kind !== ts.SyntaxKind.NullKeyword,
++      )
++    );
++  });
++}
++
++function target(t: TransformerDelegate, node: ts.Expression): Effects {
++  const n = withoutOuterWrappers(node);
++  if (ts.isIdentifier(n)) return writes(placeOf(t, n) ?? '**');
++  if (ts.isPropertyAccessExpression(n)) {
++    const place = placeOf(t, n) ?? WORLD;
++    const own =
++      place !== ANYTHING
++        ? writes(place)
++        : runsAccessor(t, n, 'set') ? RUNS_CODE : writes(ANYTHING);
++    // `this.pos.x = 1` writes `pos` back.
++    return union(effectsOf(t, n.expression), own, writeBack(t, n.expression));
++  }
++  if (ts.isElementAccessExpression(n)) {
++    return union(
++      effectsOf(t, n.expression),
++      effectsOf(t, n.argumentExpression),
++      writes(WORLD),
++      writeBack(t, n.expression),
++    );
++  }
++  return RUNS_CODE;
++}
++
++function writeBack(t: TransformerDelegate, base: ts.Expression): Effects {
++  return isValueType(t, base) ? target(t, base) : PURE;
++}
++
++/** Vector2 and the like: copied, and written back whole. */
++export function isValueType(t: TransformerDelegate, node: ts.Expression): boolean {
++  const name = t.ctx.checker.getTypeAtLocation(node).getSymbol()?.name;
++  return (
++    !!name &&
++    !!t.ctx.registry?.isConstructor(name) &&
++    !/^(Array|Dictionary|Packed)/.test(name)
++  );
++}
++
++function isConstMethod(owner: string, method: string): boolean {
++  const name =
++    owner === 'GodotObject'
++      ? 'Object'
++      : /Function$|^Callable/.test(owner)
++        ? 'Callable'
++        : owner;
++  // PROTOTYPE: a scene's own `get_node` overloads; walk the base types instead.
++  return !!(constMethods[name] ?? constMethods['Node'])!.includes(method);
++}
++
++function callEffects(
++  t: TransformerDelegate,
++  node: ts.CallExpression | ts.NewExpression,
++): Effects {
++  const callee = withoutOuterWrappers(node.expression);
++  const { registry, checker } = t.ctx;
++  if (callee.getText().startsWith('gd.')) {
++    // GDScript has no assignment in an expression, so it can't change a local.
++    return /^gd\.eval\b/.test(callee.getText())
++      ? { reads: new Set(['**']), writes: new Set([ANYTHING]) }
++      : PURE;
++  }
++  if (ts.isNewExpression(node)) {
++    const decls = resolvedDeclarations(checker, callee);
++    return decls.length > 0 && decls.every(isAmbient) ? PURE : RUNS_CODE;
++  }
++  if (ts.isIdentifier(callee)) {
++    const decls = resolvedDeclarations(checker, callee);
++    if (decls.length === 0 || !decls.every(isAmbient)) return RUNS_CODE;
++    return registry?.isConstructor(callee.text) ? PURE : TOUCHES;
++  }
++  if (ts.isPropertyAccessExpression(callee)) {
++    const decls = resolvedDeclarations(checker, callee.name);
++    const own = decls[0]?.parent;
++    const owner =
++      own && (ts.isInterfaceDeclaration(own) || ts.isClassDeclaration(own))
++        ? own.name?.text
++        : undefined;
++    // A method of a value: it runs the user's code only through a callback.
++    if (
++      decls.length > 0 &&
++      decls.every(isAmbient) &&
++      owner &&
++      !(RUNS_ITS_TARGET.has(callee.name.text) &&
++        /^(Callable\w*|Function|Signal|GodotObject|Object)$/.test(owner)) &&
++      !(owner === 'Object' && !registry?.isConstructor(owner)) &&
++      (isConstMethod(owner, callee.name.text) ||
++        registry?.isConstructor(owner) || /^(Array|String|Dictionary)/.test(owner)) &&
++      !node.arguments!.some(
++        (a) => ts.getCallSignatures(checker.getTypeAtLocation(a)).length > 0,
++      )
++    ) {
++      return isConstMethod(owner, callee.name.text) ? reads(ANYTHING) : TOUCHES;
++    }
++  }
++  return RUNS_CODE;
++}
++
++function find(t: TransformerDelegate, node: ts.Node): Effects {
++  if (ts.isTypeNode(node) || ts.isFunctionLike(node)) return PURE;
++  if (ts.isIdentifier(node)) {
++    const place = placeOf(t, node);
++    return place ? reads(place) : PURE;
++  }
++  if (ts.isPropertyAccessExpression(node)) {
++    const place = placeOf(t, node);
++    const own =
++      place === ANYTHING
++        ? runsAccessor(t, node, 'get') ? RUNS_CODE : reads(ANYTHING)
++        : place ? reads(place) : PURE;
++    return union(effectsOf(t, node.expression), own);
++  }
++  if (ts.isBinaryExpression(node) && isAssignmentOperator(node.operatorToken.kind)) {
++    const read =
++      node.operatorToken.kind === ts.SyntaxKind.EqualsToken
++        ? PURE
++        : effectsOf(t, node.left);
++    return union(target(t, node.left), read, effectsOf(t, node.right));
++  }
++  if (
++    (ts.isPrefixUnaryExpression(node) || ts.isPostfixUnaryExpression(node)) &&
++    (node.operator === ts.SyntaxKind.PlusPlusToken ||
++      node.operator === ts.SyntaxKind.MinusMinusToken)
++  ) {
++    return union(target(t, node.operand), effectsOf(t, node.operand));
++  }
++  const parts: Effects[] = [];
++  if (ts.isAwaitExpression(node)) parts.push(RUNS_CODE);
++  if (ts.isDeleteExpression(node)) parts.push(writes(WORLD));
++  if (ts.isElementAccessExpression(node)) parts.push(reads(WORLD));
++  if (ts.isCallExpression(node) || ts.isNewExpression(node)) {
++    parts.push(callEffects(t, node));
++  }
++  node.forEachChild((child) => {
++    // `{ name: value }` and `a.name` name nothing that is read.
++    const isKey = ts.isPropertyAssignment(node) && child === node.name;
++    if (!isKey) parts.push(effectsOf(t, child));
++  });
++  return union(...parts);
++}
++
++/**
++ * The place GDScript reads only when the operator, the call or the literal
++ * around it runs, after every operand: a local and a field of the script,
++ * which are addresses to it. Everything else is evaluated in its turn.
++ */
++export function latePlace(
++  t: TransformerDelegate,
++  expr: ts.Expression,
++  text?: string,
++): string | null {
++  const node = withoutOuterWrappers(expr);
++  // The value of an operator that ends in a variable: `(a, x)`, `x ??= 1`.
++  if (text !== undefined && ts.isBinaryExpression(node)) {
++    const [, field, local] =
++      /^\(*(?:self\.(\w+)|([A-Za-z_]\w*))\)*$/.exec(text) ?? [];
++    if (field) return `f:${field}`;
++    return local ? `l:${local}@` : null;
++  }
++  if (ts.isBinaryExpression(node) && isAssignmentOperator(node.operatorToken.kind)) {
++    return latePlace(t, node.left);
++  }
++  if (ts.isPrefixUnaryExpression(node)) {
++    return node.operator === ts.SyntaxKind.PlusPlusToken ||
++      node.operator === ts.SyntaxKind.MinusMinusToken
++      ? latePlace(t, node.operand)
++      : null;
++  }
++  if (ts.isIdentifier(node)) {
++    const place = placeOf(t, node);
++    return place?.startsWith('l:') ? place : null;
++  }
++  if (
++    ts.isPropertyAccessExpression(node) &&
++    node.expression.kind === ts.SyntaxKind.ThisKeyword &&
++    !isStaticContext(node)
++  ) {
++    const place = placeOf(t, node);
++    return place?.startsWith('f:') ? place : null;
++  }
++  return null;
++}
++
++/** Can be written twice: a plain variable or a constant, no code behind it. */
++export function isRepeatable(t: TransformerDelegate, expr: ts.Expression): boolean {
++  const node = withoutOuterWrappers(expr);
++  if (node.kind === ts.SyntaxKind.ThisKeyword) return true;
++  if (ts.isIdentifier(node)) {
++    const [d] = resolvedDeclarations(t.ctx.checker, node);
++    return !!d && isLocal(d);
++  }
++  if (
++    !ts.isPropertyAccessExpression(node) ||
++    node.expression.kind !== ts.SyntaxKind.ThisKeyword ||
++    isStaticContext(node)
++  ) {
++    return false;
++  }
++  const decls = resolvedDeclarations(t.ctx.checker, node.name);
++  return (
++    decls.length > 0 &&
++    decls.every(
++      (d) =>
++        ts.isPropertyDeclaration(d) && !isAmbient(d) && !runsAccessor(t, node, 'get'),
++    )
++  );
++}
+diff --git a/typescript-to-gdscript/src/converter/ts-to-gd/emitter.ts b/research/expressions/converter/src/converter/ts-to-gd/emitter.ts
+index b4a875e..20a8601 100644
+--- a/typescript-to-gdscript/src/converter/ts-to-gd/emitter.ts
++++ b/research/expressions/converter/src/converter/ts-to-gd/emitter.ts
+@@ -32,6 +32,12 @@ const BARE_ANNOTATION = /^@[A-Za-z_]\w*\s*(\(.*\))?$/;
+  */
+ const BLOCK_MARKER = /\0block:(\d+)\0/;
+ 
++/** A line to write in front of the next one, or a step in or out. */
++export type PreludeItem =
++  | { text: string; line: number; col: number }
++  | { indent: 1 | -1 };
++export type Prelude = PreludeItem[];
++
+ export class GDScriptEmitter {
+   private output: string[] = [];
+   private currentLine = 1;
+@@ -42,6 +48,35 @@ export class GDScriptEmitter {
+   private sourceFile: string;
+   private blocks = new Map<number, () => void>();
+   private nextBlockId = 1;
++  private prelude: Prelude = [];
++
++  /** See `prelude.ts`. */
++  precede(item: PreludeItem): void {
++    this.prelude.push(item);
++  }
++
++  capture<T>(emit: () => T): [T, Prelude] {
++    const outer = this.prelude;
++    const own: Prelude = [];
++    this.prelude = own;
++    try {
++      return [emit(), own];
++    } finally {
++      this.prelude = outer;
++    }
++  }
++
++  /** Write what the expressions emitted so far need done first. */
++  flushPrelude(): void {
++    while (this.prelude.length > 0) {
++      const items = this.prelude;
++      this.prelude = [];
++      for (const item of items) {
++        if ('indent' in item) this.indentLevel += item.indent;
++        else this.writeLine(item.text, item.line, item.col);
++      }
++    }
++  }
+ 
+   constructor(
+     sourceFile: string,
+@@ -117,6 +152,7 @@ export class GDScriptEmitter {
+ 
+   /** Write text followed by a newline, with mapping at column 0 (line start). */
+   writeLine(text: string, originalLine: number, originalColumn: number): void {
++    this.flushPrelude();
+     const indent = this.indentStr.repeat(this.indentLevel);
+     if (!text.includes('\0')) {
+       this.write(indent + text, originalLine, originalColumn);
+@@ -223,6 +259,9 @@ export class GDScriptEmitter {
+    * that writes a `.gd` missing a function body.
+    */
+   assertBlocksDrained(): void {
++    if (this.prelude.length > 0) {
++      throw new Error('Statements an expression needs were never written');
++    }
+     if (this.blocks.size === 0) return;
+     const ids = [...this.blocks.keys()].join(', ');
+     throw new Error(
+diff --git a/typescript-to-gdscript/src/converter/ts-to-gd/expressions.ts b/research/expressions/converter/src/converter/ts-to-gd/expressions.ts
+index d1d7850..3d9246c 100644
+--- a/typescript-to-gdscript/src/converter/ts-to-gd/expressions.ts
++++ b/research/expressions/converter/src/converter/ts-to-gd/expressions.ts
+@@ -19,11 +19,19 @@ import { joinList } from './inline-comments.ts';
+ import { emitLambda } from './lambda.ts';
+ import { checkCallbackArity } from './callback-arity.ts';
+ import { checkNativeEnumAccess } from './native-enum-access.ts';
+-import { VOID_OPERATOR_ERROR } from './void-value.ts';
+ import { withCollectionType } from './typed-collection.ts';
+ import { floatLiteral, needsFloatCast } from './float-slot.ts';
+-import { emitIncrement, emitPrefixUnary } from './operator-tokens.ts';
+-import { emitBinaryExpression } from './binary-expression.ts';
++import { emitPrefixUnary } from './operator-tokens.ts';
++import { discard, emitAssignment, isStep } from './assignment.ts';
++import { withOperands } from './operands.ts';
++import {
++  emitChainCondition,
++  emitOptionalChain,
++  openLink,
++} from './optional-chain.ts';
++import { emitChoice } from './prelude.ts';
++import { emitTypeofValue } from './value-operators.ts';
++import { emitBinaryExpression, isTested } from './binary-expression.ts';
+ import { emitCallExpression } from './calls.ts';
+ import { emitPropertyAccess } from './property-access.ts';
+ import {
+@@ -38,7 +46,6 @@ import {
+   Prec,
+   prefix,
+   receiver,
+-  ternary,
+   type GdExpr,
+ } from './precedence.ts';
+ 
+@@ -60,6 +67,18 @@ export function emitGdExpr(
+   t: TransformerDelegate,
+   node: ts.Expression,
+ ): GdExpr {
++  const done = t.emitted.get(node);
++  if (done) return done;
++  const link = openLink(t, node);
++  if (link) {
++    return isTested(node)
++      ? emitChainCondition(t, node, link)
++      : emitOptionalChain(t, node, link);
++  }
++  return withOperands(t, node, () => emitWhole(t, node));
++}
++
++function emitWhole(t: TransformerDelegate, node: ts.Expression): GdExpr {
+   checkCallbackArity(t, node);
+   checkDictionaryValue(t, node);
+   const result = emitNode(t, node);
+@@ -150,14 +169,6 @@ function emitNode(
+   // object is a plain TS object (a Dictionary in GD), or when the element
+   // type includes undefined (legacy fallback for other object kinds).
+   if (ts.isElementAccessExpression(node)) {
+-    // Optional chaining (?.[) -> not supported, like ?. on a property or call
+-    if (node.questionDotToken) {
+-      t.addDiagnostic(
+-        node,
+-        'error',
+-        'Optional chaining (`?.`) is not supported in GDScript',
+-      );
+-    }
+     const ownField = isMemberAccess(node) ? emitOwnField(t, node) : null;
+     if (ownField !== null) return ownField;
+     const elemType = t.ctx.checker.getTypeAtLocation(node);
+@@ -205,8 +216,7 @@ function emitNode(
+ 
+   // `++` / `--`, either side
+   if (ts.isPrefixUnaryExpression(node) || ts.isPostfixUnaryExpression(node)) {
+-    const increment = emitIncrement(t, node);
+-    if (increment !== null) return increment;
++    if (isStep(node)) return emitAssignment(t, node, true);
+   }
+ 
+   // Prefix unary
+@@ -216,7 +226,8 @@ function emitNode(
+ 
+   // Parenthesized
+   if (ts.isParenthesizedExpression(node)) {
+-    return `(${t.emitExpression(node.expression)})`;
++    const inner = t.emitGdExpr(node.expression);
++    return inner.isKept ? inner : `(${inner.text})`;
+   }
+ 
+   // Array literal
+@@ -256,10 +267,12 @@ function emitNode(
+ 
+   // Conditional (ternary) -> GDScript ternary
+   if (ts.isConditionalExpression(node)) {
+-    return ternary(
++    return emitChoice(
++      t,
++      node,
+       t.emitGdExpr(node.condition),
+-      t.emitGdExpr(node.whenTrue),
+-      t.emitGdExpr(node.whenFalse),
++      () => t.emitGdExpr(node.whenTrue),
++      () => t.emitGdExpr(node.whenFalse),
+     );
+   }
+ 
+@@ -310,8 +323,13 @@ function emitNode(
+ 
+   // `void expr` -> not supported
+   if (ts.isVoidExpression(node)) {
+-    t.addDiagnostic(node, 'error', VOID_OPERATOR_ERROR);
+-    return t.emitExpression(node.expression);
++    discard(t, node.expression);
++    return 'null';
++  }
++  if (ts.isTypeOfExpression(node)) return emitTypeofValue(t, node);
++  if (ts.isDeleteExpression(node)) {
++    discard(t, node);
++    return 'true';
+   }
+ 
+   // Fallback -- unsupported expression
+diff --git a/typescript-to-gdscript/src/converter/ts-to-gd/gd-getset.ts b/research/expressions/converter/src/converter/ts-to-gd/gd-getset.ts
+index 570b01d..3ebbad3 100644
+--- a/typescript-to-gdscript/src/converter/ts-to-gd/gd-getset.ts
++++ b/research/expressions/converter/src/converter/ts-to-gd/gd-getset.ts
+@@ -30,6 +30,7 @@
+ import * as ts from '../../typescript/index.ts';
+ import { isReferenceType, tsTypeNodeToGdType } from '../common/index.ts';
+ import { engineTypeName } from '../common/gd-names.ts';
++import { emitClosed } from './prelude.ts';
+ import type { TransformerDelegate } from './transformer-types.ts';
+ import {
+   namesOwnMember,
+@@ -145,7 +146,7 @@ export function visitGdGetsetProperty(
+       ? ': Variant'
+       : '';
+   const header = `${isStaticMember(node) ? 'static ' : ''}var ${name}`;
+-  const valuePart = valueExpr ? ` = ${t.emitExpression(valueExpr)}` : '';
++  const valuePart = valueExpr ? ` = ${emitClosed(t, valueExpr)}` : '';
+ 
+   if (usingRefForm) {
+     const parts: string[] = [];
+diff --git a/typescript-to-gdscript/src/converter/ts-to-gd/gd-match.ts b/research/expressions/converter/src/converter/ts-to-gd/gd-match.ts
+index 6e9c305..844d580 100644
+--- a/typescript-to-gdscript/src/converter/ts-to-gd/gd-match.ts
++++ b/research/expressions/converter/src/converter/ts-to-gd/gd-match.ts
+@@ -11,6 +11,7 @@ import { resolvedDeclarations } from '../common/gd-names.ts';
+ import { emitPropertyKey } from './dictionary-keys.ts';
+ import { withoutOuterWrappers } from './operator-tokens.ts';
+ import { getEnclosingClass, isShadowedByLocal } from './own-class-ref.ts';
++import { emitClosed } from './prelude.ts';
+ import type { TransformerDelegate } from './transformer-types.ts';
+ import { isLocalRenamed, localName } from './accessor-field.ts';
+ 
+@@ -92,7 +93,7 @@ function emitGdMatchCase(t: TransformerDelegate, element: ts.Expression): void {
+   }
+ 
+   const pos = t.getLineAndCol(element);
+-  const guard = parts.when ? ` when ${t.emitExpression(parts.when)}` : '';
++  const guard = parts.when ? ` when ${emitClosed(t, parts.when)}` : '';
+   t.emitter.writeLine(`${patterns}${guard}:`, pos.line, pos.col);
+   t.emitter.indent();
+   emitCaseBody(t, parts, obj, pos);
+diff --git a/typescript-to-gdscript/src/converter/ts-to-gd/lambda.ts b/research/expressions/converter/src/converter/ts-to-gd/lambda.ts
+index 95a9ade..47b292e 100644
+--- a/typescript-to-gdscript/src/converter/ts-to-gd/lambda.ts
++++ b/research/expressions/converter/src/converter/ts-to-gd/lambda.ts
+@@ -2,9 +2,32 @@ import * as ts from '../../typescript/index.ts';
+ import { tsTypeNodeToGdType } from '../common/index.ts';
+ import { emitFunctionEnd, writtenReturn } from './function-end.ts';
+ import type { TransformerDelegate } from './transformer-types.ts';
++import { discard } from './assignment.ts';
++import type { Prelude } from './emitter.ts';
++import { append, capture } from './prelude.ts';
+ import { opaque, type GdExpr } from './precedence.ts';
+ import { isVoidExpression } from './void-value.ts';
+ 
++/** The place it goes to takes no value: `() => (this.n = 1)` as a callback. */
++function wantsNothing(t: TransformerDelegate, node: ts.Expression): boolean {
++  const type = t.ctx.checker.getContextualType(node);
++  const [signature] = type ? ts.getCallSignatures(type) : [];
++  return (
++    !!signature &&
++    !!(t.ctx.checker.getReturnTypeOfSignature(signature).flags & ts.TypeFlags.Void)
++  );
++}
++
++function inlineOrBlock(t: TransformerDelegate, lines: Prelude): string {
++  const [only] = lines;
++  if (!only) return ' pass';
++  if (lines.length === 1 && 'text' in only) return ` ${only.text}`;
++  return t.emitter.reserveBlock(() => {
++    append(t, lines);
++    t.emitter.flushPrelude();
++  });
++}
++
+ export const GENERATOR_ERROR =
+   'Generators are not supported in GDScript; return an array, or use a ' +
+   'signal or a coroutine';
+@@ -51,12 +74,24 @@ export function emitLambda(
+         t.visitBlock(body);
+         emitFunctionEnd(t, body, writtenReturn(t, node), returnType);
+       });
+-  } else if (isVoidExpression(t, node.body)) {
++  } else if (isVoidExpression(t, node.body) || wantsNothing(t, node)) {
+     // The lambda ends with its one expression either way, and GDScript
+     // refuses to take the value of a call that returns nothing.
+-    lambda = `${header} ${t.emitExpression(node.body)}`;
++    const body = node.body;
++    const [, lines] = capture(t, () => discard(t, body));
++    lambda = header + inlineOrBlock(t, lines);
+   } else {
+-    lambda = `${header} return ${t.emitExpression(node.body)}`;
++    const body = node.body;
++    const [value, lines] = capture(t, () => t.emitExpression(body));
++    if (lines.length === 0) lambda = `${header} return ${value}`;
++    else {
++      lambda =
++        header +
++        inlineOrBlock(t, [
++          ...lines,
++          { text: `return ${value}`, ...t.getLineAndCol(body) },
++        ]);
++    }
+   }
+ 
+   // The body runs to the end of the expression: `func(): f() if c else g` is
+diff --git a/research/expressions/converter/src/converter/ts-to-gd/operands.ts b/research/expressions/converter/src/converter/ts-to-gd/operands.ts
+new file mode 100644
+index 0000000..3df6204
+--- /dev/null
++++ b/research/expressions/converter/src/converter/ts-to-gd/operands.ts
+@@ -0,0 +1,99 @@
++/** The operands of an expression, in the order TypeScript evaluates them. */
++import * as ts from '../../typescript/index.ts';
++import { isCallableMemberCall } from './callable-call.ts';
++import { effectsOf } from './effects.ts';
++import { isAssignmentOperator, withoutOuterWrappers } from './operator-tokens.ts';
++import { emitOrdered, type Operand } from './prelude.ts';
++import type { GdExpr } from './precedence.ts';
++import type { TransformerDelegate } from './transformer-types.ts';
++
++/** These run their right side conditionally or are no value in GDScript. */
++export function isControlOperator(kind: ts.SyntaxKind): boolean {
++  return (
++    kind === ts.SyntaxKind.BarBarToken ||
++    kind === ts.SyntaxKind.AmpersandAmpersandToken ||
++    kind === ts.SyntaxKind.QuestionQuestionToken ||
++    kind === ts.SyntaxKind.CommaToken ||
++    isAssignmentOperator(kind)
++  );
++}
++
++function operandsOf(t: TransformerDelegate, node: ts.Expression): Operand[] {
++  if (ts.isBinaryExpression(node)) {
++    if (isControlOperator(node.operatorToken.kind)) return [];
++    return [{ node: node.left }, { node: node.right }];
++  }
++  if (ts.isElementAccessExpression(node)) {
++    return [{ node: node.expression }, { node: node.argumentExpression }];
++  }
++  if (ts.isNewExpression(node)) {
++    return (node.arguments ?? []).map((a) => ({ node: a }));
++  }
++  if (ts.isCallExpression(node)) {
++    const args = node.arguments.map((a) => ({ node: a }));
++    const callee = node.expression;
++    const text = withoutOuterWrappers(callee).getText();
++    if (text.startsWith('gd.')) {
++      return /^gd\.(ops\.\w+|as|is|orNull|typeof)$/.test(text) ? args : [];
++    }
++    if (ts.isPropertyAccessExpression(callee) && !t.emitted.has(callee)) {
++      const isOwnValue =
++        callee.expression.kind === ts.SyntaxKind.ThisKeyword &&
++        isCallableMemberCall(t, callee);
++      // GDScript runs the arguments first, and then what is in front of the dot.
++      return [
++        { node: isOwnValue ? callee : callee.expression, runsLast: true },
++        ...args,
++      ];
++    }
++    return [{ node: callee, runsLast: true }, ...args];
++  }
++  if (ts.isArrayLiteralExpression(node)) {
++    return node.elements.map((e) => ({ node: e }));
++  }
++  if (ts.isObjectLiteralExpression(node)) {
++    return node.properties.flatMap((p) =>
++      ts.isPropertyAssignment(p)
++        ? [{ node: p.initializer }]
++        : ts.isShorthandPropertyAssignment(p)
++          ? [{ node: p.name as ts.Identifier }]
++          : [],
++    );
++  }
++  if (ts.isTemplateExpression(node)) {
++    return node.templateSpans.map((s) => ({ node: s.expression, isEager: true }));
++  }
++  return [];
++}
++
++/** Emit the operands in order, then `emit` the whole, which finds them done. */
++export function withOperands(
++  t: TransformerDelegate,
++  node: ts.Expression,
++  emit: () => GdExpr,
++): GdExpr {
++  // What neither reads nor writes can stay where it is.
++  const operands = operandsOf(t, node).filter((o) => {
++    const { reads, writes } = effectsOf(t, o.node);
++    return reads.size + writes.size > 0;
++  });
++  return operands.length > 1 ? withEmitted(t, operands, emit) : emit();
++}
++
++export function withEmitted<T>(
++  t: TransformerDelegate,
++  operands: readonly Operand[],
++  emit: () => T,
++): T {
++  const values = emitOrdered(t, operands);
++  const before = operands.map((o) => t.emitted.get(o.node));
++  operands.forEach((o, i) => t.emitted.set(o.node, values[i]!));
++  try {
++    return emit();
++  } finally {
++    operands.forEach((o, i) => {
++      if (before[i]) t.emitted.set(o.node, before[i]);
++      else t.emitted.delete(o.node);
++    });
++  }
++}
+diff --git a/typescript-to-gdscript/src/converter/ts-to-gd/operator-tokens.ts b/research/expressions/converter/src/converter/ts-to-gd/operator-tokens.ts
+index 4d282e1..ba5708b 100644
+--- a/typescript-to-gdscript/src/converter/ts-to-gd/operator-tokens.ts
++++ b/research/expressions/converter/src/converter/ts-to-gd/operator-tokens.ts
+@@ -149,43 +149,3 @@ export function withoutOuterWrappers(expr: ts.Expression): ts.Expression {
+   return inner;
+ }
+ 
+-/**
+- * `++` / `--` on either side, as GDScript's `+= 1` / `-= 1` — which is a
+- * statement there, not a value. Only where the result is discarded (an
+- * expression statement, a `for` incrementor, through any parentheses) is
+- * that the same thing; anywhere else the TS reads the value, and that is
+- * reported, with `null` left in its place so `--emit-on-error` output
+- * still parses. Null for any other unary operator.
+- *
+- * The prefix form used to emit nothing but its operand: `++this.n`
+- * became `self.n`, and the increment was lost.
+- */
+-export function emitIncrement(
+-  t: TransformerDelegate,
+-  node: ts.PrefixUnaryExpression | ts.PostfixUnaryExpression,
+-): string | null {
+-  const op =
+-    node.operator === ts.SyntaxKind.PlusPlusToken
+-      ? '+='
+-      : node.operator === ts.SyntaxKind.MinusMinusToken
+-        ? '-='
+-        : null;
+-  if (op === null) return null;
+-  let site: ts.Node = node;
+-  while (isOuterWrapper(site.parent)) site = site.parent;
+-  const p = site.parent;
+-  const discarded =
+-    ts.isExpressionStatement(p) ||
+-    (ts.isForStatement(p) && p.incrementor === site);
+-  if (!discarded) {
+-    t.addDiagnostic(
+-      node,
+-      'error',
+-      `\`${ts.tokenToString(node.operator)}\` used as a value has no GDScript ` +
+-        `equivalent: GDScript's \`${op} 1\` is a statement. Move it to a ` +
+-        `statement of its own.`,
+-    );
+-    return 'null';
+-  }
+-  return `${t.emitExpression(withoutOuterWrappers(node.operand))} ${op} 1`;
+-}
+diff --git a/research/expressions/converter/src/converter/ts-to-gd/optional-chain.ts b/research/expressions/converter/src/converter/ts-to-gd/optional-chain.ts
+new file mode 100644
+index 0000000..e0c08e6
+--- /dev/null
++++ b/research/expressions/converter/src/converter/ts-to-gd/optional-chain.ts
+@@ -0,0 +1,102 @@
++/**
++ * `a?.b.c(d)`: the last `?.` splits the chain into the value in front of it,
++ * looked at once, and the rest, which runs only when that is not null. An
++ * earlier `?.` is in the front part and does the same there.
++ *
++ * `!= null` is false for a freed object in Godot, so `?.` skips one, too.
++ */
++import * as ts from '../../typescript/index.ts';
++import { isRepeatable } from './effects.ts';
++import { withoutOuterWrappers } from './operator-tokens.ts';
++import { atom, infix, type GdExpr } from './precedence.ts';
++import { capture, emitChoice, keep, precedeBlock } from './prelude.ts';
++import type { TransformerDelegate } from './transformer-types.ts';
++
++type Link =
++  | ts.PropertyAccessExpression
++  | ts.ElementAccessExpression
++  | ts.CallExpression;
++
++const isLink = (n: ts.Node): n is Link =>
++  ts.isPropertyAccessExpression(n) ||
++  ts.isElementAccessExpression(n) ||
++  ts.isCallExpression(n);
++
++/** The last `?.` of the chain that ends with `node` and is still to do. */
++export function openLink(t: TransformerDelegate, node: ts.Expression): Link | null {
++  // `await a?.f()` waits only when there is something to wait for, and GDScript
++  // wants the `await` right in front of the call.
++  const start = ts.isAwaitExpression(node)
++    ? withoutOuterWrappers(node.expression)
++    : node;
++  for (let n: ts.Node = start; ; ) {
++    if (ts.isNonNullExpression(n) && n !== start) n = n.expression;
++    else if (!isLink(n)) return null;
++    else if (n.questionDotToken) return t.emitted.has(n.expression) ? null : n;
++    else if (!(n.flags & ts.NodeFlags.OptionalChain)) return null;
++    else n = n.expression;
++  }
++}
++
++function withBase<T>(
++  t: TransformerDelegate,
++  link: Link,
++  emit: (test: GdExpr) => T,
++): T {
++  const base = link.expression;
++  const text = t.emitGdExpr(base);
++  const value =
++    isRepeatable(t, base) || text.isKept
++      ? text
++      : keep(t, base, text.text);
++  t.emitted.set(base, value);
++  try {
++    return emit(infix('!=', value, atom('null')));
++  } finally {
++    t.emitted.delete(base);
++  }
++}
++
++export function emitOptionalChain(
++  t: TransformerDelegate,
++  node: ts.Expression,
++  link: Link,
++  otherwise: () => GdExpr = () => atom('null'),
++): GdExpr {
++  return withBase(t, link, (test) =>
++    emitChoice(t, node, test, () => t.emitGdExpr(node), otherwise),
++  );
++}
++
++/** In a condition: `a != null and a.b`. */
++export function emitChainCondition(
++  t: TransformerDelegate,
++  node: ts.Expression,
++  link: Link,
++): GdExpr {
++  return withBase(t, link, (test) => {
++    const [rest, prelude] = capture(t, () => t.emitGdExpr(node));
++    if (prelude.length === 0) return infix('and', test, rest);
++    return emitChoice(
++      t,
++      node,
++      test,
++      () => {
++        for (const item of prelude) t.emitter.precede(item);
++        return rest;
++      },
++      () => atom('null'),
++    );
++  });
++}
++
++export function discardOptionalChain(
++  t: TransformerDelegate,
++  node: ts.Expression,
++  link: Link,
++  discard: () => void,
++): void {
++  withBase(t, link, (test) => {
++    precedeBlock(t, node, `if ${test.text}:`, capture(t, discard)[1]);
++  });
++}
+diff --git a/typescript-to-gdscript/src/converter/ts-to-gd/parameters.ts b/research/expressions/converter/src/converter/ts-to-gd/parameters.ts
+index 6e91db1..449ceaf 100644
+--- a/typescript-to-gdscript/src/converter/ts-to-gd/parameters.ts
++++ b/research/expressions/converter/src/converter/ts-to-gd/parameters.ts
+@@ -4,6 +4,7 @@ import { isOrNullCall } from './gd-cast.ts';
+ import { isGdVariantType } from './diagnostics.ts';
+ import type { TransformerDelegate } from './transformer-types.ts';
+ import { localName } from './accessor-field.ts';
++import { emitClosed } from './prelude.ts';
+ import { inferredFloat } from './float-slot.ts';
+ import { provenDictionaryType } from './typed-dictionary.ts';
+ 
+@@ -137,7 +138,7 @@ export function emitParameters(
+       }
+ 
+       const defaultValue = p.initializer
+-        ? ` = ${t.emitExpression(p.initializer)}`
++        ? ` = ${emitClosed(t, p.initializer)}`
+         : '';
+       // Omit type annotation for variant/constructor types with non-null defaults
+       // (GDScript infers type from the constructor call, e.g. Vector2.DOWN -> Vector2)
+diff --git a/typescript-to-gdscript/src/converter/ts-to-gd/precedence.ts b/research/expressions/converter/src/converter/ts-to-gd/precedence.ts
+index 460c53d..9847de9 100644
+--- a/typescript-to-gdscript/src/converter/ts-to-gd/precedence.ts
++++ b/research/expressions/converter/src/converter/ts-to-gd/precedence.ts
+@@ -80,6 +80,8 @@ export interface GdExpr {
+   readonly trail: number;
+   /** Starts with its operator, so nothing on its left can take part of it. */
+   readonly prefix: boolean;
++  /** A variable made for this one value (`prelude.ts`): nothing changes it. */
++  readonly isKept?: boolean;
+ }
+ 
+ /** One token, a bracketed expression, or a chain of `.` / `[]` / `()`. */
+diff --git a/research/expressions/converter/src/converter/ts-to-gd/prelude.ts b/research/expressions/converter/src/converter/ts-to-gd/prelude.ts
+new file mode 100644
+index 0000000..ab4bdf7
+--- /dev/null
++++ b/research/expressions/converter/src/converter/ts-to-gd/prelude.ts
+@@ -0,0 +1,135 @@
++/**
++ * Expressions that need statements in front of them.
++ *
++ * An emitted expression is text that has not run yet. What it needs done first
++ * goes into the current *prelude*, and the emitter writes the prelude out right
++ * above the next line. So `return a() ?? b` is `var _a = a()` and then
++ * `return _a if _a != null else b`, whoever writes the `return`.
++ *
++ * Two duties come with it:
++ *  - Whoever emits several operands goes through {@link emitOrdered}: a prelude
++ *    of a later one runs before the text of the earlier ones.
++ *  - Whoever emits an expression that runs conditionally, repeatedly or where
++ *    no statement can stand takes its prelude with {@link capture}.
++ */
++import * as ts from '../../typescript/index.ts';
++import { conflict, effectsOf, latePlace, PURE, union, writesPlace, type Effects } from './effects.ts';
++import type { Prelude } from './emitter.ts';
++import { atom, ternary, type GdExpr } from './precedence.ts';
++import type { TransformerDelegate } from './transformer-types.ts';
++
++/** Run `emit` and take the statements it needs, instead of leaving them. */
++export function capture<T>(t: TransformerDelegate, emit: () => T): [T, Prelude] {
++  return t.emitter.capture(emit);
++}
++
++/** Add a line in front of the expression being emitted. */
++export function precede(t: TransformerDelegate, node: ts.Node, text: string): void {
++  const { line, col } = t.getLineAndCol(node);
++  t.emitter.precede({ text, line, col });
++}
++
++/** Add `header` with an indented body. An empty body gets `pass`. */
++export function precedeBlock(
++  t: TransformerDelegate,
++  node: ts.Node,
++  header: string,
++  body: Prelude,
++): void {
++  precede(t, node, header);
++  t.emitter.precede({ indent: 1 });
++  if (body.length === 0) precede(t, node, 'pass');
++  append(t, body);
++  t.emitter.precede({ indent: -1 });
++}
++
++export function append(t: TransformerDelegate, prelude: Prelude): void {
++  for (const item of prelude) t.emitter.precede(item);
++}
++
++/** Keep a value in a variable of its own, and give back the variable. */
++export function keep(t: TransformerDelegate, node: ts.Expression, value: string | null): GdExpr {
++  const name = t.newLocal(node);
++  precede(t, node, `var ${name}${value === null ? '' : ` = ${value}`}`);
++  return { ...atom(name), isKept: true };
++}
++
++export interface Operand {
++  node: ts.Expression;
++  /** `t.emitGdExpr(node)` unless given. */
++  emit?: () => GdExpr;
++  /** GDScript runs it after the operands that follow (`a[HERE] = v`). */
++  runsLast?: boolean;
++  /** Something around it reads it in its turn (`str(HERE)`). */
++  isEager?: boolean;
++}
++
++/**
++ * Emit operands that TypeScript evaluates from left to right, so that GDScript
++ * does the same. An operand is kept in a variable when something that now runs
++ * before its text, or before its text is read, could tell the difference.
++ */
++export function emitOrdered(t: TransformerDelegate, operands: readonly Operand[]): GdExpr[] {
++  const parts = operands.map((o) => capture(t, o.emit ?? (() => t.emitGdExpr(o.node))));
++  const kept = new Set<number>();
++  let hoisted: Effects = PURE; // runs in front of the statement
++  let inline: Effects = PURE; // stays in it, to the right
++  for (let i = operands.length - 1; i >= 0; i--) {
++    const { node, runsLast, isEager } = operands[i]!;
++    const isDone = !!parts[i]![0].isKept;
++    const own = isDone ? PURE : effectsOf(t, node);
++    const late = isDone || isEager ? null : latePlace(t, node, parts[i]![0].text);
++    if (
++      conflict(own, hoisted) ||
++      (runsLast ? conflict(own, inline) : late !== null && writesPlace(inline, late))
++    ) {
++      kept.add(i);
++      hoisted = union(hoisted, own);
++    } else {
++      inline = union(inline, own);
++    }
++    if (parts[i]![1].length > 0) hoisted = union(hoisted, effectsOf(t, node));
++  }
++  return parts.map(([value, prelude], i) => {
++    append(t, prelude);
++    return kept.has(i) ? keep(t, operands[i]!.node, value.text) : value;
++  });
++}
++
++/** `whenTrue if test else whenFalse`, as an `if` where a side needs one. */
++export function emitChoice(
++  t: TransformerDelegate,
++  node: ts.Expression,
++  test: GdExpr,
++  whenTrue: () => GdExpr,
++  whenFalse: () => GdExpr,
++): GdExpr {
++  const [yes, yesFirst] = capture(t, whenTrue);
++  const [no, noFirst] = capture(t, whenFalse);
++  if (yesFirst.length + noFirst.length === 0) return ternary(test, yes, no);
++  const result = keep(t, node, null);
++  const assign = (value: GdExpr, first: Prelude) =>
++    capture(t, () => {
++      append(t, first);
++      precede(t, node, `${result.text} = ${value.text}`);
++    })[1];
++  precedeBlock(t, node, `if ${test.text}:`, assign(yes, yesFirst));
++  precedeBlock(t, node, 'else:', assign(no, noFirst));
++  return result;
++}
++
++/**
++ * An expression where no statement can stand in front: the initializer of a
++ * field, the default of a parameter, a guard. What it needs goes into a lambda
++ * that is called in place, which is slow but runs once.
++ */
++export function emitClosed(t: TransformerDelegate, node: ts.Expression): string {
++  const [value, prelude] = capture(t, () => t.emitGdExpr(node));
++  if (prelude.length === 0) return value.text;
++  const { line, col } = t.getLineAndCol(node);
++  const body = t.emitter.reserveBlock(() => {
++    append(t, prelude);
++    t.emitter.writeLine(`return ${value.text}`, line, col);
++  });
++  return `(func():${body}).call()`;
++}
+diff --git a/typescript-to-gdscript/src/converter/ts-to-gd/property-access.ts b/research/expressions/converter/src/converter/ts-to-gd/property-access.ts
+index 4b3591b..3ea4645 100644
+--- a/typescript-to-gdscript/src/converter/ts-to-gd/property-access.ts
++++ b/research/expressions/converter/src/converter/ts-to-gd/property-access.ts
+@@ -17,15 +17,6 @@ export function emitPropertyAccess(
+   t: TransformerDelegate,
+   node: ts.PropertyAccessExpression,
+ ): string {
+-  // Optional chaining (?.) -> not supported
+-  if (node.questionDotToken) {
+-    t.addDiagnostic(
+-      node,
+-      'error',
+-      'Optional chaining (`?.`) is not supported in GDScript',
+-    );
+-  }
+-
+   checkPromiseMethodAccess(t, node);
+   // The property's own field inside its accessor is a bare name.
+   const ownField = emitOwnField(t, node);
+@@ -69,7 +60,8 @@ export function emitPropertyAccess(
+   // - accessing a class field (always defined in GDScript)
+   if (
+     isPlainObjectType(objType, t.ctx.checker, t.ctx.registry) ||
+-    typeContainsUndefined(propType)
++    (!(node.flags & ts.NodeFlags.OptionalChain) &&
++      typeContainsUndefined(propType))
+   ) {
+     // Check if the property is a class field (declared via PropertyDeclaration in a class body).
+     // PropertySignature (in interfaces/type literals) is NOT a class field.
+diff --git a/typescript-to-gdscript/src/converter/ts-to-gd/statements.ts b/research/expressions/converter/src/converter/ts-to-gd/statements.ts
+index 57326f7..84e42c9 100644
+--- a/typescript-to-gdscript/src/converter/ts-to-gd/statements.ts
++++ b/research/expressions/converter/src/converter/ts-to-gd/statements.ts
+@@ -5,7 +5,9 @@ import {
+   emitInnerComments,
+   emitOpeningComments,
+ } from './inline-comments.ts';
+-import { emitDiscarded } from './assignment.ts';
++import { discard } from './assignment.ts';
++import { Prec, prefix } from './precedence.ts';
++import { append, capture, precede, precedeBlock } from './prelude.ts';
+ import { isConstantDeclaration } from './constants.ts';
+ import { isGdMatchCall, visitGdMatchStatement } from './gd-match.ts';
+ import { DESTRUCTURING_ERROR } from './parameters.ts';
+@@ -73,8 +75,8 @@ export function emitExpressionAsStatement(
+     // An expression that emits nothing leaves no statement behind;
+     // `emitStatements` turns a body that ends up empty into `pass`, so
+     // there is nothing to hold the line open for.
+-    const text = emitDiscarded(t, expr);
+-    if (text !== '') t.emitter.writeLine(text, pos.line, pos.col);
++    discard(t, expr);
++    t.emitter.flushPrelude();
+   }
+ }
+ 
+@@ -93,7 +95,7 @@ export function visitStatement(
+       // GDScript refuses to take the value of a call that returns
+       // nothing, so the call stands on its own and the `return` goes
+       // bare — it still has to be there to leave early.
+-      t.emitter.writeLine(t.emitExpression(node.expression), pos.line, pos.col);
++      discard(t, node.expression);
+       t.emitter.writeLine('return', pos.line, pos.col);
+     } else {
+       const expr = node.expression
+@@ -261,66 +263,40 @@ export function visitIfStatement(
+   node: ts.IfStatement,
+ ): void {
+   const pos = t.getLineAndCol(node);
+-  t.emitter.writeLine(
+-    `if ${t.emitExpression(node.expression)}:`,
+-    pos.line,
+-    pos.col,
+-  );
++  t.emitter.writeLine(`if ${t.emitExpression(node.expression)}:`, pos.line, pos.col);
++  visitBranches(t, node);
++}
+ 
++/** The branches below an `if` or `elif` line. */
++function visitBranches(t: TransformerDelegate, node: ts.IfStatement): void {
+   t.emitter.indent();
+   visitStatementBody(t, node.thenStatement);
+   t.emitter.dedent();
+-
+-  if (node.elseStatement) {
+-    emitCommentsBeforeElse(t, node);
+-    if (ts.isIfStatement(node.elseStatement)) {
+-      emitInnerComments(t, node.elseStatement);
+-      const elsePos = t.getLineAndCol(node.elseStatement);
+-      t.emitter.writeLine(
+-        `elif ${t.emitExpression(node.elseStatement.expression)}:`,
+-        elsePos.line,
+-        elsePos.col,
+-      );
+-      t.emitter.indent();
+-      visitStatementBody(t, node.elseStatement.thenStatement);
+-      t.emitter.dedent();
+-      if (node.elseStatement.elseStatement) {
+-        emitCommentsBeforeElse(t, node.elseStatement);
+-        visitElseChain(t, node.elseStatement.elseStatement);
+-      }
+-    } else {
+-      const elsePos = t.getLineAndCol(node.elseStatement);
+-      t.emitter.writeLine('else:', elsePos.line, elsePos.col);
+-      t.emitter.indent();
+-      visitStatementBody(t, node.elseStatement);
+-      t.emitter.dedent();
++  const other = node.elseStatement;
++  if (!other) return;
++  emitCommentsBeforeElse(t, node);
++  const pos = t.getLineAndCol(other);
++  if (ts.isIfStatement(other)) {
++    emitInnerComments(t, other);
++    const [test, first] = capture(t, () => t.emitExpression(other.expression));
++    if (first.length === 0) {
++      t.emitter.writeLine(`elif ${test}:`, pos.line, pos.col);
++      visitBranches(t, other);
++      return;
+     }
+-  }
+-}
+-
+-function visitElseChain(t: TransformerDelegate, node: ts.Statement): void {
+-  if (ts.isIfStatement(node)) {
+-    const pos = t.getLineAndCol(node);
+-    emitInnerComments(t, node);
+-    t.emitter.writeLine(
+-      `elif ${t.emitExpression(node.expression)}:`,
+-      pos.line,
+-      pos.col,
+-    );
+-    t.emitter.indent();
+-    visitStatementBody(t, node.thenStatement);
+-    t.emitter.dedent();
+-    if (node.elseStatement) {
+-      emitCommentsBeforeElse(t, node);
+-      visitElseChain(t, node.elseStatement);
+-    }
+-  } else {
+-    const pos = t.getLineAndCol(node);
++    // Nothing can stand between a branch and its `elif`.
+     t.emitter.writeLine('else:', pos.line, pos.col);
+     t.emitter.indent();
+-    visitStatementBody(t, node);
++    append(t, first);
++    t.emitter.writeLine(`if ${test}:`, pos.line, pos.col);
++    visitBranches(t, other);
+     t.emitter.dedent();
++    return;
+   }
++  t.emitter.writeLine('else:', pos.line, pos.col);
++  t.emitter.indent();
++  visitStatementBody(t, other);
++  t.emitter.dedent();
+ }
+ 
+ // ---- For Statements ----
+@@ -414,16 +390,14 @@ export function visitForStatement(
+         ts.factory.createVariableStatement(undefined, node.initializer),
+       );
+     } else {
+-      t.emitter.writeLine(
+-        emitDiscarded(t, node.initializer),
+-        pos.line,
+-        pos.col,
+-      );
++      discard(t, node.initializer);
++      t.emitter.flushPrelude();
+     }
+   }
+-  const condition = node.condition ? t.emitExpression(node.condition) : 'true';
+-  t.emitter.writeLine(`while ${condition}:`, pos.line, pos.col);
++  if (node.condition) openLoop(t, node.condition, pos);
++  else t.emitter.writeLine('while true:', pos.line, pos.col);
+   t.emitter.indent();
++  if (node.condition) flushLoopTest(t);
+   visitStatementBody(t, node.statement);
+   emitForStep(t, node);
+   t.emitter.dedent();
+@@ -435,23 +409,46 @@ export function visitForStatement(
+  */
+ function emitForStep(t: TransformerDelegate, node: ts.ForStatement): void {
+   if (!node.incrementor) return;
+-  const pos = t.getLineAndCol(node.incrementor);
+-  t.emitter.writeLine(emitDiscarded(t, node.incrementor), pos.line, pos.col);
++  discard(t, node.incrementor);
++  t.emitter.flushPrelude();
+ }
+ 
+ // ---- While Statement ----
+ 
++/**
++ * `while test:`. A test that needs statements runs them on every turn, so it
++ * goes into the loop: `while true:`, the statements, `if not test: break`. A
++ * `continue` gets there, too.
++ */
++function openLoop(
++  t: TransformerDelegate,
++  condition: ts.Expression,
++  pos: { line: number; col: number },
++): void {
++  const [test, first] = capture(t, () => t.emitGdExpr(condition));
++  if (first.length === 0) {
++    t.emitter.writeLine(`while ${test.text}:`, pos.line, pos.col);
++    return;
++  }
++  t.emitter.writeLine('while true:', pos.line, pos.col);
++  append(t, first);
++  const [, stop] = capture(t, () => precede(t, condition, 'break'));
++  precedeBlock(t, condition, `if ${prefix(Prec.Not, 'not ', test).text}:`, stop);
++}
++
++function flushLoopTest(t: TransformerDelegate): void {
++  t.emitter.flushPrelude();
++}
++
++
+ export function visitWhileStatement(
+   t: TransformerDelegate,
+   node: ts.WhileStatement,
+ ): void {
+   const pos = t.getLineAndCol(node);
+-  t.emitter.writeLine(
+-    `while ${t.emitExpression(node.expression)}:`,
+-    pos.line,
+-    pos.col,
+-  );
++  openLoop(t, node.expression, pos);
+   t.emitter.indent();
++  flushLoopTest(t);
+   visitStatementBody(t, node.statement);
+   t.emitter.dedent();
+ }
+diff --git a/typescript-to-gdscript/src/converter/ts-to-gd/transformer-types.ts b/research/expressions/converter/src/converter/ts-to-gd/transformer-types.ts
+index a3ae60a..70cbd57 100644
+--- a/typescript-to-gdscript/src/converter/ts-to-gd/transformer-types.ts
++++ b/research/expressions/converter/src/converter/ts-to-gd/transformer-types.ts
+@@ -24,6 +24,12 @@ export interface TransformerDelegate {
+   visitBlock(block: ts.Block): void;
+   visitVariableStatement(node: ts.VariableStatement): void;
+ 
++  // ── Prelude (`prelude.ts`)
++  /** A free name for a value kept in a variable, after what it holds. */
++  newLocal(node: ts.Expression): string;
++  /** Operands emitted ahead of the expression they are in. */
++  readonly emitted: Map<ts.Node, GdExpr>;
++
+   // ── Parameters ──────────────────────────────────────────────
+   emitParameters(params: ts.NodeArray<ts.ParameterDeclaration>): string;
+ 
+diff --git a/typescript-to-gdscript/src/converter/ts-to-gd/transformer.ts b/research/expressions/converter/src/converter/ts-to-gd/transformer.ts
+index ff0c53b..d7236cd 100644
+--- a/typescript-to-gdscript/src/converter/ts-to-gd/transformer.ts
++++ b/research/expressions/converter/src/converter/ts-to-gd/transformer.ts
+@@ -37,6 +37,19 @@ import {
+ } from './expressions.ts';
+ import { checkSourceReferences } from './promises.ts';
+ 
++function nameFor(node: ts.Expression): string {
++  let n: ts.Node = node;
++  for (;;) {
++    if (ts.isIdentifier(n)) return n.text.replace(/^_+/, '') || 'value';
++    if (ts.isPropertyAccessExpression(n)) n = n.name;
++    else if (ts.isCallExpression(n) || ts.isNonNullExpression(n)) n = n.expression;
++    else if (ts.isParenthesizedExpression(n) || ts.isAsExpression(n)) n = n.expression;
++    else if (ts.isPostfixUnaryExpression(n) || ts.isPrefixUnaryExpression(n)) n = n.operand;
++    else if (ts.isElementAccessExpression(n)) return 'item';
++    else return 'value';
++  }
++}
++
+ export interface TransformerOptions {
+   sourceMap: boolean;
+ }
+@@ -79,6 +92,9 @@ export class TsToGdTransformer implements TransformerDelegate {
+   /** Constants for the plain modules this file uses (`module-imports.ts`). */
+   moduleNames: ModuleNames = new Map();
+   readonly writtenComments = new Set<number>();
++  readonly emitted = new Map<ts.Node, GdExpr>();
++  private readonly _locals = new Map<ts.Node, Set<string>>();
++  private _names: Set<string> | undefined;
+   /**
+    * Names that lift into the script class body — file-scope `const`,
+    * `enum`, `class`, and the same names re-exposed via a paired
+@@ -192,6 +208,32 @@ export class TsToGdTransformer implements TransformerDelegate {
+     visitVariableStatementImpl(this, node);
+   }
+ 
++  newLocal(node: ts.Expression): string {
++    if (!this._names) {
++      const names = new Set<string>();
++      const visit = (n: ts.Node): void => {
++        if (ts.isIdentifier(n)) names.add(n.text);
++        n.forEachChild(visit);
++      };
++      visit(this.ctx.sourceFile);
++      this._names = names;
++    }
++    // A lambda can't reuse a name of the function around it.
++    let scope: ts.Node = node;
++    for (let n: ts.Node = node; n.parent; n = n.parent) {
++      if (ts.isClassElement(n)) scope = n;
++    }
++    let taken = this._locals.get(scope);
++    if (!taken) this._locals.set(scope, (taken = new Set()));
++    const base = `_${nameFor(node)}`;
++    let name = base;
++    for (let i = 2; this._names.has(name) || taken.has(name); i++) {
++      name = `${base}${i}`;
++    }
++    taken.add(name);
++    return name;
++  }
++
+   emitParameters(params: ts.NodeArray<ts.ParameterDeclaration>): string {
+     return emitParametersImpl(this, params);
+   }
+@@ -241,7 +283,9 @@ export class TsToGdTransformer implements TransformerDelegate {
+     }
+     // Emit inline error comment in output for --emit-on-error visibility
+     if (severity === 'error') {
+-      this.emitter.writeLine(`# ERROR: ${message}`, line, col);
++      this.emitter.capture(() =>
++        this.emitter.writeLine(`# ERROR: ${message}`, line, col),
++      );
+     }
+   }
+ 
+diff --git a/research/expressions/converter/src/converter/ts-to-gd/value-operators.ts b/research/expressions/converter/src/converter/ts-to-gd/value-operators.ts
+new file mode 100644
+index 0000000..fbd989f
+--- /dev/null
++++ b/research/expressions/converter/src/converter/ts-to-gd/value-operators.ts
+@@ -0,0 +1,241 @@
++/**
++ * Operators GDScript lacks or gives another value: `??`, `||` and `&&` that
++ * hand out an operand, `,`, `>>>`, `typeof`, `delete`.
++ */
++import * as ts from '../../typescript/index.ts';
++import { isDictionaryType, emitDictionaryKey } from './dictionary-keys.ts';
++import { effectsOf, isRepeatable, isValueType } from './effects.ts';
++import { withoutOuterWrappers } from './operator-tokens.ts';
++import { emitOptionalChain, openLink } from './optional-chain.ts';
++import { atom, infix, Prec, prefix, receiver, type GdExpr } from './precedence.ts';
++import { emitChoice, emitOrdered, keep, capture, append, precede, precedeBlock } from './prelude.ts';
++import type { TransformerDelegate } from './transformer-types.ts';
++
++const NULL = atom('null');
++const NULLISH = ts.TypeFlags.Null | ts.TypeFlags.Undefined | ts.TypeFlags.Void;
++
++function membersOf(t: TransformerDelegate, node: ts.Node): readonly ts.Type[] {
++  const type = t.ctx.checker.getTypeAtLocation(node);
++  return type.isUnionType() ? type.getTypes() : [type];
++}
++
++/**
++ * What JavaScript calls true. An empty array, a zero vector or an empty
++ * dictionary is false in GDScript, and true there: only `null` is not.
++ */
++export function truthy(t: TransformerDelegate, node: ts.Expression, value: GdExpr): GdExpr {
++  const members = membersOf(t, node).filter((m) => !(m.flags & NULLISH));
++  const isObject = (m: ts.Type) =>
++    !!(m.flags & ts.TypeFlags.Object) || m.isIntersectionType();
++  return members.length > 0 && members.every(isObject)
++    ? infix('!=', value, NULL)
++    : value;
++}
++
++function twice(t: TransformerDelegate, node: ts.Expression): GdExpr {
++  const value = t.emitGdExpr(node);
++  return isRepeatable(t, node) || value.isKept
++    ? value
++    : keep(t, node, value.text);
++}
++
++/** `value if test else fallback`, `value` being tested and used. */
++function orElse(
++  t: TransformerDelegate,
++  node: ts.Expression,
++  value: GdExpr,
++  test: GdExpr,
++  failed: () => GdExpr,
++  fallback: () => GdExpr,
++): GdExpr {
++  const [other, prelude] = capture(t, fallback);
++  if (prelude.length === 0) return emitChoice(t, node, test, () => value, () => other);
++  // Reuse the variable the value is in, or make one.
++  const { isKept } = value;
++  const result = isKept ? value : keep(t, node, value.text);
++  void test;
++  precedeBlock(
++    t,
++    node,
++    `if ${failed().text.replace(value.text, () => result.text)}:`,
++    capture(t, () => {
++      append(t, prelude);
++      precede(t, node, `${result.text} = ${other.text}`);
++    })[1],
++  );
++  return result;
++}
++
++export function emitNullish(t: TransformerDelegate, node: ts.BinaryExpression): GdExpr {
++  const { left, right } = node;
++  const inner = withoutOuterWrappers(left);
++  // `a?.b ?? null`: the chain gives `null` by itself.
++  if (withoutOuterWrappers(right).kind === ts.SyntaxKind.NullKeyword) {
++    return t.emitGdExpr(left);
++  }
++  const link = openLink(t, inner);
++  if (link && isNeverNull(t, inner)) {
++    return emitOptionalChain(t, inner, link, () => t.emitGdExpr(right));
++  }
++  const value = twice(t, left);
++  return orElse(
++    t,
++    node,
++    value,
++    infix('!=', value, NULL),
++    () => infix('==', value, NULL),
++    () => t.emitGdExpr(right),
++  );
++}
++
++/** A field of a class with a value type can't hold null in GDScript. */
++function isNeverNull(t: TransformerDelegate, node: ts.Expression): boolean {
++  if (!ts.isPropertyAccessExpression(node)) return false;
++  const symbol = t.ctx.checker.getSymbolAtLocation(node.name);
++  const [d] = ts.getDeclarations(symbol);
++  if (!d || !ts.isPropertyDeclaration(d) || !d.type || ts.isOptionalProperty(d)) return false;
++  const type = t.ctx.checker.getTypeFromTypeNode(d.type);
++  return (
++    !!(type.flags & (ts.TypeFlags.NumberLike | ts.TypeFlags.StringLike | ts.TypeFlags.BooleanLike)) ||
++    !!t.ctx.registry?.isConstructor(type.getSymbol()?.name ?? '')
++  );
++}
++
++export function emitLogicalValue(t: TransformerDelegate, node: ts.BinaryExpression): GdExpr {
++  const isOr = node.operatorToken.kind === ts.SyntaxKind.BarBarToken;
++  const value = twice(t, node.left);
++  const test = truthy(t, node.left, value);
++  const right = () => t.emitGdExpr(node.right);
++  if (isOr) return orElse(t, node, value, test, () => prefix(Prec.Not, 'not ', test), right);
++  const [other, prelude] = capture(t, right);
++  if (prelude.length === 0) return emitChoice(t, node, test, () => other, () => value);
++  const result = value.isKept ? value : keep(t, node, value.text);
++  precedeBlock(
++    t,
++    node,
++    `if ${test.text.replace(value.text, () => result.text)}:`,
++    capture(t, () => {
++      append(t, prelude);
++      precede(t, node, `${result.text} = ${other.text}`);
++    })[1],
++  );
++  return result;
++}
++
++/** `and` / `or` that give a bool, where the right side may need statements. */
++export function emitLogicalTest(t: TransformerDelegate, node: ts.BinaryExpression): GdExpr {
++  const isOr = node.operatorToken.kind === ts.SyntaxKind.BarBarToken;
++  const left = t.emitGdExpr(node.left);
++  const [right, prelude] = capture(t, () => t.emitGdExpr(node.right));
++  if (prelude.length === 0) return infix(isOr ? 'or' : 'and', left, right);
++  const result = keep(t, node, left.text);
++  precedeBlock(
++    t,
++    node,
++    `if ${isOr ? 'not ' : ''}${result.text}:`,
++    capture(t, () => {
++      append(t, prelude);
++      precede(t, node, `${result.text} = ${right.text}`);
++    })[1],
++  );
++  return result;
++}
++
++/** 32 bits, unsigned, as in JavaScript. */
++export function unsignedShift(left: GdExpr, right: GdExpr): GdExpr {
++  const bits = /^\d+$/.test(right.text)
++    ? atom(String(Number(right.text) & 31))
++    : infix('&', right, atom('31'));
++  return infix('>>', infix('&', left, atom('0xFFFFFFFF')), bits);
++}
++
++// ─── typeof ──────────────────────────────────────────────────
++
++const TYPEOF_TESTS: Readonly<Record<string, readonly string[]>> = {
++  number: ['TYPE_INT', 'TYPE_FLOAT'],
++  string: ['TYPE_STRING', 'TYPE_STRING_NAME'],
++  boolean: ['TYPE_BOOL'],
++  function: ['TYPE_CALLABLE'],
++};
++
++function hasType(value: GdExpr, name: string): GdExpr {
++  return TYPEOF_TESTS[name]!.map((c) =>
++    infix('==', atom(`typeof(${value.text})`), atom(c)),
++  ).reduce((a, b) => infix('or', a, b));
++}
++
++/** What `typeof` says of `null`, which stands for `undefined` as well. */
++function nullName(t: TransformerDelegate, node: ts.Expression): string {
++  return membersOf(t, node).some((m) => !!(m.flags & ts.TypeFlags.Null))
++    ? 'object'
++    : 'undefined';
++}
++
++export function emitTypeofValue(t: TransformerDelegate, node: ts.TypeOfExpression): GdExpr {
++  const value = twice(t, node.expression);
++  let text = `"object" if ${value.text} != null else "${nullName(t, node.expression)}"`;
++  for (const name of Object.keys(TYPEOF_TESTS)) {
++    text = `"${name}" if ${hasType(value, name).text} else ${text}`;
++  }
++  return atom(`(${text})`);
++}
++
++/** `typeof x === 'number'`, or null for any other comparison. */
++export function tryEmitTypeofTest(
++  t: TransformerDelegate,
++  node: ts.BinaryExpression,
++): GdExpr | null {
++  const kind = node.operatorToken.kind;
++  const isEqual =
++    kind === ts.SyntaxKind.EqualsEqualsEqualsToken || kind === ts.SyntaxKind.EqualsEqualsToken;
++  const isUnequal =
++    kind === ts.SyntaxKind.ExclamationEqualsEqualsToken ||
++    kind === ts.SyntaxKind.ExclamationEqualsToken;
++  if (!isEqual && !isUnequal) return null;
++  const sides = [withoutOuterWrappers(node.left), withoutOuterWrappers(node.right)];
++  const of = sides.find(ts.isTypeOfExpression);
++  const name = sides.find(ts.isStringLiteralLikeNode)?.text;
++  if (!of || name === undefined) return null;
++  const operand = of.expression;
++  let test: GdExpr;
++  if (name === 'undefined') {
++    test = infix('==', t.emitGdExpr(operand), NULL);
++  } else if (name === 'object') {
++    test = infix('==', emitTypeofValue(t, of), atom('"object"'));
++  } else if (name in TYPEOF_TESTS) {
++    const isOne = TYPEOF_TESTS[name]!.length === 1;
++    test = hasType(isOne ? t.emitGdExpr(operand) : twice(t, operand), name);
++  } else {
++    t.addDiagnostic(node, 'error', `No GDScript value has \`typeof\` '${name}'`);
++    return NULL;
++  }
++  return isEqual ? test : prefix(Prec.Not, 'not ', test);
++}
++
++// ─── delete ──────────────────────────────────────────────────
++
++export function emitDelete(t: TransformerDelegate, node: ts.DeleteExpression): void {
++  const target = withoutOuterWrappers(node.expression);
++  if (!ts.isPropertyAccessExpression(target) && !ts.isElementAccessExpression(target)) {
++    t.addDiagnostic(node, 'error', '`delete` takes a key of a dictionary');
++    return;
++  }
++  const type = t.ctx.checker.getTypeAtLocation(target.expression);
++  if (!isDictionaryType(t, type)) {
++    t.addDiagnostic(node, 'error', '`delete` only works on a dictionary: a GDScript object keeps its fields');
++    return;
++  }
++  if (ts.isPropertyAccessExpression(target)) {
++    const base = receiver(t.emitGdExpr(target.expression));
++    precede(t, node, `${base}.erase("${target.name.text}")`);
++    return;
++  }
++  const [base, key] = emitOrdered(t, [
++    { node: target.expression },
++    { node: target.argumentExpression, emit: () => emitDictionaryKey(t, target.argumentExpression, type) },
++  ]);
++  precede(t, node, `${receiver(base!)}.erase(${key!.text})`);
++}
++
++void effectsOf;
++void isValueType;
+diff --git a/typescript-to-gdscript/src/converter/ts-to-gd/value-type.ts b/research/expressions/converter/src/converter/ts-to-gd/value-type.ts
+index dbb61f4..b0c218b 100644
+--- a/typescript-to-gdscript/src/converter/ts-to-gd/value-type.ts
++++ b/research/expressions/converter/src/converter/ts-to-gd/value-type.ts
+@@ -219,6 +219,24 @@ export interface Destination {
+   cast: ts.TypeNode | null;
+ }
+ 
++/** `a ? HERE : HERE`, `HERE ?? HERE`, `a && HERE`, `(a, HERE)`. */
++function isPassedOn(parent: ts.Node, value: ts.Node): boolean {
++  if (ts.isConditionalExpression(parent)) return parent.condition !== value;
++  if (!ts.isBinaryExpression(parent)) return false;
++  const kind = parent.operatorToken.kind;
++  if (
++    kind === ts.SyntaxKind.QuestionQuestionToken ||
++    kind === ts.SyntaxKind.BarBarToken
++  ) {
++    return true;
++  }
++  return (
++    (kind === ts.SyntaxKind.AmpersandAmpersandToken ||
++      kind === ts.SyntaxKind.CommaToken) &&
++    parent.right === value
++  );
++}
++
+ export function destinationOf(node: ts.Expression): Destination | null {
+   let value = node;
+   let inConditional = false;
+@@ -230,10 +248,10 @@ export function destinationOf(node: ts.Expression): Destination | null {
+     }
+     const { parent } = outer;
+     if (!parent) return null;
+-    if (!ts.isConditionalExpression(parent) || parent.condition === outer) {
++    if (!isPassedOn(parent, outer)) {
+       return { value: outer, parent, inConditional, cast };
+     }
+-    value = parent;
++    value = parent as ts.Expression;
+     inConditional = true;
+   }
+ }
+diff --git a/typescript-to-gdscript/src/converter/ts-to-gd/void-value.ts b/research/expressions/converter/src/converter/ts-to-gd/void-value.ts
+index d194606..6fd3d6d 100644
+--- a/typescript-to-gdscript/src/converter/ts-to-gd/void-value.ts
++++ b/research/expressions/converter/src/converter/ts-to-gd/void-value.ts
+@@ -22,5 +22,10 @@ export function isVoidExpression(
+   t: TransformerDelegate,
+   node: ts.Expression,
+ ): boolean {
+-  return !!(t.ctx.checker.getTypeAtLocation(node).flags & ts.TypeFlags.Void);
++  if (ts.isVoidExpression(node)) return true;
++  const type = t.ctx.checker.getTypeAtLocation(node);
++  // `a?.f()` of a function that returns nothing is `void | undefined`.
++  return (type.isUnionType() ? type.getTypes() : [type]).some(
++    (m) => !!(m.flags & ts.TypeFlags.Void),
++  );
+ }

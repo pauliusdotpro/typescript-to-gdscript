@@ -8,6 +8,7 @@ import {
   isPropertyAccessExpression,
   isTypeNode,
   isTypeReferenceNode,
+  type EnumMember,
   type Expression,
   type Node,
   type SourceFile,
@@ -100,6 +101,8 @@ export class TypeChecker {
     node: Node,
   ) => Symbol | undefined;
 
+  readonly getConstantValue: (node: EnumMember) => string | number | undefined;
+
   readonly getNonNullableType: (type: Type) => Type;
   readonly getBaseTypeOfLiteralType: (type: Type) => Type;
   readonly getAwaitedType: (type: Type) => Type | undefined;
@@ -156,6 +159,7 @@ export class TypeChecker {
       checker.getShorthandAssignmentValueSymbol(node),
     );
     const nonNullable = memo((type: Type) => checker.getNonNullableType(type));
+    this.getConstantValue = memo((node) => checker.getConstantValue(node));
     this.getNonNullableType = (type) =>
       type.flags & TypeFlags.DefinitelyNonNullable ? type : nonNullable(type);
     this.getBaseTypeOfLiteralType = memo((type) =>
@@ -245,6 +249,14 @@ export class TypeChecker {
     remember(this.signatures, calls, answers[2]);
     remember(this.contextualTypes, placed, answers[3]);
     remember(this.writtenTypes, written, answers[4]);
+  }
+
+  /** The same for the symbols of some names in any files. */
+  prefetchSymbols(names: readonly Node[]): void {
+    const asked = names.filter((name) => !this.symbols.has(name));
+    if (asked.length > 1) {
+      remember(this.symbols, asked, this.checker.getSymbolAtLocation(asked));
+    }
   }
 
   isTupleType(type: Type): boolean {

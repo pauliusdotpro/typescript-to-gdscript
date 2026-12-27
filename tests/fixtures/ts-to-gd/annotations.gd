@@ -17,4 +17,4 @@ func _ready():
 
 func test():
 	@warning_ignore("integer_division")
-	var a = 11 / 2
+	var a = 11 / 2.0

@@ -1,0 +1,12 @@
+[
+  {"message":"Nothing uses the result: `normalized` leaves `v` as it is and returns something new","severity":"error","line":6,"column":5},
+  {"message":"Nothing uses the result: `to_upper` leaves `s` as it is and returns something new","severity":"error","line":7,"column":5},
+  {"message":"Nothing uses the result: `rotated` leaves `this.position` as it is and returns something n","severity":"error","line":8,"column":5},
+  {"message":"Nothing uses the result: `slice` leaves `this.names` as it is and returns something new","severity":"error","line":9,"column":5},
+  {"message":"Nothing uses the result: `length` leaves `s` as it is and returns something new","severity":"error","line":10,"column":5},
+  {"message":"Nothing uses the result of `gd.ops.mul`, which changes nothing","severity":"error","line":11,"column":5},
+  {"message":"`s.length` is the method itself, not its result","severity":"error","line":16,"column":19},
+  {"message":"`this.names.size` is the method itself, not its result","severity":"error","line":17,"column":11},
+  {"message":"`this.title` is the method itself, not its result","severity":"error","line":18,"column":15},
+  {"message":"`this.names.is_empty` is the method itself, not its result","severity":"error","line":18,"column":29}
+]

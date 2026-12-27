@@ -14,7 +14,8 @@ return [p.hp, p.name];`,
       this.hp = h;
     }
   }`,
-    reported: 'godot',
+    js: false,
+    expect: [3, 'n'],
   },
   ca_ctor_nosuper: {
     run: `
@@ -112,9 +113,7 @@ return b.f();`,
       this.x += 0;
     }
   }`,
-    js: false,
-    expect: 0,
-    doc: 'caveats: a constructor runs the parent only through super()',
+    reported: 'converter',
   },
   ca_base_ctor_calls_virtual: {
     run: 'return new $C_B().n;',
@@ -142,7 +141,7 @@ export class $C_A extends RefCounted {
 `,
     },
     js: false,
-    expect: 5,
+    expect: 0,
   },
   ca_field_init_order: {
     run: 'return [this.a, this.b, this.d];',
@@ -170,10 +169,8 @@ return [y.l.size(), y.o.k];`,
     expect: [0, '', null],
   },
   ca_optional_field: {
-    run: 'return [this.n == null, this.n === null];',
+    run: 'return this.n == null;',
     members: '  n?: int;',
-    js: false,
-    expect: [true, true],
   },
   ca_implements: {
     run: 'return new $C.P().go();',
@@ -241,8 +238,7 @@ return [y.l.size(), y.o.k];`,
     run: 'return $C.HALF;',
     namespace: '  export const HALF = 1 / 2;',
     js: false,
-    expect: 0,
-    doc: 'caveats: integer division',
+    expect: 0.5,
   },
   ca_method_vs_callable_field: {
     run: `
@@ -348,8 +344,7 @@ return [$C.n, $C.get_n()];`,
     }
   }
   export class B extends A {}`,
-    js: false,
-    expect: 2,
+    reported: 'converter',
   },
 };
 
@@ -404,8 +399,6 @@ return [s === $C.S.RUN, s === $C.S.IDLE, s + 1];`,
   en_div: {
     run: 'return $C.M.A;',
     namespace: '  export enum M { A = 7 / 2 }',
-    js: false,
-    expect: 3,
-    doc: 'caveats: integer division',
+    reported: 'converter',
   },
 };

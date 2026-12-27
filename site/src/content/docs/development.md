@@ -48,6 +48,7 @@ bun run fmt           # or fmt:check, which only reports
 | `bun run test:gd-registry`    | GD-to-TS registry tests           |
 | `bun run test:typecheck`      | Type check of `src/` and `tests/` |
 | `bun run test:cli`            | CLI integration tests             |
+| `bun run test:conformance`    | Every TypeScript feature in Godot |
 
 ## VS Code extension
 

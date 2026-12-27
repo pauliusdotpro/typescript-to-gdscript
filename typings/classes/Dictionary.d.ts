@@ -255,7 +255,7 @@ type Dictionary<K = unknown, V = unknown> =
       ? UntypedDictionary
       : AnyKeyDictionary<V>
     : [K] extends [string | number]
-      ? { [P in K & (string | number)]?: V }
+      ? { [P in (K & (string | number)) | _GDNumberKey<K>]?: V }
       : DictionaryKeyMethods<K, V>;
 /**
  * Override: DictionaryConstructor — generic call signatures so

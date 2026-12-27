@@ -7,7 +7,7 @@ import { report } from './report.ts';
 import { resourcePath } from './script-paths.ts';
 import { selfClassNameIfMatches } from './type-names.ts';
 import { emitLambda } from './functions.ts';
-import { escapeTsBindingName } from './identifiers.ts';
+import { tsLocalName } from './lambda-copies.ts';
 import { sanitizeFunctionName } from '../../typings/class-generator.ts';
 import { firstSyntaxChild, syntaxChildren } from './syntax-children.ts';
 import { emitOperand, emitWithPrec, TS_PREC } from './operators.ts';
@@ -43,7 +43,7 @@ export function emitExpr(raw: SyntaxNode, ctx: GdToTsContext): string {
     // Bare reference. Only a LOCAL binding (var / param / loop var) gets
     // reserved-word escaping (GD `function` → TS `function_`); global names
     // stay verbatim — they're not bindings.
-    if (ctx.localVars.has(node.text)) return escapeTsBindingName(node.text);
+    if (ctx.localVars.has(node.text)) return tsLocalName(ctx, node.text);
     // … except a global whose name TypeScript cannot spell. As a CALL it
     // routes through `gd.` (see `emitCall`); as a VALUE — `var c: Callable
     // = typeof`, which GDScript accepts — there is nothing to emit. The
@@ -326,7 +326,11 @@ export function emitAttribute(node: SyntaxNode, ctx: GdToTsContext): string {
           : `(${className})`;
         parts.push(`new ${target}(${args})`);
       } else {
-        parts.push(`${methodName}(${args})`);
+        // `split()` gives the characters, and the whole text in JavaScript, so
+        // the other direction wants the empty separator written out.
+        const isBareSplit =
+          methodName === 'split' && args === '' && !selfSeen && i > 0;
+        parts.push(`${methodName}(${isBareSplit ? "''" : args})`);
       }
     } else if (child.type === SyntaxType.AttributeSubscript) {
       const attrName =
@@ -341,7 +345,7 @@ export function emitAttribute(node: SyntaxNode, ctx: GdToTsContext): string {
       // Later elements are property names, which are NOT escaped (reserved
       // words are legal as TS property names).
       if (parts.length === 0 && ctx.localVars.has(child.text)) {
-        parts.push(escapeTsBindingName(child.text));
+        parts.push(tsLocalName(ctx, child.text));
       } else {
         parts.push(child.text);
       }

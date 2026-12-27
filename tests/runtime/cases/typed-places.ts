@@ -172,7 +172,8 @@ return this.s;`,
     members: `
 s: Dictionary<string, int> = {};
 load(): { s: Dictionary<string, int> } { return JSON.parse_string('{"s":{"a":1}}') as { s: Dictionary<string, int> }; }`,
-    reported: 'converter',
+    js: false,
+    expect: { a: 1 },
   },
   tp_json_ok: {
     run: `

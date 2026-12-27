@@ -8,10 +8,22 @@
  */
 import * as ts from '../../typescript/index.ts';
 import { resolvedDeclarations } from '../common/gd-names.ts';
+import { emitGivenBoxes } from './capture-boxes.ts';
 import { emitPropertyKey } from './dictionary-keys.ts';
 import { withoutOuterWrappers } from './operator-tokens.ts';
 import { getEnclosingClass, isShadowedByLocal } from './own-class-ref.ts';
+import { infix } from './precedence.ts';
+import {
+  guardOf,
+  mayMeetNumber,
+  numberPatterns,
+  subjectOf,
+  type Subject,
+} from './switch.ts';
+import { emitClosed } from './prelude.ts';
+import { emitCondition } from './truthiness.ts';
 import type { TransformerDelegate } from './transformer-types.ts';
+import { valueKinds } from './value-kind.ts';
 import { isLocalRenamed, localName } from './accessor-field.ts';
 
 // ---- gd.match() -> match ----
@@ -53,7 +65,10 @@ export function visitGdMatchStatement(
     pos.col,
   );
   t.emitter.indent();
-  for (const element of casesExpr.elements) emitGdMatchCase(t, element);
+  const subject = subjectOf(t, valueExpr);
+  for (const element of casesExpr.elements) {
+    emitGdMatchCase(t, element, subject);
+  }
   t.emitter.dedent();
 }
 
@@ -72,7 +87,11 @@ interface GdMatchCase {
  * branch that vanishes, or keeps only part of itself, matches differently
  * and Godot accepts the result.
  */
-function emitGdMatchCase(t: TransformerDelegate, element: ts.Expression): void {
+function emitGdMatchCase(
+  t: TransformerDelegate,
+  element: ts.Expression,
+  subject: Subject,
+): void {
   const inner = withoutOuterWrappers(element);
   const arrow = ts.isArrowFunction(inner) ? inner : undefined;
   const source = arrow ? arrow.body : inner;
@@ -85,16 +104,22 @@ function emitGdMatchCase(t: TransformerDelegate, element: ts.Expression): void {
   const parts = readGdMatchCase(t, obj);
   const bindings =
     arrow && new Set(arrow.parameters.map((p) => p.name.getText()));
-  const patterns = emitCasePatterns(t, parts, bindings);
-  if (patterns === null) {
+  const written = casePatterns(parts);
+  if (written === null) {
     t.addDiagnostic(obj, 'error', CASE_PATTERN_ERROR);
     return;
   }
 
   const pos = t.getLineAndCol(element);
-  const guard = parts.when ? ` when ${t.emitExpression(parts.when)}` : '';
-  t.emitter.writeLine(`${patterns}${guard}:`, pos.line, pos.col);
+  const head = emitCaseHead(t, subject, written, parts.when, bindings);
+  t.emitter.writeLine(`${head}:`, pos.line, pos.col);
   t.emitter.indent();
+  if (arrow) {
+    emitGivenBoxes(
+      t,
+      arrow.parameters.map((p) => p.name),
+    );
+  }
   emitCaseBody(t, parts, obj, pos);
   t.emitter.dedent();
 }
@@ -128,19 +153,86 @@ function readGdMatchCase(
   return parts;
 }
 
-/** The branch's pattern list, or null when the case doesn't name one. */
-function emitCasePatterns(
-  t: TransformerDelegate,
-  parts: GdMatchCase,
-  bindings: Set<string> | undefined,
-): string | null {
+/** The patterns a case names, or null when it names none. */
+function casePatterns(parts: GdMatchCase): readonly ts.Expression[] | null {
   if (parts.match && parts.matchMany) return null;
-  if (parts.match) return emitMatchPatternExpr(t, parts.match, bindings);
+  if (parts.match) return [parts.match];
   const many = parts.matchMany && withoutOuterWrappers(parts.matchMany);
-  if (!many || !ts.isArrayLiteralExpression(many)) return null;
-  return many.elements
-    .map((e) => emitMatchPatternExpr(t, e, bindings))
-    .join(', ');
+  return many && ts.isArrayLiteralExpression(many) ? [...many.elements] : null;
+}
+
+/**
+ * The patterns and the guard of a branch. A number is found whichever kind it
+ * is, as in a `switch`.
+ */
+function emitCaseHead(
+  t: TransformerDelegate,
+  subject: Subject,
+  written: readonly ts.Expression[],
+  when: ts.Expression | undefined,
+  bindings: Set<string> | undefined,
+): string {
+  const isNumber = (e: ts.Expression) =>
+    !(ts.isIdentifier(e) && bindings?.has(e.text)) &&
+    mayMeetNumber(t, subject, e);
+  const patterns = written.map((e) =>
+    isNumber(e)
+      ? numberPatterns(t, subject, e)
+      : nestedPatterns(t, subject, e, bindings),
+  );
+  if (patterns.every((p) => p !== null)) {
+    const guard = when
+      ? ` when ${emitClosed(t, when, () => emitCondition(t, when))}`
+      : '';
+    return `${[...new Set(patterns.flat())].join(', ')}${guard}`;
+  }
+  // `var value when value == limit`, next to other patterns that can't be one.
+  if (!written.every(isNumber)) {
+    return written.map((e) => emitMatchPatternExpr(t, e, bindings)).join(', ');
+  }
+  const guard = emitClosed(t, when ?? written[0]!, () => {
+    const test = guardOf(t, subject, written);
+    return when ? infix('and', test, emitCondition(t, when)) : test;
+  });
+  return `var ${subject.name} when ${guard}`;
+}
+
+/**
+ * `{"kind": 1}, {"kind": 1.0}` where nothing tells which one it is. Several
+ * numbers would take too many patterns, and names can't go into two.
+ */
+function nestedPatterns(
+  t: TransformerDelegate,
+  subject: Subject,
+  node: ts.Expression,
+  bindings: Set<string> | undefined,
+): string[] {
+  const type = t.ctx.checker.getTypeAtLocation(subject.node);
+  const numbers =
+    valueKinds(t, type).has('unknown') && !bindings?.size
+      ? nestedNumbers(node)
+      : [];
+  const [number, ...others] = numbers;
+  if (!number || others.length > 0) {
+    return [emitMatchPatternExpr(t, node, bindings)];
+  }
+  return numberPatterns(t, subject, number)!.map((text) =>
+    emitMatchPatternExpr(t, node, bindings, true, new Map([[number, text]])),
+  );
+}
+
+/** The number literals inside an array or a dictionary pattern. */
+function nestedNumbers(node: ts.Expression): ts.Expression[] {
+  if (ts.isArrayLiteralExpression(node)) {
+    return node.elements.flatMap(nestedNumbers);
+  }
+  if (ts.isObjectLiteralExpression(node)) {
+    return node.properties.flatMap((p) =>
+      ts.isPropertyAssignment(p) ? nestedNumbers(p.initializer) : [],
+    );
+  }
+  const digits = ts.isPrefixUnaryExpression(node) ? node.operand : node;
+  return ts.isNumericLiteral(digits) ? [node] : [];
 }
 
 /**
@@ -177,13 +269,18 @@ function emitCaseBody(
  *   there `undefined` is restricted like anywhere else, and reading it
  *   as `_` would turn one branch into a catch-all and every branch
  *   below it into dead code, silently.
+ * @param known - Parts that are spelled already
  */
 export function emitMatchPatternExpr(
   t: TransformerDelegate,
   node: ts.Expression,
   bindings?: Set<string>,
   wildcardUndefined = true,
+  known?: ReadonlyMap<ts.Node, string>,
 ): string {
+  const spelled = known?.get(node);
+  if (spelled !== undefined) return spelled;
+
   // undefined -> _ (wildcard)
   if (wildcardUndefined && ts.isIdentifier(node) && node.text === 'undefined') {
     return '_';
@@ -203,7 +300,9 @@ export function emitMatchPatternExpr(
         elements.push('..');
         continue;
       }
-      elements.push(emitMatchPatternExpr(t, el, bindings, wildcardUndefined));
+      elements.push(
+        emitMatchPatternExpr(t, el, bindings, wildcardUndefined, known),
+      );
     }
     return `[${elements.join(', ')}]`;
   }
@@ -225,6 +324,7 @@ export function emitMatchPatternExpr(
           prop.initializer,
           bindings,
           wildcardUndefined,
+          known,
         );
         if (val === '_') {
           // { name: undefined } -> just "name" as a key-only check
@@ -266,6 +366,39 @@ function emitOwnFieldPattern(
   t: TransformerDelegate,
   node: ts.Expression,
 ): string | null {
+  const names = ownFieldNames(t, node);
+  if (!names) return null;
+  if (isShadowedField(t, node)) {
+    t.addDiagnostic(
+      node,
+      'error',
+      `\`${names[0]}\` is a field, and also a local or a parameter in scope here. ` +
+        'A `match` pattern can only name a field without `self`, which would ' +
+        'be the local. Rename the local, or compare with `if`.',
+    );
+    return 'null';
+  }
+  return names.join('.');
+}
+
+/** True for a field that a pattern can't name, as a local has its name. */
+export function isShadowedField(
+  t: TransformerDelegate,
+  node: ts.Expression,
+): boolean {
+  const field = ownFieldNames(t, node)?.[0];
+  return (
+    field !== undefined &&
+    isShadowedByLocal(node, field) &&
+    !isLocalRenamed(t, node, field)
+  );
+}
+
+/** `['cfg', 'limit']` for `this.cfg.limit`, null for anything but a field. */
+function ownFieldNames(
+  t: TransformerDelegate,
+  node: ts.Expression,
+): string[] | null {
   const names: string[] = [];
   let access = withoutOuterWrappers(node);
   while (ts.isPropertyAccessExpression(access)) {
@@ -278,20 +411,7 @@ function emitOwnFieldPattern(
   const isVariable = resolvedDeclarations(t.ctx.checker, access).some(
     (d) => ts.isPropertyDeclaration(d) || ts.isAccessorDeclaration(d),
   );
-  if (!isVariable) return null;
-
-  const field = names[0]!;
-  if (isShadowedByLocal(node, field) && !isLocalRenamed(t, node, field)) {
-    t.addDiagnostic(
-      node,
-      'error',
-      `\`${field}\` is a field, and also a local or a parameter in scope here. ` +
-        'A `match` pattern can only name a field without `self`, which would ' +
-        'be the local. Rename the local, or compare with `if`.',
-    );
-    return 'null';
-  }
-  return names.join('.');
+  return isVariable ? names : null;
 }
 
 /** `this`, or the name of the class the expression is in. */

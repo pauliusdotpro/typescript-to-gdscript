@@ -26,4 +26,4 @@ func numbers() -> void:
 	print(9223372036854775807, 9223372036854775808.0, 18446744073709551615.0)
 
 func casts(n: int, name: StringName, path: NodePath) -> void:
-	print(str(n), str(1.5), String("a"), str(name), str(path))
+	print(str(n), "1.5", String("a"), str(name), str(path))

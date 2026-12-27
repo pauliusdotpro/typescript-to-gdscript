@@ -87,12 +87,19 @@ After converting, tstogd type-checks the new files and patches the most common m
 - **Inferred types:** `var speed := 5.0` becomes `speed: float = 5.0`. TypeScript has one `number` for `int` and `float`, so the type has to be written for `speed = 3` to still store `3.0`. If the typings don't tell which one it is, you get a warning with the line.
 - **Implicit downcasts:** where GDScript checks a value when the line runs, as in `var hp: int = data["hp"]` or `var body: Node2D = node`, the value gets an `as int` or `as Node2D`. The assertion disappears again in the `.gd`.
 - **`in` and `for`:** `x in array` becomes `array.has(x)`, because TypeScript's `in` looks for a key. `for i in 10` becomes `range(10)`, and a loop over a dictionary goes over its `keys()`.
+- **Conditions:** an empty array or dictionary and a zero vector are false in GDScript only, so `if list:` becomes `if (!list.is_empty())` and `if offset:` becomes `if (offset !== Vector2.ZERO)`.
 - **Implicit conversions**, such as a `Vector2` passed where a `Vector2i` is expected, become explicit `gd.as(value, Vector2i)`.
 - **Nullable types:** object-typed fields, parameters and return values become `T | null` where `null` can get in. An object field with no value gets `= null`. One set in `_ready()`, or by the editor through `@export`, gets a `!`.
 - **Untyped defaults:** a field or parameter with no type that starts as `null` is typed `unknown`, because it can hold anything later. A variable that starts as an empty `[]` or `{}` becomes an `Array` or `Dictionary`, since TypeScript would otherwise allow nothing to be added to it. A `Variant` annotation becomes `unknown` (`any` with `--unsafe-use-any`).
 - **Imports** are added for the other classes of yours that a file uses.
 
 For a looser first pass, add `--unsafe-use-any`. It uses `any` for types it can't work out and adds `!` wherever TypeScript says a value may be `null`. You get fewer errors, but also fewer checks, so fixing the types is the better long-term choice.
+
+## Order of evaluation
+
+GDScript runs the arguments of a call before the object in front of the dot, and reads `n` in `n + bump()` only after `bump()` has run. TypeScript goes from left to right, and the converter makes the `.gd` do the same. A script that relied on Godot's order, by a call that changes what the same line reads, behaves differently after the migration. Lines where the converter can't rule that out get a variable in front of them (`var _n = self.n`), so `git diff` shows them. In Godot's demos that is about one line in 500.
+
+It is the same with `_init`: Godot gives the variables of a class their values before the `_init` of its parent runs, TypeScript after it. Where that shows, the value moves into `_init`, behind `super()`. tstogd warns when a function that the parent's `_init` calls uses such a variable.
 
 ## Comments
 
@@ -106,7 +113,7 @@ A line the converter can't read is reported with its number, and so is a diction
 
 ## `match` becomes `switch`
 
-The generated `switch` has no `break` in its cases, because a `match` branch never falls through; don't add them back. [`switch` on an enum](/typescript-to-gdscript/guide/enums-constants-inner-classes/#switch-on-an-enum) shows how it converts, and the [reference](/typescript-to-gdscript/reference/transform-rules/#switch--match) covers empty branches and a `_` that isn't the last one.
+The generated `switch` ends its cases with `break`, because a `match` branch never runs into the next one. [`switch` on an enum](/typescript-to-gdscript/guide/enums-constants-inner-classes/#switch-on-an-enum) shows how it converts, and the [reference](/typescript-to-gdscript/reference/transform-rules/#switch--match) covers empty branches and a `_` that isn't the last one.
 
 ## Custom engine classes
 

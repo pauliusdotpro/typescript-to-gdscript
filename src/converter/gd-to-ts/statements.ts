@@ -77,7 +77,11 @@ export function emitBody(
       }
       continue;
     }
+    const outerLines = ctx.linesBefore;
+    ctx.linesBefore = [];
     const emitted = emitStatement(child, ctx, depth);
+    const linesBefore = ctx.linesBefore.map((line) => `${indent}${line}`);
+    ctx.linesBefore = outerLines;
     const text =
       emitted === null
         ? null
@@ -87,6 +91,7 @@ export function emitBody(
       ...takeTrailingComment(child, children[i + 1], ctx, indent),
       ...takeCommentLines(child.startIndex, child.endIndex, ctx, indent),
     );
+    lines.push(...linesBefore);
     if (text !== null) lines.push(text);
   }
 
@@ -340,7 +345,11 @@ function emitWhileStatement(
   depth: number,
 ): string {
   const indent = '  '.repeat(depth);
-  return `${indent}while (${emitCondition(node, ctx)}) ${emitBlock(node, ctx, depth)}`;
+  const outerLines = ctx.linesBefore;
+  ctx.linesBefore = null;
+  const condition = emitCondition(node, ctx);
+  ctx.linesBefore = outerLines;
+  return `${indent}while (${condition}) ${emitBlock(node, ctx, depth)}`;
 }
 
 // ─── Assignment ───────────────────────────────────────────────

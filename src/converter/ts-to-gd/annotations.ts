@@ -2,6 +2,7 @@
  * TypeScript decorators → GDScript annotations.
  */
 import * as ts from '../../typescript/index.ts';
+import { isUserDeclared, resolvedDeclarations } from '../common/gd-names.ts';
 import { emitLeadingCommentsAt } from './comments.ts';
 import type { TransformerDelegate } from './transformer-types.ts';
 
@@ -30,6 +31,16 @@ function annotationText(
       'error',
       'A decorator is a GDScript annotation, so it must be a plain name ' +
         '(`@onready`, `@export_range(0, 10)`)',
+    );
+    return null;
+  }
+  if (isUserDeclared(resolvedDeclarations(t.ctx.checker, target))) {
+    t.addDiagnostic(
+      dec,
+      'error',
+      `\`@${target.text}\` is a function of yours, and Godot runs none for a ` +
+        'decorator. Call it in a function that runs, such as `_ready()` or ' +
+        '`static _static_init()`.',
     );
     return null;
   }

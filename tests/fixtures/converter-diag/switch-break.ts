@@ -1,69 +1,73 @@
 export class Foo extends Node {
-  // Bound straight to the `switch`.
-  simple(x: number) {
-    switch (x) {
-      case 1:
-        print('one');
-        break;
-      default:
-        print('other');
-    }
-  }
-
-  // Nested in an `if`, still bound to the `switch`. Dropping it would
-  // start running `print('after')`, which is why tail position is not
-  // treated as a special case.
-  inside_if(x: number) {
+  // Two ways lead to the last line, and the `break` skips it.
+  several_ways(x: int) {
     switch (x) {
       case 1:
         if (x > 0) {
-          break;
+          if (x > 1) break;
+          print('one');
         }
         print('after');
+    }
+  }
+
+  // JavaScript goes on into the next case, a `match` branch ends.
+  runs_into_the_next(x: int) {
+    switch (x) {
+      case 1:
+        print('one');
+      case 2:
+        if (x > 0) return;
+      case 3:
+        while (x > 0) {
+          if (x === 5) break;
+        }
       default:
         print('other');
     }
   }
 
-  // The `switch` sits in a loop. The `break` still binds to the
-  // `switch` — emitted bare in GDScript it would exit the `while`.
-  switch_in_loop(x: number) {
-    while (x > 0) {
+  // None of these does.
+  ends(x: int): int {
+    for (const y of [1, 2]) {
       switch (x) {
         case 1:
+          return 1;
+        case 2:
+          print('two');
           break;
-      }
-      x -= 1;
-    }
-  }
-
-  // Bound to the INNER `switch`, and reported once: the outer walk
-  // must not also claim a `break` that a nested `switch` owns.
-  nested_switch(x: number) {
-    switch (x) {
-      case 1:
-        switch (x) {
-          case 2:
-            break;
-        }
-        print(x);
-    }
-  }
-
-  // The negative case. This `break` belongs to a loop INSIDE the
-  // case, where it still means "exit the loop" — exactly as in
-  // GDScript — so it converts untouched and reports nothing.
-  loop_inside_case(x: number) {
-    switch (x) {
-      case 1:
-        let i: number = 0;
-        while (i < 10) {
-          i += 1;
-          if (i > 5) {
-            break;
+        case 3:
+          continue;
+        case 4:
+          if (y > 1) return 2;
+          else break;
+        case 5: {
+          while (true) {
+            if (y > 1) return 3;
           }
         }
-        print(i);
+        case 6:
+        case 7:
+          switch (x) {
+            case 6:
+              return 6;
+            default:
+              return 7;
+          }
+        case 8:
+          print('eight');
+        case 9:
+        case 10:
+      }
+    }
+    return 0;
+  }
+
+  // A new array is never the value.
+  literal(x: int[]) {
+    switch (x) {
+      case [1]:
+        print('never');
     }
   }
 }

@@ -5,7 +5,7 @@
 declare class VisualShaderNodeReroute extends VisualShaderNode {
   private __is_VisualShaderNodeReroute: true;
   /** An internal property, not documented by Godot. */
-  port_type: int;
+  port_type: VisualShaderNode.PortType;
 
   /** Returns the port type of the reroute node. */
   get_port_type(): VisualShaderNode.PortType;

@@ -5,19 +5,36 @@ import {
   emitInnerComments,
   emitOpeningComments,
 } from './inline-comments.ts';
-import { emitDiscarded } from './assignment.ts';
+import { discard } from './discard.ts';
+import { append, capture, precede, precedeBlock } from './prelude.ts';
+import {
+  emitFirstRound,
+  emitGivenBoxes,
+  emitHoistedBoxes,
+  emitNextRound,
+  emitParameterBoxes,
+} from './capture-boxes.ts';
 import { isConstantDeclaration } from './constants.ts';
+import { emitSuperStatement } from './constructor.ts';
 import { isGdMatchCall, visitGdMatchStatement } from './gd-match.ts';
 import { DESTRUCTURING_ERROR } from './parameters.ts';
+import {
+  emitSharedAssignment,
+  emitSharedDeclaration,
+} from './shared-variables.ts';
 import { localName } from './accessor-field.ts';
+import { emitObjectHolder } from './lifetime.ts';
 import { emittedType } from './emitted-type.ts';
 import { withoutOuterWrappers } from './operator-tokens.ts';
 import { isFreshCollection, madeType } from './runtime-type.ts';
 import { isAnonymousClassName } from '../common/index.ts';
 import { isGdTypeName } from '../common/gd-names.ts';
+import { emitCondition, emitTest } from './truthiness.ts';
+import { checkForAwait } from './promises.ts';
+import { unsupportedStatement } from './unsupported-statements.ts';
 import type { TransformerDelegate } from './transformer-types.ts';
 import { isVoidExpression } from './void-value.ts';
-import { SWITCH_BREAK_ERROR, visitSwitchStatement } from './switch.ts';
+import { visitSwitchStatement } from './switch.ts';
 import {
   continueTarget,
   emitStatement,
@@ -51,6 +68,9 @@ const LOOP_VARIABLE_ERROR =
 
 export function visitBlock(t: TransformerDelegate, block: ts.Block): void {
   emitOpeningComments(t, block.statements.pos, block);
+  emitObjectHolder(t, block.parent);
+  emitParameterBoxes(t, block.parent);
+  emitHoistedBoxes(t, block.statements);
   emitStatements(
     t,
     block.statements,
@@ -69,12 +89,12 @@ export function emitExpressionAsStatement(
     emitGdEval(t, expr as ts.CallExpression, pos);
   } else if (isGdMatchCall(expr)) {
     visitGdMatchStatement(t, expr as ts.CallExpression);
-  } else {
+  } else if (!emitSharedAssignment(t, expr)) {
     // An expression that emits nothing leaves no statement behind;
     // `emitStatements` turns a body that ends up empty into `pass`, so
     // there is nothing to hold the line open for.
-    const text = emitDiscarded(t, expr);
-    if (text !== '') t.emitter.writeLine(text, pos.line, pos.col);
+    discard(t, expr);
+    t.emitter.flushPrelude();
   }
 }
 
@@ -87,13 +107,15 @@ export function visitStatement(
   if (ts.isVariableStatement(node)) {
     visitVariableStatement(t, node);
   } else if (ts.isExpressionStatement(node)) {
-    emitExpressionAsStatement(t, node.expression);
+    if (!emitSuperStatement(t, node)) {
+      emitExpressionAsStatement(t, node.expression);
+    }
   } else if (ts.isReturnStatement(node)) {
     if (node.expression && isVoidExpression(t, node.expression)) {
       // GDScript refuses to take the value of a call that returns
       // nothing, so the call stands on its own and the `return` goes
       // bare — it still has to be there to leave early.
-      t.emitter.writeLine(t.emitExpression(node.expression), pos.line, pos.col);
+      discard(t, node.expression);
       t.emitter.writeLine('return', pos.line, pos.col);
     } else {
       const expr = node.expression
@@ -115,6 +137,7 @@ export function visitStatement(
     // and whether what is left needs `pass` is that body's call, not
     // this one, so there is no fallback here.
     emitOpeningComments(t, node.statements.pos, node, false);
+    emitHoistedBoxes(t, node.statements);
     for (const s of node.statements) emitStatement(t, s);
     const closeBrace = node.getLastToken();
     if (closeBrace) t.emitLeadingComments(closeBrace);
@@ -138,15 +161,9 @@ export function visitStatement(
     // here would notice.
     t.addDiagnostic(node, 'error', LABEL_ERROR);
   } else if (ts.isBreakStatement(node)) {
-    // A `break` bound to the enclosing `switch` has no GDScript
-    // equivalent. Reported here, where the emitter is positioned
-    // inside the branch the `break` was written in, so its `# ERROR:`
-    // marker lands there instead of above the `match`.
-    if (isSwitchBreak(node)) {
-      t.addDiagnostic(node, 'error', SWITCH_BREAK_ERROR);
-    } else {
-      t.emitter.writeLine('break', pos.line, pos.col);
-    }
+    // One that ends a `case` has done its work in `case-body.ts`: the branch
+    // ends here, too.
+    if (!isSwitchBreak(node)) t.emitter.writeLine('break', pos.line, pos.col);
   } else if (ts.isContinueStatement(node)) {
     // It would jump past the step at the end of the `while` body.
     const loop = continueTarget(node);
@@ -172,11 +189,7 @@ export function visitStatement(
       '`for...in` is not supported; use `for...of` instead',
     );
   } else {
-    t.addDiagnostic(
-      node,
-      'error',
-      `Unsupported statement: ${ts.SyntaxKind[node.kind]}`,
-    );
+    t.addDiagnostic(node, 'error', unsupportedStatement(node));
   }
 }
 
@@ -215,6 +228,8 @@ export function visitVariableStatement(
         '`var` is restricted; use `let` or `const` instead. Converting to `var`.',
       );
     }
+
+    if (emitSharedDeclaration(t, decl)) continue;
 
     // Type
     const type = emittedType(t, decl);
@@ -262,65 +277,45 @@ export function visitIfStatement(
 ): void {
   const pos = t.getLineAndCol(node);
   t.emitter.writeLine(
-    `if ${t.emitExpression(node.expression)}:`,
+    `if ${emitCondition(t, node.expression).text}:`,
     pos.line,
     pos.col,
   );
+  visitBranches(t, node);
+}
 
+/** The branches below an `if` or `elif` line. */
+function visitBranches(t: TransformerDelegate, node: ts.IfStatement): void {
   t.emitter.indent();
   visitStatementBody(t, node.thenStatement);
   t.emitter.dedent();
-
-  if (node.elseStatement) {
-    emitCommentsBeforeElse(t, node);
-    if (ts.isIfStatement(node.elseStatement)) {
-      emitInnerComments(t, node.elseStatement);
-      const elsePos = t.getLineAndCol(node.elseStatement);
-      t.emitter.writeLine(
-        `elif ${t.emitExpression(node.elseStatement.expression)}:`,
-        elsePos.line,
-        elsePos.col,
-      );
-      t.emitter.indent();
-      visitStatementBody(t, node.elseStatement.thenStatement);
-      t.emitter.dedent();
-      if (node.elseStatement.elseStatement) {
-        emitCommentsBeforeElse(t, node.elseStatement);
-        visitElseChain(t, node.elseStatement.elseStatement);
-      }
-    } else {
-      const elsePos = t.getLineAndCol(node.elseStatement);
-      t.emitter.writeLine('else:', elsePos.line, elsePos.col);
-      t.emitter.indent();
-      visitStatementBody(t, node.elseStatement);
-      t.emitter.dedent();
-    }
-  }
-}
-
-function visitElseChain(t: TransformerDelegate, node: ts.Statement): void {
-  if (ts.isIfStatement(node)) {
-    const pos = t.getLineAndCol(node);
-    emitInnerComments(t, node);
-    t.emitter.writeLine(
-      `elif ${t.emitExpression(node.expression)}:`,
-      pos.line,
-      pos.col,
+  const other = node.elseStatement;
+  if (!other) return;
+  emitCommentsBeforeElse(t, node);
+  const pos = t.getLineAndCol(other);
+  if (ts.isIfStatement(other)) {
+    emitInnerComments(t, other);
+    const [{ text: test }, first] = capture(t, () =>
+      emitCondition(t, other.expression),
     );
-    t.emitter.indent();
-    visitStatementBody(t, node.thenStatement);
-    t.emitter.dedent();
-    if (node.elseStatement) {
-      emitCommentsBeforeElse(t, node);
-      visitElseChain(t, node.elseStatement);
+    if (first.length === 0) {
+      t.emitter.writeLine(`elif ${test}:`, pos.line, pos.col);
+      visitBranches(t, other);
+      return;
     }
-  } else {
-    const pos = t.getLineAndCol(node);
+    // Nothing can stand between a branch and its `elif`.
     t.emitter.writeLine('else:', pos.line, pos.col);
     t.emitter.indent();
-    visitStatementBody(t, node);
+    append(t, first);
+    t.emitter.writeLine(`if ${test}:`, pos.line, pos.col);
+    visitBranches(t, other);
     t.emitter.dedent();
+    return;
   }
+  t.emitter.writeLine('else:', pos.line, pos.col);
+  t.emitter.indent();
+  visitStatementBody(t, other);
+  t.emitter.dedent();
 }
 
 // ---- For Statements ----
@@ -329,6 +324,7 @@ export function visitForOfStatement(
   t: TransformerDelegate,
   node: ts.ForOfStatement,
 ): void {
+  checkForAwait(t, node);
   const pos = t.getLineAndCol(node);
   const varName = loopVariable(t, node.initializer);
   const iterable = t.emitExpression(node.expression);
@@ -342,6 +338,9 @@ export function visitForOfStatement(
   // `for await` waits for each element before the body sees it.
   if (node.awaitModifier) {
     t.emitter.writeLine(`${varName} = await ${varName}`, pos.line, pos.col);
+  }
+  if (ts.isVariableDeclarationList(node.initializer)) {
+    emitGivenBoxes(t, [node.initializer.declarations[0]!.name]);
   }
   visitStatementBody(t, node.statement);
   t.emitter.dedent();
@@ -414,16 +413,15 @@ export function visitForStatement(
         ts.factory.createVariableStatement(undefined, node.initializer),
       );
     } else {
-      t.emitter.writeLine(
-        emitDiscarded(t, node.initializer),
-        pos.line,
-        pos.col,
-      );
+      discard(t, node.initializer);
+      t.emitter.flushPrelude();
     }
   }
-  const condition = node.condition ? t.emitExpression(node.condition) : 'true';
-  t.emitter.writeLine(`while ${condition}:`, pos.line, pos.col);
+  emitFirstRound(t, node);
+  if (node.condition) openLoop(t, node.condition, pos);
+  else t.emitter.writeLine('while true:', pos.line, pos.col);
   t.emitter.indent();
+  t.emitter.flushPrelude();
   visitStatementBody(t, node.statement);
   emitForStep(t, node);
   t.emitter.dedent();
@@ -434,24 +432,43 @@ export function visitForStatement(
  * whose body ends with the step, and each `continue` takes the step itself.
  */
 function emitForStep(t: TransformerDelegate, node: ts.ForStatement): void {
+  emitNextRound(t, node);
   if (!node.incrementor) return;
-  const pos = t.getLineAndCol(node.incrementor);
-  t.emitter.writeLine(emitDiscarded(t, node.incrementor), pos.line, pos.col);
+  discard(t, node.incrementor);
+  t.emitter.flushPrelude();
 }
 
 // ---- While Statement ----
+
+/**
+ * `while test:`. A test that needs statements runs them on every turn, so it
+ * goes into the loop: `while true:`, the statements, `if not test: break`. A
+ * `continue` gets there, too.
+ */
+function openLoop(
+  t: TransformerDelegate,
+  condition: ts.Expression,
+  pos: { line: number; col: number },
+): void {
+  const [test, first] = capture(t, () => emitTest(t, condition));
+  if (first.length === 0) {
+    t.emitter.writeLine(`while ${test.yes.text}:`, pos.line, pos.col);
+    return;
+  }
+  t.emitter.writeLine('while true:', pos.line, pos.col);
+  append(t, first);
+  const [, stop] = capture(t, () => precede(t, condition, 'break'));
+  precedeBlock(t, condition, `if ${test.no.text}:`, stop);
+}
 
 export function visitWhileStatement(
   t: TransformerDelegate,
   node: ts.WhileStatement,
 ): void {
   const pos = t.getLineAndCol(node);
-  t.emitter.writeLine(
-    `while ${t.emitExpression(node.expression)}:`,
-    pos.line,
-    pos.col,
-  );
+  openLoop(t, node.expression, pos);
   t.emitter.indent();
+  t.emitter.flushPrelude();
   visitStatementBody(t, node.statement);
   t.emitter.dedent();
 }

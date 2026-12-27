@@ -9,7 +9,8 @@ return this.scores.size();`,
     members: `
 scores: Dictionary<string, int> = {};
 take(d: Dictionary<string, int>): int { return d.size(); }`,
-    reported: 'converter',
+    js: false,
+    expect: 1,
   },
   tv_shape_member: {
     run: `

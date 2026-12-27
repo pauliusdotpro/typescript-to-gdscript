@@ -3,15 +3,6 @@ export class MatchShadowedField extends Node {
   static shared: int = 4;
   config = { limit: 5 };
 
-  parameter(limit: int, v: int): void {
-    switch (v) {
-      case this.limit:
-        print('field');
-      case limit:
-        print('parameter');
-    }
-  }
-
   loop_variable(v: int): void {
     for (let limit of [1, 2]) {
       gd.match(v, [{ match: this.limit, do: () => print(limit) }]);
@@ -19,27 +10,29 @@ export class MatchShadowedField extends Node {
   }
 
   // The root of a longer pattern is what the local takes over.
-  nested(v: int): void {
+  nested(v: string): void {
     let config = 1;
-    switch (v) {
-      case this.config.limit:
-        print(config);
-    }
+    gd.match(v, [{ match: this.config.limit, do: () => print(config) }]);
   }
 
   shadowed_static(shared: int, v: int): void {
+    gd.match(v, [{ match: MatchShadowedField.shared, do: () => print(shared) }]);
+  }
+
+  // A `case` can compare with the field in a guard.
+  in_a_switch(limit: int, v: int): void {
     switch (v) {
-      case MatchShadowedField.shared:
-        print(shared);
+      case this.limit:
+        print('field');
+        break;
+      case limit:
+        print('parameter');
     }
   }
 
   // Not in the scope of the case.
   fine(v: int): void {
     for (let limit of [1, 2]) print(limit);
-    switch (v) {
-      case this.limit:
-        print('field');
-    }
+    gd.match(v, [{ match: this.limit, do: () => print('field') }]);
   }
 }

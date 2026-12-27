@@ -2,36 +2,38 @@ import * as ts from '../../typescript/index.ts';
 import {
   isAssignmentTarget,
   isChainedAccess,
+  isLookedFor,
   isPlainObjectType,
 } from './access-rewrite.ts';
 import { emitOwnField } from './accessor-field.ts';
+import { isDictionaryType } from './dictionary-keys.ts';
+import { effectiveNode } from './effective-parent.ts';
+import { checkClassIndex } from './class-index.ts';
 import { emitImportedMember } from './module-imports.ts';
 import { checkNativeEnumAccess } from './native-enum-access.ts';
-import { resolveOwnClassRef } from './own-class-ref.ts';
+import { optionalMethodAccess } from './optional-method.ts';
 import { typeContainsUndefined } from './parameters.ts';
 import { receiver } from './precedence.ts';
 import { checkPromiseMethodAccess } from './promises.ts';
+import { ownClassPrefix } from './self-constant.ts';
 import type { TransformerDelegate } from './transformer-types.ts';
+import { storesRight } from './operator-tokens.ts';
 
 export function emitPropertyAccess(
   t: TransformerDelegate,
   node: ts.PropertyAccessExpression,
 ): string {
-  // Optional chaining (?.) -> not supported
-  if (node.questionDotToken) {
-    t.addDiagnostic(
-      node,
-      'error',
-      'Optional chaining (`?.`) is not supported in GDScript',
-    );
-  }
-
   checkPromiseMethodAccess(t, node);
+  checkClassIndex(t, node);
   // The property's own field inside its accessor is a bare name.
   const ownField = emitOwnField(t, node);
   if (ownField !== null) return ownField;
   const imported = emitImportedMember(t.ctx, t.moduleNames, node);
   if (imported !== null) return imported;
+  if (optionalMethodAccess(t, node) === 'by name') {
+    const object = receiver(t.emitGdExpr(node.expression));
+    return `${object}.get("${node.name.text}")`;
+  }
   const propType = t.ctx.checker.getTypeAtLocation(node);
   const objType = t.ctx.checker.getTypeAtLocation(node.expression);
   checkNativeEnumAccess(t, node, propType, objType);
@@ -39,18 +41,8 @@ export function emitPropertyAccess(
   // `ClassName.member` on the enclosing class, and `this.member`
   // inside a `static` member — which spelling is valid depends on the
   // class and the context, so the decision lives in one place.
-  const ownRef = resolveOwnClassRef(
-    node.expression,
-    node.name.text,
-    t.currentClassName,
-  );
-  if (ownRef.kind === 'unsupported') {
-    t.addDiagnostic(node, 'error', ownRef.reason);
-    return node.name.text;
-  }
-  if (ownRef.kind === 'prefix') {
-    return `${ownRef.text}${node.name.text}`;
-  }
+  const prefix = ownClassPrefix(t, node.expression, node.name.text);
+  if (prefix !== null) return `${prefix}${node.name.text}`;
   const obj = receiver(t.emitGdExpr(node.expression));
   const prop = node.name.text;
 
@@ -69,7 +61,9 @@ export function emitPropertyAccess(
   // - accessing a class field (always defined in GDScript)
   if (
     isPlainObjectType(objType, t.ctx.checker, t.ctx.registry) ||
-    typeContainsUndefined(propType)
+    isLookedFor(node, objType) ||
+    (!(node.flags & ts.NodeFlags.OptionalChain) &&
+      typeContainsUndefined(propType))
   ) {
     // Check if the property is a class field (declared via PropertyDeclaration in a class body).
     // PropertySignature (in interfaces/type literals) is NOT a class field.
@@ -82,5 +76,35 @@ export function emitPropertyAccess(
     }
   }
 
-  return `${obj}.${prop}`;
+  return makesKey(t, node, objType)
+    ? `${obj}["${t.escapeGdString(prop)}"]`
+    : `${obj}.${prop}`;
+}
+
+/**
+ * True for `d.b = 1` where the dictionary may not have the key yet. Written with
+ * a dot, GDScript adds a `StringName`, which `keys()` hands out and which sorts
+ * apart from the strings.
+ */
+function makesKey(
+  t: TransformerDelegate,
+  node: ts.PropertyAccessExpression,
+  objType: ts.Type,
+): boolean {
+  const target = effectiveNode(node);
+  const { parent } = target;
+  if (
+    !ts.isBinaryExpression(parent) ||
+    parent.left !== target ||
+    !storesRight(parent.operatorToken.kind) ||
+    !isDictionaryType(t, objType)
+  ) {
+    return false;
+  }
+  const type = t.ctx.checker.getNonNullableType(objType);
+  const parts = type.isUnionType() ? type.getTypes() : [type];
+  return parts.some((part) => {
+    const key = t.ctx.checker.getPropertyOfType(part, node.name.text);
+    return !key || !!(key.flags & ts.SymbolFlags.Optional);
+  });
 }

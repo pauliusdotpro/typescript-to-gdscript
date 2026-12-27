@@ -1,0 +1,10 @@
+[
+  { "message": "An array is always true in JavaScript", "severity": "error", "line": 12, "column": 9 },
+  { "message": "An array is always true in JavaScript", "severity": "error", "line": 13, "column": 12 },
+  { "message": "is always true in JavaScript, and false when it is zero in Godot", "severity": "error", "line": 14, "column": 17 },
+  { "message": "An object is always true in JavaScript", "severity": "error", "line": 15, "column": 16 },
+  { "message": "is always true in JavaScript, and false when it is zero in Godot", "severity": "error", "line": 16, "column": 25 },
+  { "message": "An object is always true in JavaScript", "severity": "error", "line": 17, "column": 14 },
+  { "message": "Whether this is true differs", "severity": "error", "line": 18, "column": 9 },
+  { "message": "An object is always true in JavaScript", "severity": "error", "line": 20, "column": 12 }
+]

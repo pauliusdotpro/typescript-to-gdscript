@@ -26,6 +26,8 @@ import {
   collectUnsafeAnyFieldFixes,
   collectUnsafeNonNullFixes,
 } from './helpers/unsafe-helpers.ts';
+import { collectTruthinessFixes } from './helpers/truthiness.ts';
+import { collectDivisionFixes } from './helpers/int-division.ts';
 import { collectNullableFixes } from './helpers/nullable.ts';
 import { collectImplicitNullReturnFixes } from './helpers/implicit-null-return.ts';
 
@@ -240,7 +242,8 @@ function runInSession(
   const primaryCollectors: NamedCollector[] = [
     {
       name: 'operator-fix',
-      collect: (program, filePaths) => collectOperatorFixes(program, filePaths),
+      collect: (program, filePaths) =>
+        collectOperatorFixes(program, filePaths, registry),
     },
     ...(registry
       ? [
@@ -311,6 +314,22 @@ function runInSession(
   console.log('[ts-helpers] Running primary helpers...');
   runFixLoop(primaryCollectors, 'primary');
 
+  // Once the types say where a `null` can be. Only signatures count in addons.
+  // `if (list) return` leaves no type for the `list` below it, so this takes
+  // several passes.
+  if (registry && !addonMode) {
+    runFixLoop(
+      [
+        {
+          name: 'truthiness',
+          collect: (program, filePaths) =>
+            collectTruthinessFixes(program, filePaths, registry),
+        },
+      ],
+      'truthiness',
+    );
+  }
+
   // Phase 2 (unsafe mode only): type any remaining untyped fields/params as `any`,
   // then suppress "possibly null" errors with `!` assertions.
   if (unsafeUseAny) {
@@ -356,6 +375,19 @@ function runInSession(
     'inferred types',
     1,
   );
+  // After the types: they tell which divisions drop the fraction.
+  if (!addonMode) {
+    runFixLoop(
+      [
+        {
+          name: 'int-division',
+          collect: (program, filePaths) =>
+            collectDivisionFixes(program, filePaths, registry),
+        },
+      ],
+      'int division',
+    );
+  }
   for (const file of files) {
     const source = readFileSync(file, 'utf-8');
     if (!source.includes(INFERRED_TYPE_MARKER)) continue;

@@ -9,16 +9,16 @@ This page sets up two things. A language server shows converter and Godot errors
 
 Your editor's TypeScript support already shows TypeScript's own errors. `tstogd lsp` adds two more kinds. It checks the file you are editing, even before you save:
 
-- **Converter errors**: code GDScript can't express. For example, `??` doesn't exist in GDScript:
+- **Converter errors**: code GDScript can't express. For example, GDScript has no destructuring:
 
   ```ts nocheck
-  let text = this.label_text ?? 'Ready';
-  // Nullish coalescing (`??`) is not supported in GDScript
+  let [first, second] = this.names;
+  // Destructuring is not supported in GDScript
   ```
 
 - **Godot errors**: Godot checks the generated script in the background, and its errors show up a moment later on the matching `.ts` line. They start once you have run `tstogd convert` or `tstogd watch` in the project: checking a script runs some of its code, and that shouldn't happen just because you opened a file.
 
-To check that it works, write `??` in a method, as in the example above.
+To check that it works, write a destructuring in a method, as in the example above.
 
 ### VS Code
 

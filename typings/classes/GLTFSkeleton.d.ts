@@ -8,7 +8,7 @@ declare class GLTFSkeleton extends Resource {
   get roots(): PackedInt32Array;
   set roots(value: PackedInt32Array | Array<int>);
   /** An internal property, not documented by Godot. */
-  unique_names: Array<unknown>;
+  unique_names: Array<string>;
   /** An internal property, not documented by Godot. */
   godot_bone_node: Dictionary;
   set_joints(value: PackedInt32Array | Array<unknown>): void;

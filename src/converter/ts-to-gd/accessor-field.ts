@@ -21,7 +21,7 @@ import * as ts from '../../typescript/index.ts';
 import { resolvedDeclarations } from '../common/gd-names.ts';
 import { isAssignmentTarget } from './access-rewrite.ts';
 import { effectiveParent } from './effective-parent.ts';
-import { getEnclosingClass } from './own-class-ref.ts';
+import { isStaticMember, getEnclosingClass } from './own-class-ref.ts';
 import { isGdEvalCall } from './gd-helpers.ts';
 import { renamedLocal } from './local-names.ts';
 import type { TransformerDelegate } from './transformer-types.ts';
@@ -106,7 +106,7 @@ function memberFunction(
 }
 
 /** The property `fn` is the inline `get` or `set` body of. */
-function inlineGetsetProperty(
+export function inlineGetsetProperty(
   t: TransformerDelegate,
   fn: ts.Node,
 ): ts.PropertyDeclaration | undefined {
@@ -323,6 +323,25 @@ export function emitOwnField(
     );
   }
   return name;
+}
+
+/** A property with a setter only, which stores nothing under its own name. */
+export function isWithoutValue(
+  t: TransformerDelegate,
+  setter: ts.SetAccessorDeclaration,
+): boolean {
+  const name = setter.name.getText();
+  const cls = setter.parent;
+  if (!ts.isClassLikeDeclaration(cls)) return false;
+  // The inspector shows what the getter of an exported one gives.
+  if (ts.getDecorators(setter)) return false;
+  const hasGetter = cls.members.some(
+    (m) =>
+      ts.isGetAccessorDeclaration(m) &&
+      m.name.getText() === name &&
+      isStaticMember(m) === isStaticMember(setter),
+  );
+  return !hasGetter && !mentionsField(t, setter.body, name);
 }
 
 // ---- Locals that share the property's name ----

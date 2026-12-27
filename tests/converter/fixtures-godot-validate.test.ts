@@ -65,10 +65,6 @@ const SKIP = new Map<string, string>([
  * rule 10) — so the test asserts Godot does report it, and nothing else.
  */
 const EXPECTED_ERRORS = new Map<string, string[]>([
-  [
-    'super-engine-base',
-    ['Cannot call the parent class\' virtual function "_init()"'],
-  ],
   // `declare` promises a name GDScript provides; this project has none.
   [
     'ambient-declarations',

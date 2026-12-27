@@ -51,7 +51,7 @@ export class ImplicitNull extends Node {
 
   // Lambdas are functions too.
   make_lambda() {
-    return (x: int): number | null => {
+    return (x: int): int | null => {
       if (x > 0) {
         return x;
       }

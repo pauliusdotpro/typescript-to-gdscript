@@ -1,10 +1,15 @@
 import * as ts from '../../typescript/index.ts';
+import { isNumberType } from '../common/number-type.ts';
 import { isAmbient } from '../common/gd-names.ts';
 import { isPlainObjectType } from './access-rewrite.ts';
 import { isArrayLikeType } from './diagnostics.ts';
 import { withoutOuterWrappers } from './operator-tokens.ts';
 import { atom, type GdExpr } from './precedence.ts';
+import { containerType, dictionaryKeyKind, provenKind } from './proven-kind.ts';
+import { isIntLiteral } from './literals.ts';
+import { emitText, TO_STRING_ERROR } from './text.ts';
 import type { TransformerDelegate } from './transformer-types.ts';
+import type { TypeSource } from './value-kind.ts';
 
 /**
  * Number keys.
@@ -15,20 +20,16 @@ import type { TransformerDelegate } from './transformer-types.ts';
  * TYPE decides: a number key where it says `number` (`Dictionary<int, V>`,
  * `Record<number, V>`, `{ 1: V }`), a string where it says `string`. A key
  * written as a literal is spelled that way; a key only known at runtime can't
- * be, and is reported when its type is the other one. A dictionary typed for
- * any key takes keys as written, as in GDScript.
+ * be: a number becomes text on the way into a dictionary with string keys, and
+ * a whole float an int where the keys are numbers, as a literal is one. A
+ * string that is to be a number is reported. A dictionary typed for any key
+ * takes keys as written, as in GDScript.
  */
 type KeyKind = 'number' | 'string' | 'any';
 
-const KEY_ERROR = {
-  number:
-    'A string key in a dictionary with number keys. TypeScript treats `1` and ' +
-    "`'1'` as the same key, GDScript doesn't. Convert it: `int(key)`.",
-  string:
-    'A number key in a dictionary with string keys. TypeScript turns it into ' +
-    "a string, GDScript keeps `1` and `'1'` apart. Convert it: `str(key)`, or " +
-    'type the dictionary with number keys: `Dictionary<int, V>`.',
-};
+const STRING_KEY_ERROR =
+  'A string key in a dictionary with number keys. TypeScript treats `1` and ' +
+  "`'1'` as the same key, GDScript doesn't. Convert it: `int(key)`.";
 
 /** The members of a type, `null` and `undefined` aside. */
 function members(type: ts.Type): ts.Type[] {
@@ -39,10 +40,7 @@ function members(type: ts.Type): ts.Type[] {
 }
 
 /** True for a type whose values are Dictionaries in GDScript. */
-export function isDictionaryType(
-  t: TransformerDelegate,
-  type: ts.Type,
-): boolean {
+export function isDictionaryType(t: TypeSource, type: ts.Type): boolean {
   const parts = members(type);
   return (
     parts.length > 0 &&
@@ -58,7 +56,7 @@ function kindOfType(type: ts.Type | undefined): KeyKind {
   if (!type) return 'any';
   const parts = members(type);
   if (parts.length === 0) return 'any';
-  if (parts.every((p) => p.flags & ts.TypeFlags.NumberLike)) return 'number';
+  if (parts.every(isNumberType)) return 'number';
   if (parts.every((p) => p.flags & ts.TypeFlags.StringLike)) return 'string';
   return 'any';
 }
@@ -128,43 +126,102 @@ export function emitDictionaryKey(
   t: TransformerDelegate,
   key: ts.Expression,
   type: ts.Type | undefined,
+  owner?: ts.Expression,
 ): GdExpr {
   const inner = withoutOuterWrappers(key);
   const name = numberKeyName(inner);
   if (name !== null) {
     const kind = type ? keyKind(t, type, name) : 'any';
     if (kind === 'string') return atom(`"${name}"`);
-    if (kind === 'number' && ts.isStringLiteralLikeNode(inner))
-      return atom(name);
+    if (kind === 'number' && !isIntText(t, inner)) return atom(name);
   } else if (type && !ts.isStringLiteralLikeNode(inner)) {
-    checkRuntimeKey(t, key, type);
+    return emitRuntimeKey(t, key, type, owner);
   }
   return t.emitGdExpr(key);
 }
 
-function checkRuntimeKey(
+/** False for `'1'`, and for `1.0` and `1e2`: the keys `1` and `100`. */
+function isIntText(t: TransformerDelegate, key: ts.Expression): boolean {
+  if (ts.isStringLiteralLikeNode(key)) return false;
+  if (!Number.isSafeInteger(Number(numberKeyName(key)))) return true;
+  return isIntLiteral(t.emitExpression(key).replace(/^-|_/g, ''));
+}
+
+function emitRuntimeKey(
   t: TransformerDelegate,
   key: ts.Expression,
   type: ts.Type,
-): void {
+  owner: ts.Expression | undefined,
+): GdExpr {
   const keyType = t.ctx.checker.getTypeAtLocation(key);
   const given = kindOfType(keyType);
-  if (given === 'any') return;
+  const isAny = !!(keyType.flags & ts.TypeFlags.Any);
+  if (given === 'number' || isAny) {
+    const wanted = wantedKind(t, keyType, type);
+    if (wanted === 'string') return atom(emitText(t, key));
+    if (
+      wanted === 'number' &&
+      !isAny &&
+      provenKind(t, key) !== 'int' &&
+      !(owner && dictionaryKeyKind(containerType(t, owner)))
+    ) {
+      return atom(`${keyFunction(t, key)}(${t.emitExpression(key)})`);
+    }
+  }
+  if (given === 'string') checkStringKey(t, key, keyType, type);
+  return t.emitGdExpr(key);
+}
+
+/** The kind of the keys that a key of this type can name. */
+function wantedKind(
+  t: TransformerDelegate,
+  keyType: ts.Type,
+  type: ts.Type,
+): KeyKind {
+  const kinds = new Set(
+    members(keyType).map((part) =>
+      keyKind(
+        t,
+        type,
+        part.isNumberLiteralType() ? String(part.value) : undefined,
+      ),
+    ),
+  );
+  return kinds.size === 1 ? [...kinds][0]! : 'any';
+}
+
+/** `2` for `2.0`: a Dictionary tells them apart, and holds the int. */
+export function keyFunction(t: TransformerDelegate, node: ts.Node): string {
+  return t.generated.use(t, node, 'key', '_key', (name) => [
+    '# The key of a whole number is an int, also when a float comes to it.',
+    `static func ${name}(number):`,
+    '\treturn int(number) if number is float and number == int(number) else number',
+  ]);
+}
+
+function checkStringKey(
+  t: TransformerDelegate,
+  key: ts.Expression,
+  keyType: ts.Type,
+  type: ts.Type,
+): void {
   const literals = members(keyType).map((part) =>
-    part.isStringLiteralType() || part.isNumberLiteralType()
-      ? String(part.value)
-      : undefined,
+    part.isStringLiteralType() ? part.value : undefined,
   );
   for (const name of literals) {
     // A name that is no number's is a string key on both sides.
-    if (given === 'string' && name !== undefined && !isNumberKeyName(name)) {
-      continue;
-    }
-    const wanted = keyKind(t, type, name);
-    if (wanted === 'any' || wanted === given) continue;
-    t.addDiagnostic(key, 'type-error', KEY_ERROR[wanted]);
+    if (name !== undefined && !isNumberKeyName(name)) continue;
+    if (keyKind(t, type, name) !== 'number') continue;
+    t.addDiagnostic(key, 'type-error', STRING_KEY_ERROR);
     return;
   }
+}
+
+function isFunctionOf(name: ts.PropertyName): boolean {
+  const { parent } = name;
+  if (!ts.isPropertyAssignment(parent)) return false;
+  const value = withoutOuterWrappers(parent.initializer);
+  return ts.isArrowFunction(value) || ts.isFunctionExpression(value);
 }
 
 /** The key of a `key: value` in an object literal or a dictionary pattern. */
@@ -181,10 +238,13 @@ export function emitPropertyKey(
   if (ts.isComputedPropertyName(name)) {
     return emitDictionaryKey(t, name.expression, type).text;
   }
+  if (name.text === 'toString' && isFunctionOf(name)) {
+    t.addDiagnostic(name, 'error', TO_STRING_ERROR);
+  }
   if (ts.isNumericLiteral(name) || ts.isStringLiteralLikeNode(name)) {
     return emitDictionaryKey(t, name, type).text;
   }
-  return `"${t.escapeGdString(name.getText())}"`;
+  return `"${t.escapeGdString((name as ts.Identifier).text)}"`;
 }
 
 /**
@@ -224,23 +284,24 @@ export function checkDictionaryValue(
   if (!isValueKind(node)) return;
   const { checker } = t.ctx;
   const type = checker.getTypeAtLocation(node);
-  const engineValue = engineValueName(t, type);
-  if (engineValue === null && !isDictionaryType(t, type)) return;
+  if (!(type.flags & ts.TypeFlags.StructuredType)) return;
   const target = checker.getContextualType(node);
-  if (!target || !isDictionaryType(t, target)) return;
-
-  if (engineValue !== null) {
-    if (!hasOwnProperties(target)) return;
+  if (!target || target === type) return;
+  const inside = engineValueIn(t, type, target, 0);
+  if (inside) {
+    const { name, path } = inside;
     t.addDiagnostic(
       node,
       'type-error',
-      `\`${engineValue}\` is not a dictionary. TypeScript accepts it because ` +
-        'it has the same members, but an object type is a `Dictionary` in ' +
-        'GDScript, and reading one from this value fails at runtime. Pass ' +
-        `\`{ … }\`, or type the place as \`${engineValue}\`.`,
+      (path ? `\`${path}\` of this value has the type ` : '') +
+        `\`${name}\`${path ? ', which' : ''} is not a dictionary. TypeScript ` +
+        'accepts it because it has the same members, but an object type is a ' +
+        '`Dictionary` in GDScript, and reading one from this value fails at ' +
+        `runtime. Pass \`{ … }\`, or type the place as \`${name}\`.`,
     );
     return;
   }
+  if (!isDictionaryType(t, type) || !isDictionaryType(t, target)) return;
   const given = overallKind(t, type);
   const wanted = overallKind(t, target);
   if (given !== 'any' && wanted !== 'any' && given !== wanted) {
@@ -280,6 +341,83 @@ function engineValueName(t: TransformerDelegate, type: ts.Type): string | null {
     }
   }
   return null;
+}
+
+/**
+ * The engine value in `type` that `target` reads as an object of the user's: the
+ * value itself, an element of an array, or a member, however deep.
+ */
+function engineValueIn(
+  t: TransformerDelegate,
+  type: ts.Type,
+  target: ts.Type,
+  depth: number,
+): { name: string; path: string } | null {
+  if (type === target || depth > 3) return null;
+  const { checker } = t.ctx;
+  const own = checker.getNonNullableType(type);
+  const wanted = checker.getNonNullableType(target);
+  if (own.isUnionType() || wanted.isUnionType()) {
+    return depth === 0 ? topLevelEngineValue(t, type, target) : null;
+  }
+  if (isArrayLikeType(wanted, checker)) {
+    if (!isArrayLikeType(own, checker)) return null;
+    const [element, place] = [own, wanted].map(
+      (list) =>
+        checker.getIndexInfoOfType(list, ts.IndexKind.Number)?.valueType,
+    );
+    const inside =
+      element && place && engineValueIn(t, element, place, depth + 1);
+    return inside ? { ...inside, path: `[0]${dotted(inside.path)}` } : null;
+  }
+  const found = topLevelEngineValue(t, own, wanted);
+  if (found) return found;
+  if (!isDictionaryType(t, own) || !hasOwnProperties(wanted)) return null;
+  for (const member of checker.getPropertiesOfType(wanted)) {
+    const given = checker.getPropertyOfType(own, member.name);
+    if (!given || given === member) continue;
+    const inside = engineValueIn(
+      t,
+      checker.getTypeOfSymbol(given),
+      checker.getTypeOfSymbol(member),
+      depth + 1,
+    );
+    if (inside) {
+      return { ...inside, path: `${member.name}${dotted(inside.path)}` };
+    }
+  }
+  return null;
+}
+
+const dotted = (path: string): string =>
+  path === '' || path.startsWith('[') ? path : `.${path}`;
+
+function topLevelEngineValue(
+  t: TransformerDelegate,
+  type: ts.Type,
+  target: ts.Type,
+): { name: string; path: string } | null {
+  if (!isDictionaryType(t, target)) return null;
+  const name = engineValueName(t, type);
+  if (name === null) return null;
+  return hasOwnProperties(target) || picksFrom(t, target, name)
+    ? { name, path: '' }
+    : null;
+}
+
+/** `Pick<Vector2, 'x'>`: an object type with the members of the engine's. */
+function picksFrom(
+  t: TransformerDelegate,
+  target: ts.Type,
+  engineType: string,
+): boolean {
+  const own = t.ctx.registry?.getClass(engineType)?.properties ?? [];
+  return members(target).some(
+    (part) =>
+      part.isObjectType() &&
+      !!(part.objectFlags & ts.ObjectFlags.Mapped) &&
+      part.getProperties().some((p) => own.includes(p.name)),
+  );
 }
 
 /** A shape the user wrote, with members to read. */

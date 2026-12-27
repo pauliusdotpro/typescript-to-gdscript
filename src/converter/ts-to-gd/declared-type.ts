@@ -9,6 +9,7 @@
  */
 
 import * as ts from '../../typescript/index.ts';
+import { isNumberType } from '../common/number-type.ts';
 import {
   engineTypeName,
   isAmbient,
@@ -312,7 +313,7 @@ export function matchParameters(
   const value = t.ctx.checker.getTypeFromTypeNode(resolveWritten(t, type).node);
   return symbol &&
     ts.getDeclarations(symbol).some(ts.isTypeParameterDeclaration) &&
-    !(value.flags & ts.TypeFlags.NumberLike)
+    !isNumberType(value)
     ? new Map([[symbol, type]])
     : NO_ARGUMENTS;
 }
@@ -398,4 +399,28 @@ export function callArguments(
     ...own,
     ...bind(t, owner.typeParameters, node.typeArguments, args),
   ]);
+}
+
+/**
+ * What the types written in a callback say about type parameters:
+ * `reduce((all: int[], x) => …, [])` starts with an `int[]`.
+ */
+export function callbackArguments(
+  t: TransformerDelegate,
+  call: ts.CallExpression | ts.NewExpression,
+  declaration: ts.SignatureDeclaration,
+): TypeArguments {
+  const found = parametersOf(declaration).flatMap(({ type: wanted }, i) => {
+    const arg = call.arguments?.[i];
+    if (!arg || !wanted || !ts.isFunctionTypeNode(wanted)) return [];
+    if (!ts.isArrowFunction(arg) && !ts.isFunctionExpression(arg)) return [];
+    const own = parametersOf(arg);
+    return parametersOf(wanted).flatMap((p, j) => {
+      const type = own[j]?.type;
+      return p.type && type
+        ? [...matchParameters(t, p.type, written(type))]
+        : [];
+    });
+  });
+  return new Map(found);
 }

@@ -15,6 +15,8 @@ ignorePatterns = [
   "/tests/typings/scene-typings/",
   "/tests/typings/type-checks/",
   "/site/src/playground/examples/",
+  # Scratch code of the experiments, kept as it was.
+  "/docs/research/prototypes/",
 ]
 maxWarnings = 0
 
@@ -39,15 +41,17 @@ ignorePatterns = [
   # those were never formatted.
   "typings/",
   # Generated: `bun run generate:ast-types`, `scripts/trim-extension-api.mjs`,
-  # `bun run changelog`.
+  # `bun run changelog`, `bun run support`.
   "/src/parser/gdscript/types.ts",
   "/src/parser/godot-resource/types.ts",
   "/typings-overrides/extension-api.json",
   "/CHANGELOG.md",
+  "/site/src/content/docs/reference/typescript-support.md",
   # Fixtures are exact-match expected outputs — never reformat.
   "**/fixtures/**",
   # Hand-formatted demo scripts.
   "/site/src/playground/examples/",
+  "/docs/research/prototypes/",
   "/.idea/",
   "/.claude/",
 ]

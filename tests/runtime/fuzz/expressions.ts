@@ -102,8 +102,13 @@ export class Expressions {
       return this.atom(`this.pass_${typeName(type)}(${text})`, value);
     }
     switch (type.kind) {
-      case 'int':
-        return this.int(depth);
+      case 'int': {
+        const whole = this.int(depth);
+        if (!this.chance(0.15)) return whole;
+        // Straight into an `int`, a division needs no `int(...)`.
+        const by = this.atom('3', 3n);
+        return this.binary('/', Level.Multiply, whole, by, whole.value / 3n);
+      }
       case 'bool':
         return this.bool(depth);
       case 'string':
@@ -134,7 +139,24 @@ export class Expressions {
     if (this.chance(0.05)) {
       return this.atom(`(${place.text} as ${written(type)})`, value);
     }
+    // One that may be null, or is said to be there.
+    if (/[!\]]$/.test(place.text) && this.chance(0.3) && this.isFlat(type)) {
+      const other = this.fallback(type);
+      return this.atom(`(${place.text.replace(/!$/, '')} ?? ${other})`, value);
+    }
     return this.atom(place.text, value);
+  }
+
+  private isFlat(type: Type): boolean {
+    return !['shape', 'dictionary', 'bool'].includes(type.kind);
+  }
+
+  /** Never the value, as the place has one. */
+  private fallback(type: Type): string {
+    if (type.kind === 'array') return '[]';
+    if (type.kind === 'vector') return 'Vector2.ZERO';
+    if (type.kind === 'string') return "''";
+    return this.pick(type.kind === 'int' ? ['0', '7'] : ['0.0', '.5']);
   }
 
   /** A place of this type, or one inside of another place. */
@@ -223,8 +245,16 @@ export class Expressions {
       () => this.binary('+', Level.Add, a, b, wrap(a.value + b.value)),
       () => this.binary('-', Level.Add, a, b, wrap(a.value - b.value)),
       () => this.binary('*', Level.Multiply, a, b, wrap(a.value * b.value)),
-      () =>
-        this.binary('/', Level.Multiply, a, this.atom('2', 2n), a.value / 2n),
+      () => {
+        const half = this.binary(
+          '/',
+          Level.Multiply,
+          a,
+          this.atom('2', 2n),
+          a.value / 2n,
+        );
+        return this.atom(`int(${half.text})`, half.value);
+      },
       () =>
         this.binary('%', Level.Multiply, a, this.atom('5', 5n), a.value % 5n),
       () => this.binary('|', Level.BitOr, a, b, a.value | b.value),
@@ -237,7 +267,8 @@ export class Expressions {
           this.atom('2', 2n),
           low.value << 2n,
         ),
-      () => this.unary('-', a, wrap(-a.value)),
+      // There is no `-0` in the model.
+      () => (a.value === 0n ? a : this.unary('-', a, wrap(-a.value))),
       () => this.unary('~', a, ~a.value),
       () => this.unary('+', a, a.value),
       () => {
@@ -282,6 +313,14 @@ export class Expressions {
       () => this.binary('-', Level.Add, b, a, other - a.value),
       () =>
         this.binary('/', Level.Multiply, a, this.atom('2', 2n), a.value / 2),
+      () => {
+        // Two ints: TypeScript keeps the fraction.
+        const n = this.int(depth - 1);
+        const by = this.atom('4', 4n);
+        return this.binary('/', Level.Multiply, n, by, Number(n.value) / 4);
+      },
+      () =>
+        this.binary('%', Level.Multiply, a, this.atom('3', 3n), a.value % 3),
       () => this.unary('-', a, -a.value),
       () => call('half', (n) => n / 2),
       () => call('half_of', (n) => n / 2),
@@ -339,6 +378,10 @@ export class Expressions {
       literal,
       () => this.binary('+', Level.Add, a, literal(), ''),
       () => this.atom(`str(${n.text})`, String(n.value)),
+      () => {
+        const x = this.number(depth - 1);
+        return this.atom(`\`\${${x.text}}\``, String(x.value + 0));
+      },
       () =>
         this.atom(`\`\${${a.text}} #\${${n.text}}\``, `${a.value} #${n.value}`),
       () =>

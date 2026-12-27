@@ -15,7 +15,7 @@ export declare class InferredReturns extends Node {
     bool_literal(): boolean;
     null_literal(): null;
     constructed_value(): Vector2;
-    typed_member(): number;
+    typed_member(): int;
     untyped_member(): number;
     reference_member(): Node | null;
     self_reference(): this;
@@ -25,8 +25,8 @@ export declare class InferredReturns extends Node {
     dictionary_literal(): {
         a: number;
     };
-    global_function(): number;
-    inherited_method(): number;
+    global_function(): int;
+    inherited_method(): int;
     unknown_node(): Node | null;
     chained_inference(): number;
     lambda(): (x: any) => number;

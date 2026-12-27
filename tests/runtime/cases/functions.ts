@@ -11,16 +11,12 @@ return f(4);`,
 let n: int = 0; let f = () => { n += 1; };
 f(); f();
 return n;`,
-    expect: 0,
-    doc: 'caveats: lambdas copy locals',
   },
   cl_mutate_after: {
     run: `
 let n: int = 1; let f = () => n;
 n = 2;
 return f();`,
-    expect: 1,
-    doc: 'caveats: lambdas copy locals',
   },
   cl_field_state: {
     run: `
@@ -56,7 +52,6 @@ return f()();`,
     run: `
 let fact: (n: int) => int = (n) => n <= 1 ? 1 : n * fact(n - 1);
 return fact(5);`,
-    reported: 'godot',
   },
   cl_iife: { run: 'return [(() => 5)(), ((x: int) => { return x + 1; })(1)];' },
   cl_field_fn: {
@@ -120,7 +115,6 @@ let g = () => (this.n += 1);
 g();
 return this.n;`,
     members: '  n: int = 0;',
-    reported: 'converter',
   },
   cl_param_reassign: {
     run: `

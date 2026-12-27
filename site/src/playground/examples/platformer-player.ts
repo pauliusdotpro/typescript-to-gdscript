@@ -133,10 +133,13 @@ export class PlatformerPlayer extends CharacterBody2D {
     switch (this.state) {
       case PlatformerPlayer.State.IDLE:
         this.sprite.play('idle');
+        break;
       case PlatformerPlayer.State.RUN:
         this.sprite.play('run');
+        break;
       case PlatformerPlayer.State.JUMP:
         this.sprite.play('jump');
+        break;
       case PlatformerPlayer.State.FALL:
         this.sprite.play('fall');
     }

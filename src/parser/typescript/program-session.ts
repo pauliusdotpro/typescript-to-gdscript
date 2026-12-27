@@ -96,6 +96,10 @@ export class ProgramSession {
   ): T {
     const { snapshot, latest } = this;
     if (!snapshot || !latest) throw new Error('No program was created yet');
+    // The new version shares the files that this one has handed out. Others it
+    // would fetch itself, every time, and nobody could keep what was found out
+    // about them.
+    ts.getCodeFiles(latest);
     const { compilerOptions } = this;
     const rootFiles = [...new Set([...this.rootFiles, ...roots])];
     const changed = snapshot.update({

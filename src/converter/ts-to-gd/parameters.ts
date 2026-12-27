@@ -4,7 +4,11 @@ import { isOrNullCall } from './gd-cast.ts';
 import { isGdVariantType } from './diagnostics.ts';
 import type { TransformerDelegate } from './transformer-types.ts';
 import { localName } from './accessor-field.ts';
-import { inferredFloat } from './float-slot.ts';
+import { noteDefault } from './default-lambdas.ts';
+import { emitClosed } from './prelude.ts';
+import { inferredFloat } from './number-variable.ts';
+import { overrideType } from './string-names.ts';
+import { isOptionalAbove, overrideHint } from './override-signature.ts';
 import { provenDictionaryType } from './typed-dictionary.ts';
 
 export const DESTRUCTURING_ERROR = 'Destructuring is not supported in GDScript';
@@ -82,7 +86,9 @@ export function emitParameters(
   t: TransformerDelegate,
   params: ts.NodeArray<ts.ParameterDeclaration>,
 ): string {
+  // `this` has a type in the list, but is no parameter.
   return params
+    .filter((p) => p.name.getText() !== 'this')
     .map((p, index) => {
       if (!ts.isIdentifier(p.name)) {
         t.addDiagnostic(p.name, 'error', DESTRUCTURING_ERROR);
@@ -116,29 +122,29 @@ export function emitParameters(
       // An omitted argument defaults to null, just like an unset optional field.
       const needsNullDefault =
         (p.questionToken && !p.initializer) ||
-        p.initializer?.kind === ts.SyntaxKind.NullKeyword;
+        p.initializer?.kind === ts.SyntaxKind.NullKeyword ||
+        isOptionalAbove(t, p);
       const resolveType = needsNullDefault
         ? nullableGdType
         : tsTypeNodeToGdType;
-      const gdType =
-        provenDictionaryType(
-          t,
-          p,
-          resolveType(
-            p.type,
-            t.ctx.checker,
-            t.currentClassName,
-            t.ctx.registry,
-          ),
-        ) ?? inferredFloat(t, p);
+      const written = provenDictionaryType(
+        t,
+        p,
+        resolveType(p.type, t.ctx.checker, t.currentClassName, t.ctx.registry),
+      );
+      const gdType = overrideHint(
+        t,
+        p,
+        overrideType(t, p.parent, p, written) ?? inferredFloat(t, p),
+      );
 
       if (needsNullDefault) {
         return `${name}${gdType ? `: ${gdType}` : ''} = null`;
       }
 
-      const defaultValue = p.initializer
-        ? ` = ${t.emitExpression(p.initializer)}`
-        : '';
+      const value = p.initializer && emitClosed(t, p.initializer);
+      if (value) noteDefault(t, p, value);
+      const defaultValue = value ? ` = ${value}` : '';
       // Omit type annotation for variant/constructor types with non-null defaults
       // (GDScript infers type from the constructor call, e.g. Vector2.DOWN -> Vector2)
       const omitType =

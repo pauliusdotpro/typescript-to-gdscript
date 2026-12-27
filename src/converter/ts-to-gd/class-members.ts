@@ -1,21 +1,32 @@
 /**
  * Class member visitors for TS→GD conversion.
  * Handles signals, enums, properties, accessor pairs, gd.getset(),
- * inner classes, constructors, and methods.
+ * inner classes and methods. Constructors are in `constructor.ts`.
  */
 import * as ts from '../../typescript/index.ts';
 import { nullableGdType, tsTypeNodeToGdType } from '../common/index.ts';
 import { isRenamedAwayClassName } from '../common/gd-names.ts';
+import { TO_STRING_ERROR } from './text.ts';
+import { emitClosed } from './prelude.ts';
+import { overrideType } from './string-names.ts';
 import type { TransformerDelegate } from './transformer-types.ts';
 import { visitGdGetsetProperty } from './gd-getset.ts';
 import { GENERATOR_ERROR } from './lambda.ts';
-import { isAccessorMember, setterParameterName } from './accessor-field.ts';
+import {
+  isAccessorMember,
+  isWithoutValue,
+  setterParameterName,
+} from './accessor-field.ts';
+import { isSetInConstructor } from './constructor.ts';
 import { emitAnnotations, needsVariantForExport } from './annotations.ts';
 import { emitDeclarationComments } from './member-comments.ts';
+import { unsetFunction } from './emitted-type.ts';
 import { emitFunctionEnd, writtenReturn } from './function-end.ts';
-import { inferredFloat } from './float-slot.ts';
+import { inferredFloat } from './number-variable.ts';
 import { reportScriptMemberName } from './script-member-name.ts';
 import { provenDictionaryType } from './typed-dictionary.ts';
+import { emitOptionalMethod, isOptionalMethod } from './optional-method.ts';
+import { missingParameters } from './override-signature.ts';
 import { getEnclosingClass, isStaticMember } from './own-class-ref.ts';
 
 // ── Signals ──────────────────────────────────────────────────
@@ -134,6 +145,9 @@ export function visitPropertyDeclaration(
   }
 
   reportPropertyOverride(name, node, t);
+  if (name === 'toString' && !isStaticMember(node)) {
+    t.addDiagnostic(node.name, 'error', TO_STRING_ERROR);
+  }
   if (isStaticMember(node) && ts.isIdentifier(node.name)) {
     reportScriptMemberName(t, node.name);
   }
@@ -166,9 +180,26 @@ export function visitPropertyDeclaration(
   if (ts.isOptionalProperty(node) && gdType && gdType !== 'Variant') {
     gdType = nullableGdType(...typeArgs);
   }
-  gdType = provenDictionaryType(t, node, gdType) ?? inferredFloat(t, node);
+  gdType =
+    provenDictionaryType(t, node, unsetFunction(node, gdType)) ??
+    inferredFloat(t, node);
 
   const staticPrefix = isStaticMember(node) ? 'static ' : '';
+  if (
+    staticPrefix &&
+    !node.initializer &&
+    gdType &&
+    !ts.isDefiniteProperty(node) &&
+    nullableGdType(...typeArgs) === null
+  ) {
+    t.addDiagnostic(
+      node.name,
+      'warning',
+      `\`${name}\` has no first value: it is \`undefined\` in TypeScript, ` +
+        'which only checks the fields of an instance, and an empty ' +
+        `\`${gdType}\` in Godot. Write the value you want.`,
+    );
+  }
   let decl = `${staticPrefix}var ${name}`;
   if (gdType) decl += `: ${gdType}`;
   else if (needsVariantForExport(annotations, node.initializer)) {
@@ -177,10 +208,11 @@ export function visitPropertyDeclaration(
 
   if (
     node.initializer &&
+    !isSetInConstructor(t, node, gdType) &&
     !t.isGdHelperCall(node.initializer, 'signal') &&
     !t.isGdHelperCall(node.initializer, 'enum')
   ) {
-    decl += ` = ${t.emitExpression(node.initializer)}`;
+    decl += ` = ${emitClosed(t, node.initializer)}`;
   }
 
   t.emitter.writeLine(decl, pos.line, pos.col);
@@ -204,8 +236,13 @@ export function visitAccessorPair(
     reportScriptMemberName(t, first.name);
   }
 
+  // Without a getter it reads as `undefined`. A setter that keeps the value in
+  // the property's own field means Godot's way, where reading gives the field.
+  const isWriteOnly = !!setNode && isWithoutValue(t, setNode);
   let gdType: string | null = null;
-  if (getNode?.type) {
+  if (isWriteOnly) {
+    // Only an untyped one can be `null`.
+  } else if (getNode?.type) {
     gdType = tsTypeNodeToGdType(
       getNode.type,
       t.ctx.checker,
@@ -257,7 +294,11 @@ export function visitAccessorPair(
   } else {
     t.emitter.writeLine('get:', pos.line, pos.col);
     t.emitter.indent();
-    t.emitter.writeLine(`return ${name}`, pos.line, pos.col);
+    t.emitter.writeLine(
+      `return ${isWriteOnly ? 'null' : name}`,
+      pos.line,
+      pos.col,
+    );
     t.emitter.dedent();
   }
 
@@ -327,56 +368,6 @@ function reportPropertyOverride(
   );
 }
 
-// ── Constructor → _init ──────────────────────────────────────
-
-/**
- * Reject a TypeScript parameter property (`constructor(public x: int)`).
- *
- * GDScript has no such construct, and the dialect does not desugar TS
- * syntax GDScript lacks — destructuring is rejected the same way, even
- * though it too spells out mechanically. Converting it silently would
- * also be wrong: the parameter used to go out as a plain `_init`
- * argument, with no field and no assignment, and every later
- * `self.<name>` then failed in Godot far from the cause.
- */
-function reportParameterProperty(
-  param: ts.ParameterDeclaration,
-  t: TransformerDelegate,
-): void {
-  const name = param.name.getText();
-  t.addDiagnostic(
-    param,
-    'error',
-    `GDScript has no parameter properties — declare \`${name}\` as a ` +
-      `class field and assign it in the constructor (\`this.${name} = ` +
-      `${name};\`).`,
-  );
-}
-
-export function visitConstructor(
-  node: ts.ConstructorDeclaration,
-  t: TransformerDelegate,
-): void {
-  const pos = t.getLineAndCol(node);
-  const params = t.emitParameters(node.parameters);
-  t.emitter.writeLine(`func _init(${params}):`, pos.line, pos.col);
-  t.emitter.indent();
-  // Reported after `indent()` so each marker lands inside the body, next
-  // to the statements the user has to add. The parameter itself stays in
-  // the signature — only its property half has no GDScript form.
-  for (const param of node.parameters) {
-    if (ts.isParameterPropertyDeclaration(param, node)) {
-      reportParameterProperty(param, t);
-    }
-  }
-  if (node.body) {
-    t.visitBlock(node.body);
-  } else {
-    t.emitter.writeLine('pass', pos.line, pos.col);
-  }
-  t.emitter.dedent();
-}
-
 // ── Methods ──────────────────────────────────────────────────
 
 export function visitMethodDeclaration(
@@ -388,6 +379,14 @@ export function visitMethodDeclaration(
   const isStatic = isStaticMember(node);
   if (isStatic && ts.isIdentifier(node.name)) {
     reportScriptMemberName(t, node.name);
+  }
+  if (name === 'toString' && !isStatic) {
+    t.addDiagnostic(node.name, 'error', TO_STRING_ERROR);
+  }
+
+  if (isOptionalMethod(node)) {
+    emitOptionalMethod(t, node);
+    return;
   }
 
   emitAnnotations([node], t);
@@ -410,12 +409,20 @@ export function emitFunction(
   isAbstract = false,
 ): void {
   const pos = t.getLineAndCol(node);
-  const params = t.emitParameters(node.parameters);
-  const returnType = tsTypeNodeToGdType(
-    node.type,
-    t.ctx.checker,
-    t.currentClassName,
-    t.ctx.registry,
+  const params = [
+    ...(node.parameters.length > 0 ? [t.emitParameters(node.parameters)] : []),
+    ...(ts.isMethodDeclaration(node) ? missingParameters(t, node) : []),
+  ].join(', ');
+  const returnType = overrideType(
+    t,
+    node,
+    'returns',
+    tsTypeNodeToGdType(
+      node.type,
+      t.ctx.checker,
+      t.currentClassName,
+      t.ctx.registry,
+    ),
   );
   const returnAnnotation = returnType ? ` -> ${returnType}` : '';
   const signature = `${head}(${params})${returnAnnotation}`;

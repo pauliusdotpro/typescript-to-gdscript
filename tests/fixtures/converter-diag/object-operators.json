@@ -1,0 +1,5 @@
+[
+  { "message": "`delete` only takes a key out of a dictionary", "severity": "error", "line": 7 },
+  { "message": "`delete` only takes a key out of a dictionary", "severity": "error", "line": 8 },
+  { "message": "No value has the `typeof` 'bigint'", "severity": "error", "line": 9 }
+]

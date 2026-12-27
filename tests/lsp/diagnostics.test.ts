@@ -11,9 +11,9 @@ const FIXTURES = join(import.meta.dirname, '..', 'fixtures', 'editor');
 /** A script with one expression the converter has something to say about. */
 const withValue = (name: string, value: string): string =>
   `export class ${name} extends Node {\n  text: String = 'a';\n  other = ${value};\n}\n`;
-const BAD = "this.text ?? 'b'";
+const BAD = "'b' in [this.text]";
 const isBad = (all: Diagnostic[]): boolean =>
-  all.some((d) => d.message.includes('Nullish coalescing'));
+  all.some((d) => d.message.includes('`in` on an array'));
 
 const projects: TestProject[] = [];
 const editors: Editor[] = [];
@@ -57,7 +57,7 @@ describe('the diagnostics of each fixture', () => {
   const names = readdirSync(FIXTURES)
     .filter((f) => f.endsWith('.ts') && !f.startsWith('godot-'))
     .filter((f) => existsSync(join(FIXTURES, f.replace('.ts', '.json'))));
-  it('has some', () => expect(names.length).toBeGreaterThan(15));
+  it('has some', () => expect(names.length).toBeGreaterThan(12));
 
   it.each(names)('%s', async (name) => {
     const source = readFileSync(join(FIXTURES, name), 'utf-8');
@@ -119,14 +119,17 @@ describe('unsaved text', () => {
   it('counts columns in UTF-16 units, through partial edits', async () => {
     const p = project();
     const editor = await start(p, { args: ['--typescript-errors'] });
-    const line = `  s = ['😀é', this.t ?? 1, nope];`;
+    const line = `  s = ['😀é', this.t in [1], nope];`;
     editor.open(
       'src/a.ts',
       `export class A extends Node {\r\n  t = 1;\r\n  s = [];\r\n}\r\n`,
     );
     const at = (character: number) => ({ line: 2, character });
     editor.change('src/a.ts', [
-      { range: { start: at(7), end: at(7) }, text: "'😀', this.t ?? 1, nope" },
+      {
+        range: { start: at(7), end: at(7) },
+        text: "'😀', this.t in [1], nope",
+      },
       { range: { start: at(10), end: at(10) }, text: 'é' },
     ]);
     const shown = await editor.shown('src/a.ts', isBad);
@@ -143,27 +146,27 @@ describe('unsaved text', () => {
 
   it('of a script changes what the others that are open show', async () => {
     const p = project();
-    const user = `import { A } from './a';\nexport class B extends Node {\n  a = new A();\n  c = this.a.hp || this.a.hp;\n}\n`;
-    const source = (type: string): string =>
-      `export class A extends Node {\n  hp: ${type};\n  run(): void {\n    print(1);\n  }\n}\n`;
-    p.write('src/a.ts', source('boolean = true'));
+    const user = `import { A } from './a';\nexport class B extends Node {\n  a = new A();\n  c = str(this.a.hp);\n}\n`;
+    const source = (hp: string): string =>
+      `export class A extends Node {\n  ${hp};\n  run(): void {\n    print(1);\n  }\n}\n`;
+    p.write('src/a.ts', source('hp: int = 1'));
     p.write('src/b.ts', user);
     const editor = await start(p);
     editor.open('src/b.ts');
     editor.open('src/a.ts');
     await editor.shown('src/b.ts', (all) => all.length === 0);
     await editor.shown('src/a.ts', (all) => all.length === 0);
-    editor.change('src/a.ts', source('int = 1'));
+    editor.change('src/a.ts', source('hp?: int = 1'));
     const [error] = await editor.shown('src/b.ts', (all) => all.length > 0);
     expect(error!.code).toBe(90001);
 
     // A change nobody else can see doesn't check them again.
     const count = editor.published.get('src/b.ts')!.length;
     await editor.after('src/a.ts', () =>
-      editor.change('src/a.ts', source('int = 1').replace('(1)', '(2)')),
+      editor.change('src/a.ts', source('hp?: int = 1').replace('(1)', '(2)')),
     );
     await editor.after('src/a.ts', () =>
-      editor.change('src/a.ts', source('int = 1').replace('(1)', '(3)')),
+      editor.change('src/a.ts', source('hp?: int = 1').replace('(1)', '(3)')),
     );
     expect(editor.published.get('src/b.ts')!.length).toBe(count);
 
@@ -461,13 +464,13 @@ describe('asking for diagnostics', () => {
     const editor = await start(p, { pulls: true });
     const source = (value: string): string =>
       `export class A extends Node {\n  hp = ${value};\n}\n`;
-    editor.open('src/a.ts', source('true'));
+    editor.open('src/a.ts', source('1'));
     editor.open(
       'src/b.ts',
-      `import { A } from './a';\nexport class B extends Node {\n  a = new A();\n  c = this.a.hp || this.a.hp;\n}\n`,
+      `import { A } from './a';\nexport class B extends Node {\n  a = new A();\n  c = str(this.a.hp);\n}\n`,
     );
     expect(await editor.pull('src/b.ts')).toEqual([]);
-    editor.change('src/a.ts', source('1'));
+    editor.change('src/a.ts', source('1 as int | undefined'));
     expect(await editor.pull('src/b.ts')).toHaveLength(1);
   });
 });

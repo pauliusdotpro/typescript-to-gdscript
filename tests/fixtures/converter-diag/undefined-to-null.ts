@@ -11,6 +11,7 @@ export class Foo extends Node {
     switch (value) {
       case undefined:
         print('u');
+        break;
       case 1:
         print('one');
     }

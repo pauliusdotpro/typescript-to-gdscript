@@ -5,7 +5,7 @@
 
 import { readFileSync } from 'fs';
 import type { GodotRegistryData } from './godot-registry.ts';
-import type { GodotClassXml } from './xml-parser.ts';
+import type { GodotClassXml, GodotMethodXml } from './xml-parser.ts';
 
 // Re-export XML types needed by godot-docs.ts and other consumers
 export type {
@@ -162,6 +162,29 @@ export function generateRegistryData(
       }
     }
 
+    const namesOf = (methods: GodotMethodXml[]) => methods.map((m) => m.name);
+    const virtualMethods = namesOf(cls.methods.filter((m) => m.isVirtual));
+    const constMethods = namesOf(
+      cls.methods.filter((m) => m.isConst && !m.isVirtual),
+    );
+    const quietMethods = [
+      ...namesOf(cls.methods.filter((m) => m.isStatic && !m.isConst)),
+      // Getters that are not documented as methods.
+      ...methodNames
+        .slice(cls.methods.length)
+        .filter((name) => cls.properties.some((p) => p.getter === name)),
+    ];
+    const callbackMethods = namesOf(
+      cls.methods.filter((m) => m.parameters.some((p) => p.type === 'Callable')),
+    );
+
+    const nameMethods = Object.fromEntries(
+      cls.methods.flatMap((m) => {
+        const places = namePlaces(m);
+        return places ? [[m.name, places]] : [];
+      }),
+    );
+
     registry.classes[name] = {
       name,
       inherits: cls.inherits ?? null,
@@ -174,11 +197,31 @@ export function generateRegistryData(
       })),
       constants: cls.constants.filter((c) => !c.enumName).map((c) => c.name),
       enums: cls.enums,
+      ...(virtualMethods.length > 0 ? { virtualMethods } : {}),
+      ...(constMethods.length > 0 ? { constMethods } : {}),
+      ...(quietMethods.length > 0 ? { quietMethods } : {}),
+      ...(callbackMethods.length > 0 ? { callbackMethods } : {}),
+      ...(Object.keys(nameMethods).length > 0 ? { nameMethods } : {}),
       ...(variantConverts.length > 0 ? { variantConverts } : {}),
     };
   }
 
   return registry;
+}
+
+/** Godot converts a single `StringName` in a call, but not in an override. */
+function namePlaces(
+  m: GodotMethodXml,
+): { returns?: true; parameters?: number[] } | null {
+  const isName = (type: string) =>
+    type === 'StringName[]' || (m.isVirtual && type === 'StringName');
+  const parameters = m.parameters.flatMap((p, i) => (isName(p.type) ? [i] : []));
+  const returns = isName(m.returnType);
+  if (!returns && parameters.length === 0) return null;
+  return {
+    ...(returns ? { returns } : {}),
+    ...(parameters.length > 0 ? { parameters } : {}),
+  };
 }
 
 // ─── Version Detection ────────────────────────────────────────

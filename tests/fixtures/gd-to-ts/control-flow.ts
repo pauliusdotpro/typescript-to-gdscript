@@ -29,11 +29,12 @@ export class ControlFlow extends Node {
     switch (value) {
       case 1:
         print("one");
+        break;
       case 2:
-        {
-        }
+        break;
       case 3:
         print("three");
+        break;
       default:
         print("other");
     }

@@ -407,6 +407,15 @@ export interface ResolveRegistryOptions {
 
 let bundledRegistry: GodotClassRegistry | undefined;
 
+/** The bundled registry, or undefined where there is none. */
+export function tryResolveRegistry(): GodotClassRegistry | undefined {
+  try {
+    return resolveRegistry();
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * Resolves the GodotClassRegistry with the following priority:
  * 1. Explicit --registry CLI path

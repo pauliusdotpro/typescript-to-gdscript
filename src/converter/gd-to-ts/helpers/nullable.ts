@@ -35,6 +35,7 @@
  */
 
 import * as ts from '../../../typescript/index.ts';
+import { isNumberType } from '../../common/number-type.ts';
 import type { GodotClassRegistry } from '../../../typings/godot-registry.ts';
 import type { SourceFix } from '../ts-helpers.ts';
 import { findNodeAt } from './explicit-convert.ts';
@@ -58,7 +59,6 @@ function isTsReferenceType(
 ): boolean {
   const type = checker.getTypeAtLocation(typeNode);
   const excludeFlags =
-    ts.TypeFlags.NumberLike |
     ts.TypeFlags.StringLike |
     ts.TypeFlags.BooleanLike |
     ts.TypeFlags.EnumLike |
@@ -68,7 +68,7 @@ function isTsReferenceType(
     ts.TypeFlags.Never |
     ts.TypeFlags.Any |
     ts.TypeFlags.Unknown;
-  if (type.flags & excludeFlags) return false;
+  if (type.flags & excludeFlags || isNumberType(type)) return false;
 
   const text = typeNode.getText().trim();
   // Generic or array syntax — skip (`Array<T>`, `Foo[]`, etc.)
@@ -262,12 +262,11 @@ function collectPhaseBFixes(
     const type = checker.getTypeAtLocation(typeNode);
     const hardExclude =
       ts.TypeFlags.EnumLike |
-      ts.TypeFlags.NumberLike |
       ts.TypeFlags.StringLike |
       ts.TypeFlags.BooleanLike |
       ts.TypeFlags.Void |
       ts.TypeFlags.Never;
-    if (type.flags & hardExclude) return;
+    if (type.flags & hardExclude || isNumberType(type)) return;
     if (!isTextReferenceType(text, registry)) return;
     fixes.push({
       start: typeNode.getEnd(),

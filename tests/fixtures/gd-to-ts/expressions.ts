@@ -13,5 +13,6 @@ export class Expressions extends Node {
     let unique2 = this.get_node("%UniqueNode");
     let unique3 = this.get_node("%UniqueNode/Child");
     this.get_node("%UniqueNode/Child").text = "";
+    let letters = "abc".split('');
   }
 }

@@ -174,7 +174,7 @@ const CASES: Case[] = [
     body: `let x = 1.0; x = 3; let y = -1.5; y = 1; let i = 1; i = 3;
       let half = a * 0.5; half = 1;
       return [x / 2, y / 2, i / 2, half / 2];`,
-    expected: [1.5, 0.5, 1, 0.5],
+    expected: [1.5, 0.5, 1.5, 0.5],
   },
   {
     name: 'const locals',

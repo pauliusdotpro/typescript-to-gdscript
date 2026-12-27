@@ -108,9 +108,13 @@ export function addUndocumentedProperties(
     const documented = new Set(cls.properties.map((p) => p.name));
     for (const p of properties) {
       if (p.description !== undefined || documented.has(p.name)) continue;
+      // The type of the inspector's hint; a documented getter knows better.
+      const getter = cls.methods.find((m) => m.name === p.getter);
       cls.properties.push({
         name: p.name,
-        ...propertyType(p.type),
+        ...(getter && getter.returnType !== 'Variant'
+          ? { type: getter.returnType, ...getter.returnEnum }
+          : propertyType(p.type)),
         description: 'An internal property, not documented by Godot.',
         // Without accessor methods: the dump does not say whether they take
         // an index. An empty setter still means read-only.

@@ -16,6 +16,8 @@ export interface CaseSource {
   /** The base class. Default: `RefCounted`. */
   base?: string;
   async?: true;
+  /** It leaves Godot in a bad state, so it gets a Godot of its own. */
+  alone?: true;
   /** Other files, by name without `.ts`. */
   files?: Record<string, string>;
   /** False: the code needs Godot, so `expect` has the result. */

@@ -1,7 +1,10 @@
 import * as ts from '../../typescript/index.ts';
+import { checkCaptures } from './capture-boxes.ts';
+import { hasDeclareModifier, isAmbient } from '../common/gd-names.ts';
 import { effectiveParent } from './effective-parent.ts';
+import { withoutOuterWrappers } from './operator-tokens.ts';
 import { checkNativeEnumNamespaceReference } from './native-enum-access.ts';
-import { checkStaticThis } from './static-this.ts';
+import { checkStaticThis, checkStaticWrite } from './static-this.ts';
 import type { TransformerDelegate } from './transformer-types.ts';
 
 /**
@@ -16,28 +19,43 @@ import type { TransformerDelegate } from './transformer-types.ts';
  */
 const PROMISE_FORBIDDEN_METHODS = new Set<string>(['then', 'catch', 'finally']);
 
+/** In a `type` or a `declare`, which leave nothing in the output. */
+function isErasedType(node: ts.Node): boolean {
+  for (let n = node.parent; n; n = n.parent) {
+    if (ts.isTypeAliasDeclaration(n) || hasDeclareModifier(n)) return true;
+  }
+  return false;
+}
+
 /**
- * True when `node` is the direct `.type` slot of a function-like
- * declaration that carries the `async` modifier. This is the ONLY
- * position where an explicit `Promise<T>` annotation is meaningful
- * in this project — async functions/methods/arrows desugar to GD
- * coroutines, and the `Promise<T>` wrapper is stripped by
- * `tsTypeNodeToGdType` before emit.
+ * True where `Promise<T>` only says what a call gives: the return type of an
+ * `async` function, which goes out as a coroutine with the return type `T`, and
+ * that of a function type, a method signature, an abstract method or an
+ * overload. Calls through those are checked like any other call.
  *
- * Anything else — variable annotations, parameter types, non-async
- * return types, nested generics, type aliases, generic constraints
- * — is explicit Promise usage that has no GD counterpart.
- *
- * The four kinds below are the ONLY function-like declarations that
- * can carry an `async` modifier in TypeScript. Getters/setters, the
- * constructor, `MethodSignature`, `FunctionTypeNode`, and call/
- * construct signatures cannot be async — a `Promise<T>` return on
- * any of those correctly falls through and gets flagged. Do NOT
- * expand this list.
+ * Anything else (a variable, a parameter, a field, the result of a function that
+ * isn't `async`) would hold a promise, which GDScript doesn't have.
  */
-function isAsyncFunctionReturnTypeSlot(node: ts.TypeReferenceNode): boolean {
+function isAllowedPromiseType(node: ts.TypeReferenceNode): boolean {
   const parent = node.parent;
   if (!parent) return false;
+  if (isErasedType(node)) return true;
+  // `Awaited<Promise<int>>` is `int`: no value has the type in it.
+  if (
+    ts.isTypeReferenceNode(parent) &&
+    parent.typeName.getText() === 'Awaited'
+  ) {
+    return true;
+  }
+  // `f: (x: int) => Promise<int>` says the same of a function value.
+  if (
+    (ts.isFunctionTypeNode(parent) ||
+      ts.isMethodSignatureDeclaration(parent) ||
+      ts.isCallSignatureDeclaration(parent)) &&
+    parent.type === node
+  ) {
+    return true;
+  }
   const isFunctionLikeReturnSlot =
     (ts.isFunctionDeclaration(parent) ||
       ts.isMethodDeclaration(parent) ||
@@ -45,6 +63,9 @@ function isAsyncFunctionReturnTypeSlot(node: ts.TypeReferenceNode): boolean {
       ts.isFunctionExpression(parent)) &&
     parent.type === node;
   if (!isFunctionLikeReturnSlot) return false;
+  // An abstract method or an overload: it only says what its calls give, and
+  // those are checked.
+  if (!parent.body) return true;
   const modifiers = ts.canHaveModifiers(parent)
     ? parent.getModifiers()
     : undefined;
@@ -92,11 +113,12 @@ export function checkSourceReferences(t: TransformerDelegate): void {
   const walk = (node: ts.Node): void => {
     checkNativeEnumNamespaceReference(t, node);
     checkStaticThis(t, node);
+    checkStaticWrite(t, node);
     if (
       ts.isTypeReferenceNode(node) &&
       ts.isIdentifier(node.typeName) &&
       FORBIDDEN_PROMISE_TYPE_NAMES.has(node.typeName.text) &&
-      !isAsyncFunctionReturnTypeSlot(node) &&
+      !isAllowedPromiseType(node) &&
       resolvesToBuiltinAwaitable(t, node.typeName)
     ) {
       const typeName = node.typeName.text;
@@ -115,6 +137,7 @@ export function checkSourceReferences(t: TransformerDelegate): void {
     node.forEachChild(walk);
   };
   walk(t.ctx.sourceFile);
+  checkCaptures(t);
 }
 
 /**
@@ -135,18 +158,9 @@ function resolvesToBuiltinAwaitable(
 ): boolean {
   const symbol = t.ctx.checker.getSymbolAtLocation(identifier);
   if (!symbol) return true;
-  // The global Promise / PromiseLike declarations live in lib files
-  // whose names contain ".d.ts". A user class shadowing them would
-  // be declared in a user `.ts` file. Checking the declaration's
-  // source-file name is cheap and avoids comparing against the
-  // global symbol directly (which requires a global-scope lookup
-  // and more plumbing).
-  const decls = ts.getDeclarations(symbol);
-  if (decls.length === 0) return true;
-  return decls.some((d) => {
-    const fileName = d.getSourceFile().fileName;
-    return fileName.includes('/lib.') || fileName.includes('\\lib.');
-  });
+  // It is declared in a lib file, or in this package's typings for a project
+  // with `noLib`; a class of the user's that hides it is in a `.ts` file.
+  return ts.getDeclarations(symbol).every(isAmbient);
 }
 
 export function checkPromiseMethodAccess(
@@ -197,9 +211,14 @@ export function checkPromiseUsedAsValue(
   node: ts.CallExpression,
 ): void {
   const returnType = t.ctx.checker.getTypeAtLocation(node);
-  if (!isPromiseType(returnType)) return;
   const parent = effectiveParent(node);
   if (!parent) return;
+  if (!isPromiseType(returnType)) {
+    if (!ts.isExpressionStatement(parent) && holdsPromises(t, returnType)) {
+      t.addDiagnostic(node, 'type-error', HELD_PROMISES_ERROR);
+    }
+    return;
+  }
   // `await fn()` — the whole point of the Promise, clearly fine.
   if (ts.isAwaitExpression(parent)) return;
   // `fn();` on its own line — value is discarded, same as not caring about
@@ -212,4 +231,85 @@ export function checkPromiseUsedAsValue(
       'resolves to a `GDScriptFunctionState`, not the value — this will fail ' +
       'at runtime. Prefix with `await`, or discard the call as a statement.',
   );
+}
+
+const HELD_PROMISES_ERROR =
+  'This gives a list of coroutines that already run. GDScript has no Promise ' +
+  'to keep: an `await` of one that has ended waits forever. Await each call ' +
+  'where you make it, `for (const x of list) await f(x)`.';
+
+const HELD_PROMISE_ERROR =
+  'This awaits a coroutine that was started before. GDScript has no Promise to ' +
+  'keep: if the coroutine has ended by now, the `await` waits forever. Await ' +
+  'the call itself, `await f()`.';
+
+const THEN_ERROR =
+  '`await` calls the `then` method of an object in JavaScript. GDScript waits ' +
+  'only for coroutines and signals and would give the object itself. Await a ' +
+  'signal or an `async` function.';
+
+const NO_WAIT_WARNING =
+  '`await` of a value that is there already does not wait in Godot, so the ' +
+  'code behind it runs before the caller goes on, other than in JavaScript. ' +
+  'Await a signal such as `process_frame` to go on later.';
+
+/** True for an array, dictionary or object type with promises in it. */
+function holdsPromises(
+  t: TransformerDelegate,
+  type: ts.Type,
+  depth = 0,
+): boolean {
+  if (depth > 3) return false;
+  if (type.isUnionType() || type.isIntersectionType()) {
+    return type.getTypes().some((m) => holdsPromises(t, m, depth));
+  }
+  const { checker } = t.ctx;
+  if (!checker.isArrayType(type) && !checker.isTupleType(type)) return false;
+  return checker
+    .getTypeArguments(type as ts.TypeReference)
+    .some((e) => isPromiseType(e) || holdsPromises(t, e, depth + 1));
+}
+
+/** Report an `await` that never ends in Godot, or that doesn't wait there. */
+export function checkAwait(
+  t: TransformerDelegate,
+  node: ts.AwaitExpression,
+): void {
+  const value = withoutOuterWrappers(node.expression);
+  // What a call gives is checked there.
+  if (ts.isCallExpression(value)) return;
+  const type = t.ctx.checker.getTypeAtLocation(value);
+  if (isPromiseType(type)) {
+    if (!ts.isConditionalExpression(value)) {
+      t.addDiagnostic(value, 'type-error', HELD_PROMISE_ERROR);
+    }
+    return;
+  }
+  // The typings give a signal a `then`, for the type of its `await`.
+  const then = type.getProperty('then');
+  if (then && !ts.getDeclarations(then).every(isAmbient)) {
+    t.addDiagnostic(value, 'error', THEN_ERROR);
+    return;
+  }
+  const ready =
+    ts.TypeFlags.NumberLike |
+    ts.TypeFlags.StringLike |
+    ts.TypeFlags.BooleanLike |
+    ts.TypeFlags.Null |
+    ts.TypeFlags.Undefined;
+  const members = type.isUnionType() ? type.getTypes() : [type];
+  if (members.every((m) => m.flags & ready)) {
+    t.addDiagnostic(value, 'warning', NO_WAIT_WARNING);
+  }
+}
+
+/** Report a `for await` over coroutines that already run. */
+export function checkForAwait(
+  t: TransformerDelegate,
+  node: ts.ForOfStatement,
+): void {
+  if (!node.awaitModifier || ts.isCallExpression(node.expression)) return;
+  if (holdsPromises(t, t.ctx.checker.getTypeAtLocation(node.expression))) {
+    t.addDiagnostic(node.expression, 'type-error', HELD_PROMISES_ERROR);
+  }
 }

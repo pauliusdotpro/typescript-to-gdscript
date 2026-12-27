@@ -1,4 +1,5 @@
 import * as ts from '../../typescript/index.ts';
+import { emitFieldsAfterSuper } from './constructor.ts';
 import {
   emitCommentsAfterStatement,
   emitCommentsBeforeOnLine,
@@ -69,11 +70,9 @@ export function isLabeledJump(node: ts.Node): boolean {
 
 /**
  * True for a `break` that exits a `switch` rather than a loop. GDScript
- * `match` has no such jump, so this is rejected outright — the
- * reporting lives in `switch.ts`, which walks each `switch` and
- * diagnoses every `break` bound to it. A `break` belonging to a loop
- * nested inside a case is left alone: there it still means "exit the
- * loop", exactly as in GDScript.
+ * `match` has no such jump, and needs none at the end of a branch; see
+ * `case-body.ts`. A `break` belonging to a loop nested inside a case is left
+ * alone: there it still means "exit the loop", exactly as in GDScript.
  */
 export function isSwitchBreak(node: ts.Node): boolean {
   if (!ts.isBreakStatement(node)) return false;
@@ -85,13 +84,15 @@ export function isSwitchBreak(node: ts.Node): boolean {
 export function emitStatement(
   t: TransformerDelegate,
   stmt: ts.Statement,
+  visit: () => void = () => t.visitStatement(stmt),
 ): void {
   emitCommentsBeforeOnLine(t, stmt);
   t.emitLeadingComments(stmt);
   if (!ts.isBlock(stmt)) emitInnerComments(t, stmt);
   const mark = t.emitter.mark();
-  t.visitStatement(stmt);
+  visit();
   emitCommentsAfterStatement(t, stmt, t.emitter.hasCodeSince(mark));
+  emitFieldsAfterSuper(t, stmt);
 }
 
 /**

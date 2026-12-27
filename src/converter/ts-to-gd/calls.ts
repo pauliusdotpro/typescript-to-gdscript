@@ -1,8 +1,14 @@
 import * as ts from '../../typescript/index.ts';
 import { isUserDeclared, resolvedDeclarations } from '../common/gd-names.ts';
 import { emitOwnField } from './accessor-field.ts';
+import { emitSearchedNumber, withSearchedList } from './array-search.ts';
 import { isCallableMemberCall, isCallableValueCall } from './callable-call.ts';
-import { emitDictionaryKey, takesDictionaryKey } from './dictionary-keys.ts';
+import {
+  emitDictionaryKey,
+  isDictionaryType,
+  takesDictionaryKey,
+} from './dictionary-keys.ts';
+import { writtenElement } from './engine-lists.ts';
 import { tryEmitGdAs, tryEmitGdIs, tryEmitGdOrNull } from './gd-cast.ts';
 import {
   tryEmitGdDict,
@@ -11,10 +17,15 @@ import {
   tryEmitGdUnspellableGlobal,
 } from './gd-helpers.ts';
 import { joinList } from './inline-comments.ts';
-import { isStaticContext, resolveOwnClassRef } from './own-class-ref.ts';
+import { optionalMethodAccess } from './optional-method.ts';
+import { isStaticContext } from './own-class-ref.ts';
 import { checkUndefinedArguments } from './parameters.ts';
+import { emitIntDivision } from './number-operators.ts';
 import { receiver, type GdExpr } from './precedence.ts';
 import { checkPromiseUsedAsValue } from './promises.ts';
+import { emitText } from './text.ts';
+import { ownClassPrefix } from './self-constant.ts';
+import { emitRecursiveCall } from './recursion.ts';
 import type { TransformerDelegate } from './transformer-types.ts';
 import { isEmptyTypedDictionary } from './typed-dictionary.ts';
 
@@ -22,15 +33,6 @@ export function emitCallExpression(
   t: TransformerDelegate,
   node: ts.CallExpression,
 ): GdExpr | string {
-  // Optional chaining on calls (?.) -> not supported
-  if (node.questionDotToken) {
-    t.addDiagnostic(
-      node,
-      'error',
-      'Optional chaining (`?.`) is not supported in GDScript',
-    );
-  }
-
   checkPromiseUsedAsValue(t, node);
 
   checkUndefinedArguments(t, node);
@@ -65,19 +67,53 @@ export function emitCallExpression(
     if (gdResult !== null) return gdResult;
   }
 
+  const written = writtenElement(t, node);
+  if (written) {
+    const { owner, key } = written;
+    const type = t.ctx.checker.getTypeAtLocation(owner);
+    const index = isDictionaryType(t, type)
+      ? emitDictionaryKey(t, key, type, owner)
+      : t.emitGdExpr(key);
+    return `${receiver(t.emitGdExpr(owner))}[${index.text}]`;
+  }
+
+  if (isStringCastOfOther(t, node)) return emitText(t, node.arguments[0]!);
+  const quotient = emitIntDivision(t, node);
+  if (quotient) return quotient;
+
+  return withSearchedList(t, node, () => emitPlainCall(t, node));
+}
+
+/** A call that is one in GDScript as well. */
+function emitPlainCall(
+  t: TransformerDelegate,
+  node: ts.CallExpression,
+): GdExpr | string {
   const keyed = takesDictionaryKey(t, node)
     ? t.ctx.checker.getTypeAtLocation(node.expression.expression)
     : undefined;
+  const searched = keyed ? null : emitSearchedNumber(t, node);
   const args = joinList(
     t,
     node.arguments,
     node.arguments.map((a, i) =>
       keyed && i === 0
-        ? emitDictionaryKey(t, a, keyed).text
-        : t.emitExpression(a),
+        ? emitDictionaryKey(t, a, keyed, receiverOf(node)).text
+        : searched !== null && i === 0
+          ? searched
+          : t.emitExpression(a),
     ),
     node.end - 1,
   );
+
+  // A value that was looked at before the arguments: `this.cb?.(x)`.
+  const done = t.emitted.get(node.expression);
+  if (done) {
+    return isCallableValueCall(t, node.expression) ||
+      ts.isPropertyAccessExpression(node.expression)
+      ? `${receiver(done)}.call(${args})`
+      : `${receiver(done)}(${args})`;
+  }
 
   if (ts.isPropertyAccessExpression(node.expression)) {
     const obj = node.expression.expression;
@@ -85,6 +121,11 @@ export function emitCallExpression(
 
     const ownField = emitOwnField(t, node.expression);
     if (ownField !== null) return `${ownField}.call(${args})`;
+
+    if (optionalMethodAccess(t, node.expression) === 'by name') {
+      const object = receiver(t.emitGdExpr(obj));
+      return `${object}.call(${[`"${method}"`, ...(args ? [args] : [])].join(', ')})`;
+    }
 
     // Handle self.method() / self.property() calls
     if (isSelfExpression(obj) && !isStaticContext(obj)) {
@@ -97,19 +138,16 @@ export function emitCallExpression(
     // anywhere, and `this.m()` inside a `static` member. Handled here
     // rather than through the generic callee path so a field holding a
     // Callable still gets its `.call()`.
-    const ownRef = resolveOwnClassRef(obj, method, t.currentClassName);
-    if (ownRef.kind !== 'fallthrough') {
-      if (ownRef.kind === 'unsupported') {
-        t.addDiagnostic(node, 'error', ownRef.reason);
-      }
-      const prefix = ownRef.kind === 'prefix' ? ownRef.text : '';
+    const prefix = ownClassPrefix(t, obj, method);
+    if (prefix !== null) {
       return isCallableMemberCall(t, node.expression)
         ? `${prefix}${method}.call(${args})`
         : `${prefix}${method}(${args})`;
     }
   }
 
-  if (isStringCastOfOther(t, node)) return `str(${args})`;
+  const recursive = emitRecursiveCall(t, node, args);
+  if (recursive !== null) return recursive;
 
   const callee = receiver(t.emitGdExpr(node.expression));
 
@@ -123,10 +161,14 @@ export function emitCallExpression(
   return `${callee}(${args})`;
 }
 
+function receiverOf(node: ts.CallExpression): ts.Expression | undefined {
+  const callee = node.expression;
+  return ts.isPropertyAccessExpression(callee) ? callee.expression : undefined;
+}
+
 /**
  * `String(x)` of something that is no string. GDScript's `String()` only
- * converts between its string types, `str()` is what turns a number or
- * anything else into text.
+ * converts between its string types, see `text.ts` for the rest.
  */
 function isStringCastOfOther(
   t: TransformerDelegate,

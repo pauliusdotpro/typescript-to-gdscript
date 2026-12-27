@@ -1,0 +1,62 @@
+[
+  {
+    "message": "The result may have a fraction, and `this.hp` is an `int`, which drops it. Write `int(x)` or `roundi(x)` around the number, or make the target a `float`.",
+    "severity": "warning",
+    "line": 15
+  },
+  {
+    "message": "The result may have a fraction, and `this.hp` is an `int`, which drops it. Write `int(x)` or `roundi(x)` around the number, or make the target a `float`.",
+    "severity": "warning",
+    "line": 16
+  },
+  {
+    "message": "This may have a fraction, and an `int` drops it. Write `int(x)` to cut it off or `roundi(x)` to round it, or make the target a `float`.",
+    "severity": "warning",
+    "line": 17
+  },
+  {
+    "message": "This may have a fraction, and an `int` drops it. Write `int(x)` to cut it off or `roundi(x)` to round it, or make the target a `float`.",
+    "severity": "warning",
+    "line": 18
+  },
+  {
+    "message": "This may have a fraction, and an `int` drops it. Write `int(x)` to cut it off or `roundi(x)` to round it, or make the target a `float`.",
+    "severity": "warning",
+    "line": 19
+  },
+  {
+    "message": "This may have a fraction, and an `int` drops it. Write `int(x)` to cut it off or `roundi(x)` to round it, or make the target a `float`.",
+    "severity": "warning",
+    "line": 20
+  },
+  {
+    "message": "What is passed as `amount` may have a fraction, and an `int` drops it. Make the parameter a `float`.",
+    "severity": "warning",
+    "line": 21
+  },
+  {
+    "message": "This index may have a fraction, which Godot drops. Write `int(x)` or `floori(x)`.",
+    "severity": "warning",
+    "line": 24
+  },
+  {
+    "message": "This may have a fraction, and an `int` drops it. Write `int(x)` to cut it off or `roundi(x)` to round it, or make the target a `float`.",
+    "severity": "warning",
+    "line": 24
+  },
+  {
+    "message": "This may have a fraction, and an `int` drops it. Write `int(x)` to cut it off or `roundi(x)` to round it, or make the target a `float`.",
+    "severity": "warning",
+    "line": 24
+  },
+  {
+    "message": "This may have a fraction, and an `int` drops it. Write `int(x)` to cut it off or `roundi(x)` to round it, or make the target a `float`.",
+    "severity": "warning",
+    "line": 25
+  },
+  {
+    "message": "This goes into an `int`, so the fraction of `this.hp / max` is dropped before the rest is computed. Write `float(this.hp) / max` to keep it until the end, or `int(this.hp / max)` if that is meant.",
+    "severity": "warning",
+    "line": 30
+  }
+]

@@ -160,8 +160,7 @@ export const truthiness: Record<string, CaseSource> = {
     run: `
 let a: int[] = [];
 return a ? 1 : 2;`,
-    expect: 2,
-    doc: 'SYNTAX: silent traps',
+    reported: 'converter',
   },
   tr_empty_dict: {
     run: `
@@ -169,14 +168,11 @@ let a = {};
 let r: int = 0;
 if (a) r = 1;
 return r;`,
-    expect: 0,
-    doc: 'SYNTAX: silent traps',
+    reported: 'converter',
   },
   tr_vec_zero: {
     run: 'return Vector2.ZERO ? 1 : 2;',
-    js: false,
-    expect: 2,
-    doc: 'SYNTAX: silent traps',
+    reported: 'converter',
   },
   tr_numbers_strings: {
     run: `
@@ -202,32 +198,27 @@ export const logicalValues: Record<string, CaseSource> = {
     run: `
 let s = ''; let r = s || 'def';
 return r;`,
-    reported: 'converter',
   },
   lo_and_value: {
     run: `
 let s = 'x'; let r = s && 'def';
 return r;`,
-    reported: 'converter',
   },
   lo_or_return: {
     run: `
 let n: int = 0;
 return n || 5;`,
-    reported: 'converter',
   },
   lo_or_arg: {
     run: `
 let a: int[] = []; let n: int = 0;
 a.append(n || 5);
 return a;`,
-    reported: 'converter',
   },
   lo_or_lambda: {
     run: `
 let n: int = 0; let f = () => n || 5;
 return f();`,
-    reported: 'converter',
   },
   lo_bool_ok: {
     run: `
@@ -273,6 +264,5 @@ return r;`,
     run: `
 let n: int = 0;
 return (n || 5) === 5;`,
-    reported: 'converter',
   },
 };

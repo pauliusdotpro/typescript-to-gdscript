@@ -1,4 +1,5 @@
 [
+  { "message": "`count` is a static field of `A`. TypeScript gives `B` one of its own here", "severity": "error", "line": 6 },
   { "message": "`this` in a static member is the class it was called on, which can be `B`", "severity": "error", "line": 7 },
   { "message": "`this.tag` in a static member is the class it was called on, which can be `C`", "severity": "error", "line": 13 }
 ]

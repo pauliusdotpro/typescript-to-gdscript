@@ -5,11 +5,8 @@
   { "message": "`Array` is not a dictionary. TypeScript accepts it", "severity": "type-error", "line": 24, "column": 16 },
   { "message": "`Vector2i` is not a dictionary. TypeScript accepts it", "severity": "type-error", "line": 25, "column": 22 },
   { "message": "`Vector2` is not a dictionary. TypeScript accepts it", "severity": "type-error", "line": 27, "column": 30 },
-  { "message": "A number key in a dictionary with string keys", "severity": "type-error", "line": 32, "column": 19 },
-  { "message": "A number key in a dictionary with string keys", "severity": "type-error", "line": 33, "column": 13 },
-  { "message": "A number key in a dictionary with string keys", "severity": "type-error", "line": 34, "column": 23 },
-  { "message": "A number key in a dictionary with string keys", "severity": "type-error", "line": 34, "column": 43 },
-  { "message": "A number key in a dictionary with string keys", "severity": "type-error", "line": 35, "column": 43 },
-  { "message": "This dictionary has number keys, and string keys are read", "severity": "type-error", "line": 37, "column": 15 },
-  { "message": "This dictionary has string keys, and number keys are read", "severity": "type-error", "line": 39, "column": 15 }
+  { "message": "`[0]` of this value has the type `Vector2`, which is not a dictionary", "severity": "type-error", "line": 32, "column": 16 },
+  { "message": "`[0].pos` of this value has the type `Vector2`, which is not a dictionary", "severity": "type-error", "line": 33, "column": 13 },
+  { "message": "This dictionary has number keys, and string keys are read", "severity": "type-error", "line": 50, "column": 15 },
+  { "message": "This dictionary has string keys, and number keys are read", "severity": "type-error", "line": 52, "column": 15 }
 ]

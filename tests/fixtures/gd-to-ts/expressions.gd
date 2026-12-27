@@ -15,3 +15,4 @@ func test_expressions():
 	var unique2 = %"UniqueNode"
 	var unique3 = %"UniqueNode"/Child
 	%"UniqueNode"/Child.text = ""
+	var letters = "abc".split()

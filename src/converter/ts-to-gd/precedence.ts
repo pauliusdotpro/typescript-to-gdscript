@@ -80,6 +80,8 @@ export interface GdExpr {
   readonly trail: number;
   /** Starts with its operator, so nothing on its left can take part of it. */
   readonly prefix: boolean;
+  /** A variable made for this one value (`prelude.ts`): nothing changes it. */
+  readonly isKept?: boolean;
 }
 
 /** One token, a bracketed expression, or a chain of `.` / `[]` / `()`. */
